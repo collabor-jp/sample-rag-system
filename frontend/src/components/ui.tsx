@@ -53,7 +53,7 @@ export function Segment<T extends string>({ items, value, onChange, label, testI
   const tt = useTooltip();
   return (
     <div role="tablist" aria-label={label} data-testid={testId}
-      style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: 2, padding: 4, borderRadius: 10, background: '#E8E8E3' }}>
+      style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: 2, padding: 4, borderRadius: 10, background: '#E8E2D7' }}>
       {items.map(([k, l, tip]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} {...tt.bind(k, tip)}
           className={value === k ? 'seg seg-on' : 'seg'} onClick={() => onChange(k)} data-testid={testId ? `${testId}-${k}` : undefined}>{l}</button>
@@ -64,5 +64,5 @@ export function Segment<T extends string>({ items, value, onChange, label, testI
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#55585F' }}>{children}</p>;
+  return <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }}>{children}</p>;
 }

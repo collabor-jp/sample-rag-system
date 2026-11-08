@@ -42,7 +42,7 @@ export function JobsScreen({ ctx }: { ctx: Ctx }) {
                   <div className={j.status === '失敗' ? 'bar bar-err' : 'bar'} style={{ flex: 1 }}><div style={{ width: `${j.progressPct}%` }} /></div>
                   <span className="num" style={{ fontSize: 12, minWidth: 44 }} data-testid="job-progress">{j.done}/{j.total}</span></div></td>
                 <td className="mono">{clock(j.startedAt)}</td><td className="mono">{clock(j.finishedAt)}</td>
-                <td style={{ minWidth: 240, color: '#8E1C16', lineHeight: 1.5 }} data-testid="job-error">{j.message}</td>
+                <td style={{ minWidth: 240, color: '#7E2A12', lineHeight: 1.5 }} data-testid="job-error">{j.message}</td>
               </tr>
             ))}
           </tbody>

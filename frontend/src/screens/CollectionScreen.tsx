@@ -58,7 +58,7 @@ function CollList({ ctx }: { ctx: Ctx }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'flex-end', gap: '12px 24px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 }}>
           <span className="lbl">埋め込みの設定（.env）</span>
-          <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 500 }}>{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
         </div>
       </div>
       <div className="card" style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'flex-end' }}>
@@ -79,12 +79,12 @@ function CollList({ ctx }: { ctx: Ctx }) {
           </>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginLeft: 'auto', alignItems: 'flex-end' }}>
-          <span style={{ fontSize: 12, color: '#55585F' }}>名前 <strong className="mono" style={{ color: '#1B1C1E' }} data-testid="coll-add-name">{preview ? `${preview.name}${preview.ftsName ? `（＋${preview.ftsName}）` : ''}` : '—'}</strong></span>
+          <span style={{ fontSize: 12, color: '#5E554A' }}>名前 <strong className="mono" style={{ color: '#2B2620' }} data-testid="coll-add-name">{preview ? `${preview.name}${preview.ftsName ? `（＋${preview.ftsName}）` : ''}` : '—'}</strong></span>
           <button type="button" className="btn btn-primary btn-sm" disabled={busy || !preview || !!preview.error} onClick={() => { void create(); }} data-testid="coll-create">作成する</button>
         </div>
-        {preview?.error && <p style={{ margin: 0, flex: '1 0 100%', fontSize: 12, color: '#8E1C16' }} data-testid="coll-add-error">{preview.error}</p>}
+        {preview?.error && <p style={{ margin: 0, flex: '1 0 100%', fontSize: 12, color: '#7E2A12' }} data-testid="coll-add-error">{preview.error}</p>}
       </div>
-      <p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+      <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
       <div className="card tblbox">
         <table className="tbl">
           <thead><tr><th>コレクション</th><th>種類</th><th>使うパイプライン</th><th className="num">保存件数</th><th>準備</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
@@ -94,11 +94,11 @@ function CollList({ ctx }: { ctx: Ctx }) {
               return (
                 <tr key={c.collectionId} className={made ? '' : 'row-mute'} data-testid={`coll-row-${c.collectionId}`} data-ready={c.readiness}>
                   <td className="mono"><strong>{c.collectionId}</strong></td>
-                  <td style={{ color: '#55585F' }}>{c.kindLabel}</td>
-                  <td className="mono" style={{ color: '#55585F', whiteSpace: 'normal', maxWidth: 260 }}>{c.usedBy.join('、') || '—'}</td>
+                  <td style={{ color: '#5E554A' }}>{c.kindLabel}</td>
+                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 260 }}>{c.usedBy.join('、') || '—'}</td>
                   <td className="num" style={{ fontWeight: 700 }} data-testid="coll-count">{c.count === null ? '—' : `${c.count.toLocaleString('ja-JP')}${c.countNote}`}</td>
                   <td><Pill cls={readyCls(c.readiness)}>{c.readiness}</Pill>
-                    {c.readiness === 'モデル不一致' && <><br /><span className="mono" style={{ display: 'inline-block', marginTop: 6, color: '#8E1C16' }}>記録: {c.recordedModel} · {c.recordedDimensions} 次元</span></>}</td>
+                    {c.readiness === 'モデル不一致' && <><br /><span className="mono" style={{ display: 'inline-block', marginTop: 6, color: '#7E2A12' }}>記録: {c.recordedModel} · {c.recordedDimensions} 次元</span></>}</td>
                   <td className="mono">{dt(c.builtAt)}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>中身を見る</button>}
@@ -112,7 +112,7 @@ function CollList({ ctx }: { ctx: Ctx }) {
         </table>
       </div>
       <div className="card" style={{ padding: '16px 20px', display: 'flex', flexWrap: 'wrap', gap: '8px 32px', alignItems: 'baseline' }}>
-        <div style={{ marginRight: 'auto' }}><h3 style={{ margin: '0 0 4px', fontSize: 15 }}>文書ストアの件数</h3><p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>SQLite3 の nodes テーブル、種類ごとの件数。chunk は、ベクトルのコレクションの保存件数を足した値と一致します。</p></div>
+        <div style={{ marginRight: 'auto' }}><h3 style={{ margin: '0 0 4px', fontSize: 15 }}>文書ストアの件数</h3><p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>SQLite3 の nodes テーブル、種類ごとの件数。chunk は、ベクトルのコレクションの保存件数を足した値と一致します。</p></div>
         {(list?.nodeKinds ?? []).map((k) => <div key={k.kind} style={{ display: 'flex', gap: 10, alignItems: 'baseline' }} data-testid={`node-kind-${k.kind}`}><span className="mono">{k.kind}</span><span className="num" style={{ fontSize: 22, fontWeight: 700 }}>{k.count.toLocaleString('ja-JP')}</span></div>)}
       </div>
     </div>
@@ -128,7 +128,7 @@ function ChunkCounts({ ctx }: { ctx: Ctx }) {
         <table className="tbl" data-testid="chunk-table">
           <thead><tr><th>文書</th><th>形式</th>{(cc?.columns ?? []).map((c) => <th key={c} className="num mono">{c}</th>)}</tr></thead>
           <tbody>
-            <tr data-testid="chunk-total"><td style={{ fontWeight: 700 }}>合計</td><td />{(cc?.totals ?? []).map((v, i) => <td key={i} className="num" style={{ fontWeight: 700, background: '#FAFAF8' }}>{v.toLocaleString('ja-JP')}</td>)}</tr>
+            <tr data-testid="chunk-total"><td style={{ fontWeight: 700 }}>合計</td><td />{(cc?.totals ?? []).map((v, i) => <td key={i} className="num" style={{ fontWeight: 700, background: '#F7F4EE' }}>{v.toLocaleString('ja-JP')}</td>)}</tr>
             {(cc?.rows ?? []).map((r) => (
               <tr key={r.docId} data-testid="chunk-row" data-doc={r.name}>
                 <td style={{ fontWeight: 500, minWidth: 260 }}>{r.name}</td><td><span className="mono">{r.docType}</span></td>

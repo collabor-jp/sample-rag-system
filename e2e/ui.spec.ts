@@ -301,9 +301,9 @@ test('AC-36 評価した組み合わせが表に出て、グラフで使用中�
   await expect(page.getByTestId('ev-bar')).toHaveCount(cmp.all.length);
   const active = page.locator('[data-testid="ev-bar"][data-active="1"]');
   await expect(active).toHaveCount(1);
-  expect(await active.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(31, 79, 191)');
+  expect(await active.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(47, 91, 87)');
   const other = page.locator('[data-testid="ev-bar"][data-active="0"]').first();
-  expect(await other.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(143, 176, 232)');
+  expect(await other.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(157, 184, 179)');
 });
 
 test('AC-37 6 つ選ぶと 7 つ目は選べず、各行のいちばん良い値に色が付き、1 つだけのときは外せない', async ({ page }) => {
@@ -567,7 +567,7 @@ test.describe('別の構成の画面', () => {
         await tab(page, k);
         await expect(page.getByTestId('mismatch-banner')).toHaveText(msg);
       }
-      expect(await page.getByTestId('mismatch-banner').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(251, 229, 227)');
+      expect(await page.getByTestId('mismatch-banner').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(246, 225, 217)');
       // コレクションの一覧：記録のモデルが出て、未作成は灰色
       await expect(page.getByTestId('coll-row-flat_500')).toContainText('モデル不一致');
       await expect(page.getByTestId('coll-row-flat_500')).toContainText('記録: text-embedding-3-large · 3072 次元');

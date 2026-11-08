@@ -8,3 +8,4 @@ data/converted/
 data/backup/
 test-results/
 playwright-report/
+.canvas-tmp/

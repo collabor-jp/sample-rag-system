@@ -61,7 +61,7 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
                 <td><span className="mono">{d.docType}</span></td>
                 <td><Pill cls={docCls(d.status)} testId="doc-status">{d.status}</Pill></td>
                 <td>{d.markdown === '—' ? '—' : <Pill cls={d.markdown === '不要' ? 'b-mute' : 'b-ok'}>{d.markdown}</Pill>}</td>
-                <td className="mono" style={{ color: '#55585F' }}>{dt(d.ingestedAt)}</td>
+                <td className="mono" style={{ color: '#5E554A' }}>{dt(d.ingestedAt)}</td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                   <button type="button" className="btn btn-sm btn-danger" disabled={!d.canDelete || busy} onClick={() => setTarget(d)}
                     aria-label={`${d.name} を削除`} data-testid="doc-delete">削除</button>

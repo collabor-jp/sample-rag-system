@@ -9,82 +9,83 @@
 <x-dc>
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#F4F4F1}
-a{color:#1F4FBF}a:hover{color:#163A8C}
-.btn{font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid #C9CAC4;background:#FFFFFF;color:#1B1C1E;cursor:pointer;white-space:nowrap}
-.btn:hover{background:#EFEFEB}
-.btn:disabled{color:#8A8C91;background:#F1F1EE;cursor:not-allowed}
-.btn-primary{background:#1F4FBF;border-color:#1F4FBF;color:#FFFFFF}
-.btn-primary:hover{background:#183F9A}
-.btn-primary:disabled{background:#AFC0E6;border-color:#AFC0E6;color:#FFFFFF}
-.btn-danger{color:#A3211A;border-color:#E5B6B2}
-.btn-danger:hover{background:#FBE9E7}
+body{margin:0;background:#EEEAE2}
+a{color:#2F5B57}a:hover{color:#1F3F3C}
+.btn{font:inherit;font-size:14px;font-weight:500;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid #C6BDAE;background:#FFFDF9;color:#2B2620;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#F1EDE5}
+.btn:disabled{color:#8E867A;background:#F1EDE5;cursor:not-allowed}
+.btn-primary{background:#2F5B57;border-color:#2F5B57;color:#FFFDF9}
+.btn-primary:hover{background:#254A47}
+.btn-primary:disabled{background:#A9C0BC;border-color:#A9C0BC;color:#FFFDF9}
+.btn-danger{color:#9A3418;border-color:#E2B9A8}
+.btn-danger:hover{background:#F8E8E1}
 .btn-sm{min-height:36px;padding:0 12px;font-size:13px}
-.btn-link{font:inherit;font-size:13px;font-weight:600;min-height:36px;padding:0 4px;border:0;background:transparent;color:#1F4FBF;cursor:pointer}
+.btn-link{font:inherit;font-size:13px;font-weight:500;min-height:36px;padding:0 4px;border:0;background:transparent;color:#2F5B57;cursor:pointer}
 .btn-link:hover{text-decoration:underline}
-.tab{font:inherit;font-size:14px;font-weight:600;min-height:48px;padding:0 18px;border:0;border-bottom:3px solid transparent;background:transparent;color:#55585F;cursor:pointer;white-space:nowrap}
-.tab:hover{color:#1B1C1E}
-.tab-on{color:#1F4FBF;border-bottom-color:#1F4FBF}
-.seg{font:inherit;font-size:13px;font-weight:600;min-height:38px;padding:0 16px;border:0;border-radius:7px;background:transparent;color:#55585F;cursor:pointer;white-space:nowrap}
-.seg:hover{color:#1B1C1E}
-.seg-on{background:#FFFFFF;color:#1F4FBF;box-shadow:0 1px 2px rgba(0,0,0,0.12)}
-.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:1;padding:5px 8px;border-radius:999px;white-space:nowrap}
-.b-ok{background:#E2F2E8;color:#1A6B3E}
-.b-warn{background:#FBEBD6;color:#8A4300}
-.b-err{background:#FBE5E3;color:#A3211A}
-.b-info{background:#E6EDFB;color:#1F4FBF}
-.b-mute{background:#ECECE8;color:#55585F}
-.card{background:#FFFFFF;border:1px solid #E1E1DC;border-radius:12px}
+.tab{font:inherit;font-size:14px;font-weight:500;min-height:48px;padding:0 18px;border:0;border-bottom:3px solid transparent;background:transparent;color:#5E554A;cursor:pointer;white-space:nowrap}
+.tab:hover{color:#2B2620}
+.tab-on{color:#2F5B57;border-bottom-color:#2F5B57}
+.seg{font:inherit;font-size:13px;font-weight:500;min-height:38px;padding:0 16px;border:0;border-radius:7px;background:transparent;color:#5E554A;cursor:pointer;white-space:nowrap}
+.seg:hover{color:#2B2620}
+.seg-on{background:#FFFDF9;color:#2F5B57;box-shadow:0 1px 2px rgba(43,38,32,0.14)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;line-height:1;padding:5px 8px;border-radius:999px;white-space:nowrap}
+.b-ok{background:#E7EBD8;color:#4A6420}
+.b-warn{background:#F5E6C8;color:#7A4E08}
+.b-err{background:#F6E1D9;color:#9A3418}
+.b-info{background:#E3ECEA;color:#2F5B57}
+.b-mute{background:#E9E4DA;color:#5E554A}
+.card{background:#FFFDF9;border:1px solid #DDD6CA;border-radius:12px}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
-.tbl th{text-align:left;font-weight:600;color:#55585F;font-size:12px;padding:10px 12px;border-bottom:1px solid #E1E1DC;background:#FAFAF8;white-space:nowrap}
-.tbl td{padding:10px 12px;border-bottom:1px solid #EDEDE9;vertical-align:middle}
+.tbl th{text-align:left;font-weight:500;color:#5E554A;font-size:12px;padding:10px 12px;border-bottom:1px solid #DDD6CA;background:#F7F4EE;white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid #E9E3D9;vertical-align:middle}
 .tbl tr:last-child td{border-bottom:0}
-.num{text-align:right;font-variant-numeric:tabular-nums;font-family:'Inter',sans-serif}
-.row-on td{background:#EEF3FD}
-.row-mute td{color:#6B6E75}
-.cell-hi{background:#D7E3FA}
-.cell-mid{background:#EEF3FD}
-.dpos{color:#1A6B3E;font-weight:700}
-.dneg{color:#A3211A;font-weight:700}
-.dzero{color:#6B6E75}
-.comp{display:block;font-size:12px;line-height:1.45;padding:6px 8px;border-radius:6px;background:#F4F4F1;color:#3E4148;min-width:96px}
-.comp-chg{background:#FFF1DC;color:#6E3500;box-shadow:inset 0 0 0 1px #F0C88E}
-.chip{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #D3D4CE;background:#FFFFFF;color:#1B1C1E;cursor:pointer;text-align:left}
-.chip:hover{border-color:#1F4FBF;color:#1F4FBF}
-.qid{display:inline-flex;font-family:'Inter',sans-serif;font-size:12px;font-weight:700;padding:4px 8px;border-radius:6px}
-.field{font:inherit;font-size:14px;border:1px solid #C9CAC4;border-radius:8px;background:#FFFFFF;color:#1B1C1E;padding:10px 12px;box-sizing:border-box}
-.field:focus,.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.seg:focus-visible,.btn-link:focus-visible{outline:2px solid #1F4FBF;outline-offset:2px}
-.lbl{font-size:12px;font-weight:600;color:#55585F}
-.mono{font-family:'Inter',ui-monospace,monospace;font-size:12px}
-.bar{height:8px;border-radius:4px;background:#E6E6E1;overflow:hidden;min-width:120px}
-.bar>div{height:100%;background:#1F4FBF}
-.bar-err>div{background:#C0392B}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-family:'M PLUS 1p',sans-serif}
+.row-on td{background:#EEF3F1}
+.row-mute td{color:#6F665A}
+.cell-hi{background:#D4E2DF}
+.cell-mid{background:#EEF3F1}
+.dpos{color:#4A6420;font-weight:700}
+.dneg{color:#9A3418;font-weight:700}
+.dzero{color:#6F665A}
+.comp{display:block;font-size:12px;line-height:1.45;padding:6px 8px;border-radius:6px;background:#EEEAE2;color:#433B32;min-width:96px}
+.comp-chg{background:#F8EBD2;color:#6A4208;box-shadow:inset 0 0 0 1px #DFC08A}
+.chip{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #CFC7B9;background:#FFFDF9;color:#2B2620;cursor:pointer;text-align:left}
+.chip:hover{border-color:#2F5B57;color:#2F5B57}
+.qid{display:inline-flex;font-family:'M PLUS 1p',sans-serif;font-size:12px;font-weight:700;padding:4px 8px;border-radius:6px}
+.field{font:inherit;font-size:14px;border:1px solid #C6BDAE;border-radius:8px;background:#FFFDF9;color:#2B2620;padding:10px 12px;box-sizing:border-box}
+.field:focus,.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.seg:focus-visible,.btn-link:focus-visible{outline:2px solid #2F5B57;outline-offset:2px}
+.lbl{font-size:12px;font-weight:500;color:#5E554A}
+.mono{font-family:'M PLUS 1p',sans-serif;font-size:12px}
+.bar{height:8px;border-radius:4px;background:#E6E0D5;overflow:hidden;min-width:120px}
+.bar>div{height:100%;background:#2F5B57}
+.bar-err>div{background:#B04A2A}
 .tblbox{overflow-x:auto}
 .tbl-freeze{border-collapse:separate;border-spacing:0}
 .tbl-freeze thead{position:sticky;top:0;z-index:2}
 .tbl-freeze .fz1,.tbl-freeze .fz2{position:sticky;z-index:1}
 .tbl-freeze .fz1{left:0;width:64px;min-width:64px;max-width:64px;box-sizing:border-box}
-.tbl-freeze .fz2{left:64px;box-shadow:inset -1px 0 0 #E1E1DC}
-.tbl-freeze td.fz1,.tbl-freeze td.fz2{background:#FFFFFF}
-.tbl-freeze .row-on td.fz1,.tbl-freeze .row-on td.fz2{background:#EEF3FD}
-.dbbtn{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#1B1C1E;cursor:pointer;text-align:left}
-.dbbtn:hover{background:#F1F1EE}
-.dbbtn-on{background:#E6EDFB;color:#1F4FBF;font-weight:600}
-.stage{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:10px;border:1px solid #E1E1DC;background:#FAFAF8}
-.stage-chg{border-color:#F0C88E;background:#FFF7EA}
+.tbl-freeze .fz2{left:64px;box-shadow:inset -1px 0 0 #DDD6CA}
+.tbl-freeze td.fz1,.tbl-freeze td.fz2{background:#FFFDF9}
+.tbl-freeze .row-on td.fz1,.tbl-freeze .row-on td.fz2{background:#EEF3F1}
+.dbbtn{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#2B2620;cursor:pointer;text-align:left}
+.dbbtn:hover{background:#F1EDE5}
+.dbbtn-on{background:#E3ECEA;color:#2F5B57;font-weight:500}
+.stage{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:10px;border:1px solid #DDD6CA;background:#F7F4EE}
+.stage-chg{border-color:#DFC08A;background:#FBF3E3}
 .kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
-.tooltip{position:fixed;z-index:50;max-width:360px;padding:8px 10px;border-radius:8px;background:#1B1C1E;color:#FFFFFF;font-size:12px;font-weight:400;line-height:1.6;box-shadow:0 4px 12px rgba(0,0,0,0.18);pointer-events:none;white-space:normal}
+.tooltip{position:fixed;z-index:50;max-width:360px;padding:8px 10px;border-radius:8px;background:#2B2620;color:#FFFDF9;font-size:12px;font-weight:400;line-height:1.6;box-shadow:0 4px 12px rgba(43,38,32,0.2);pointer-events:none;white-space:normal}
+input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </style>
 </helmet>
-<div style="height: 100vh; overflow: hidden; display: flex; flex-direction: column; font-family: 'Inter', 'Noto Sans JP', sans-serif; color: #1B1C1E; background: #F4F4F1">
+<div style="height: 100vh; overflow: hidden; display: flex; flex-direction: column; font-family: 'M PLUS 1p', sans-serif; color: #2B2620; background: #EEEAE2">
 
-<header style="flex: none; background: #FFFFFF; border-bottom: 1px solid #E1E1DC">
+<header style="flex: none; background: #FFFDF9; border-bottom: 1px solid #DDD6CA">
 <sc-if value="{{headOpen}}" hint-placeholder-val="{{ true }}">
 <div style="max-width: 1360px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">
 <div style="display: flex; align-items: center; gap: 10px; margin-right: auto">
-<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1F4FBF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg>
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2F5B57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg>
 <h1 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em">備品管理 RAG</h1>
 <span class="badge b-mute">プロトタイプ・デモデータ</span>
 </div>
@@ -94,10 +95,10 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 {{runningLabel}}</span>
 </sc-if>
 <dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px">
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">使用中のパイプライン</dt><dd style="margin: 0; font-weight: 600">{{activeName}}</dd></div>
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">埋め込み</dt><dd style="margin: 0; font-weight: 600" class="mono">OpenAI / text-embedding-3-small</dd></div>
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">埋め込みの接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">LLM の接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">使用中のパイプライン</dt><dd style="margin: 0; font-weight: 500">{{activeName}}</dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込み</dt><dd style="margin: 0; font-weight: 500" class="mono">OpenAI / text-embedding-3-small</dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込みの接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM の接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
 </dl>
 <button class="btn btn-sm" onClick="{{checkConn}}">接続を確かめる</button>
 </div>
@@ -110,12 +111,12 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </sc-for>
 </nav>
 <sc-if value="{{headClosed}}" hint-placeholder-val="{{ false }}">
-<div style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #55585F">
+<div style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5E554A">
 <sc-if value="{{runningJob}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">{{runningLabel}}</span></sc-if>
-<span>使用中のパイプライン <strong style="color: #1B1C1E">{{activeName}}</strong></span>
+<span>使用中のパイプライン <strong style="color: #2B2620">{{activeName}}</strong></span>
 </div>
 </sc-if>
-<button class="btn-link" style="flex: none; display: inline-flex; align-items: center; gap: 4px; color: #55585F" onClick="{{toggleHead}}" aria-expanded="{{headExpanded}}" aria-label="{{headToggleLabel}}">
+<button class="btn-link" style="flex: none; display: inline-flex; align-items: center; gap: 4px; color: #5E554A" onClick="{{toggleHead}}" aria-expanded="{{headExpanded}}" aria-label="{{headToggleLabel}}">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{chevRot}}deg); transition: transform 0.15s"><path d="M6 15l6-6 6 6"></path></svg>
 <span style="font-size: 12px">{{headToggleText}}</span>
 </button>
@@ -123,7 +124,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </header>
 
 <sc-if value="{{mismatchOn}}" hint-placeholder-val="{{ false }}">
-<div role="alert" style="flex: none; background: #FBE5E3; border-bottom: 1px solid #EFC1BC; color: #8E1C16">
+<div role="alert" style="flex: none; background: #F6E1D9; border-bottom: 1px solid #E6BFAF; color: #7E2A12">
 <div style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 14px; display: flex; gap: 10px; align-items: center">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
 コレクション「flat_1500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。
@@ -160,7 +161,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <td><span class="mono">{{d.fmt}}</span></td>
 <td><span class="{{d.badgeCls}}">{{d.status}}</span></td>
 <td><span class="{{d.parseCls}}">{{d.parse}}</span></td>
-<td class="mono" style="color: #55585F">{{d.at}}</td>
+<td class="mono" style="color: #5E554A">{{d.at}}</td>
 <td style="text-align: right; white-space: nowrap">
 <button class="btn btn-sm btn-danger" onClick="{{d.askDelete}}" disabled="{{d.cannotDelete}}" aria-label="{{d.deleteLabel}}">削除</button>
 </td>
@@ -177,7 +178,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <!-- ============ コレクション ============ -->
 <sc-if value="{{isColl}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 16px">
-<div role="tablist" aria-label="コレクション" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<div role="tablist" aria-label="コレクション" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{dataSubs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" title="{{t.tip}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
 <sc-if value="{{dataChunks}}" hint-placeholder-val="{{ false }}">
@@ -186,7 +187,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <table class="tbl">
 <thead><tr><th>文書</th><th>形式</th><sc-for list="{{chunkCols}}" as="c" hint-placeholder-count="8"><th class="num mono">{{c}}</th></sc-for></tr></thead>
 <tbody>
-<tr><td style="font-weight: 700">合計</td><td></td><sc-for list="{{chunkTotals}}" as="v" hint-placeholder-count="8"><td class="num" style="font-weight: 700; background: #FAFAF8">{{v}}</td></sc-for></tr>
+<tr><td style="font-weight: 700">合計</td><td></td><sc-for list="{{chunkTotals}}" as="v" hint-placeholder-count="8"><td class="num" style="font-weight: 700; background: #F7F4EE">{{v}}</td></sc-for></tr>
 <sc-for list="{{chunkRows}}" as="r" hint-placeholder-count="10">
 <tr>
 <td style="font-weight: 500; min-width: 260px">{{r.name}}</td>
@@ -205,7 +206,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 12px 24px">
 <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
 <span class="lbl">埋め込みの設定（.env）</span>
-<span class="mono" style="font-size: 13px; font-weight: 600">OpenAI / text-embedding-3-small · 1536 次元</span>
+<span class="mono" style="font-size: 13px; font-weight: 500">OpenAI / text-embedding-3-small · 1536 次元</span>
 </div>
 </div>
 <div class="card" style="padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end">
@@ -218,12 +219,12 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 40px; cursor: pointer"><input type="checkbox" checked="{{newColl.fts}}" onChange="{{newColl.onFts}}" style="width: 18px; height: 18px">キーワード検索用（FTS5）</label>
 </sc-if>
 <div style="display: flex; flex-direction: column; gap: 4px; margin-left: auto; align-items: flex-end">
-<span style="font-size: 12px; color: #55585F">名前 <strong class="mono" style="color: #1B1C1E">{{newColl.name}}</strong></span>
+<span style="font-size: 12px; color: #5E554A">名前 <strong class="mono" style="color: #2B2620">{{newColl.name}}</strong></span>
 <button class="btn btn-primary btn-sm" onClick="{{newColl.add}}" disabled="{{newColl.cannot}}">作成する</button>
 </div>
-<sc-if value="{{newColl.hasErr}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; flex: 1 0 100%; font-size: 12px; color: #8E1C16">{{newColl.err}}</p></sc-if>
+<sc-if value="{{newColl.hasErr}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; flex: 1 0 100%; font-size: 12px; color: #7E2A12">{{newColl.err}}</p></sc-if>
 </div>
-<p style="margin: 0; font-size: 12px; color: #55585F">埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
 <div class="card tblbox">
 <table class="tbl">
 <thead><tr><th>コレクション・保存先</th><th>種類</th><th>使うパイプライン</th><th class="num">保存件数</th><th>準備</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
@@ -231,10 +232,10 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-for list="{{collRows}}" as="c" hint-placeholder-count="10">
 <tr class="{{c.rowCls}}">
 <td class="mono"><strong>{{c.id}}</strong></td>
-<td style="color: #55585F">{{c.kind}}</td>
-<td class="mono" style="color: #55585F; white-space: normal; max-width: 260px">{{c.methods}}</td>
+<td style="color: #5E554A">{{c.kind}}</td>
+<td class="mono" style="color: #5E554A; white-space: normal; max-width: 260px">{{c.methods}}</td>
 <td class="num" style="font-weight: 700">{{c.count}}</td>
-<td><span class="{{c.readyCls}}">{{c.readyLabel}}</span><sc-if value="{{c.bad}}" hint-placeholder-val="{{ false }}"><br><span class="mono" style="display: inline-block; margin-top: 6px; color: #8E1C16">記録: text-embedding-3-large · 3072 次元</span></sc-if></td>
+<td><span class="{{c.readyCls}}">{{c.readyLabel}}</span><sc-if value="{{c.bad}}" hint-placeholder-val="{{ false }}"><br><span class="mono" style="display: inline-block; margin-top: 6px; color: #7E2A12">記録: text-embedding-3-large · 3072 次元</span></sc-if></td>
 <td class="mono">{{c.at}}</td>
 <td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">中身を見る</button></sc-if><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}">{{c.btnLabel}}</button></td>
 </tr>
@@ -243,7 +244,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </table>
 </div>
 <div class="card" style="padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline">
-<div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">文書ストアの件数</h3><p style="margin: 0; font-size: 12px; color: #55585F">SQLite3 の nodes テーブル、種類ごとの件数。chunk は、ベクトルのコレクションの保存件数を足した値と一致します。</p></div>
+<div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">文書ストアの件数</h3><p style="margin: 0; font-size: 12px; color: #5E554A">SQLite3 の nodes テーブル、種類ごとの件数。chunk は、ベクトルのコレクションの保存件数を足した値と一致します。</p></div>
 <sc-for list="{{nodeKinds}}" as="k" hint-placeholder-count="2"><div style="display: flex; gap: 10px; align-items: baseline"><span class="mono">{{k.kind}}</span><span class="num" style="font-size: 22px; font-weight: 700">{{k.count}}</span></div></sc-for>
 </div>
 </div>
@@ -255,34 +256,34 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-if value="{{isMethodList}}" hint-placeholder-val="{{ false }}">
 <section style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: flex-end">
-<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #55585F"><span class="comp comp-chg" style="min-width: 0; padding: 3px 8px">色付き</span>＝前提のパイプラインから変えたところ</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #5E554A"><span class="comp comp-chg" style="min-width: 0; padding: 3px 8px">色付き</span>＝前提のパイプラインから変えたところ</span>
 </div>
 <div class="card tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto">
 <table class="tbl tbl-freeze">
 <thead>
-<tr><th rowspan="2" class="fz1" style="vertical-align: bottom">番号</th><th rowspan="2" class="fz2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積フェーズ<span style="font-weight: 400; color: #55585F">（文書を登録するとき）</span></th><th colspan="5" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">推論フェーズ<span style="font-weight: 400; color: #55585F">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
-<tr><th style="border-left: 1px solid #E1E1DC">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #E1E1DC">振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style="border-right: 1px solid #E1E1DC">渡す文脈</th></tr>
+<tr><th rowspan="2" class="fz1" style="vertical-align: bottom">番号</th><th rowspan="2" class="fz2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #DDD6CA; color: #2B2620">蓄積フェーズ<span style="font-weight: 400; color: #5E554A">（文書を登録するとき）</span></th><th colspan="5" style="text-align: center; border-left: 1px solid #DDD6CA; border-right: 1px solid #DDD6CA; color: #2B2620">推論フェーズ<span style="font-weight: 400; color: #5E554A">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
+<tr><th style="border-left: 1px solid #DDD6CA">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #DDD6CA">振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style="border-right: 1px solid #DDD6CA">渡す文脈</th></tr>
 </thead>
 <tbody>
 <sc-for list="{{methodRows}}" as="m" hint-placeholder-count="10">
 <tr class="{{m.rowCls}}">
 <td class="mono fz1" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
 <td class="fz2" style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
-<div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #55585F">{{m.id}}</span><sc-if value="{{m.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if></div></td>
-<td style="vertical-align: top; padding: 8px 6px; min-width: 150px"><sc-if value="{{m.canSel}}" hint-placeholder-val="{{ true }}"><select class="field mono" style="min-height: 34px; padding: 4px 8px; font-size: 12px; width: 100%" value="{{m.collSel}}" onChange="{{m.onColl}}" aria-label="使うコレクション"><sc-for list="{{m.collOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.id}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></sc-if><sc-if value="{{m.noSel}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; color: #3E4148">{{m.coll}}</span></sc-if></td>
+<div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #5E554A">{{m.id}}</span><sc-if value="{{m.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if></div></td>
+<td style="vertical-align: top; padding: 8px 6px; min-width: 150px"><sc-if value="{{m.canSel}}" hint-placeholder-val="{{ true }}"><select class="field mono" style="min-height: 34px; padding: 4px 8px; font-size: 12px; width: 100%" value="{{m.collSel}}" onChange="{{m.onColl}}" aria-label="使うコレクション"><sc-for list="{{m.collOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.id}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></sc-if><sc-if value="{{m.noSel}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; color: #433B32">{{m.coll}}</span></sc-if></td>
 <sc-for list="{{m.comp}}" as="c" hint-placeholder-count="8"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
-<td class="mono" style="vertical-align: top; color: #55585F">{{m.baseId}}</td>
+<td class="mono" style="vertical-align: top; color: #5E554A">{{m.baseId}}</td>
 <td style="vertical-align: top"><span class="{{m.readyCls}}">{{m.readyLabel}}</span></td>
 <td class="num" style="vertical-align: top">{{m.acc}}</td>
 </tr>
 <sc-if value="{{m.expanded}}" hint-placeholder-val="{{ false }}">
-<tr class="row-detail"><td colspan="14" style="padding: 0; background: #F7F8FB; border-bottom: 2px solid #C9D6F2">
+<tr class="row-detail"><td colspan="14" style="padding: 0; background: #F4F7F5; border-bottom: 2px solid #C5D6D2">
 <div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start">
 <div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
-<p style="margin: 0; font-size: 14px; color: #3E4148; line-height: 1.6; max-width: 820px">{{dm.desc}}</p>
+<p style="margin: 0; font-size: 14px; color: #433B32; line-height: 1.6; max-width: 820px">{{dm.desc}}</p>
 <sc-if value="{{dm.hasAnc}}" hint-placeholder-val="{{ true }}">
-<div style="display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 12px; color: #55585F">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 12px; color: #5E554A">
 <span class="lbl" style="margin-right: 4px">前提までの積み上げ</span>
 <sc-for list="{{dm.anc}}" as="c" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><button class="btn-link mono" style="font-size: 12px; min-height: 28px" onClick="{{c.open}}">{{c.id}}</button><span aria-hidden="true">→</span></span></sc-for>
 <span>前提</span>
@@ -290,7 +291,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </sc-if>
 <div style="display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center">
 <span class="lbl" style="margin-right: 4px">必要なコレクション</span>
-<sc-for list="{{dm.colls}}" as="c" hint-placeholder-count="2"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid #E1E1DC; border-radius: 999px; background: #FFFFFF"><span class="mono" style="font-weight: 700">{{c.id}}</span><span style="font-size: 11px; color: #55585F">{{c.kind}}</span><span class="{{c.readyCls}}">{{c.readyLabel}}</span></span></sc-for>
+<sc-for list="{{dm.colls}}" as="c" hint-placeholder-count="2"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid #DDD6CA; border-radius: 999px; background: #FFFDF9"><span class="mono" style="font-weight: 700">{{c.id}}</span><span style="font-size: 11px; color: #5E554A">{{c.kind}}</span><span class="{{c.readyCls}}">{{c.readyLabel}}</span></span></sc-for>
 </div>
 </div>
 <div style="flex: none; display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
@@ -299,11 +300,11 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-if value="{{dm.impl}}" hint-placeholder-val="{{ true }}"><button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button><button class="btn btn-sm" onClick="{{openAskView}}">質問する</button><button class="btn btn-sm" onClick="{{openJobsFor}}">処理ステータス</button></sc-if>
 <button class="btn btn-sm" onClick="{{openColl}}">コレクション</button>
 </div>
-<sc-if value="{{dm.blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #8E1C16; max-width: 420px; line-height: 1.5; text-align: right">{{dm.reason}}</span></sc-if>
+<sc-if value="{{dm.blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #7E2A12; max-width: 420px; line-height: 1.5; text-align: right">{{dm.reason}}</span></sc-if>
 </div>
 </div>
 <sc-if value="{{dm.notImpl}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 14px 18px; font-size: 13px; color: #55585F; line-height: 1.7">バックログの項目で、まだ実装していません。実装したら必要なコレクションを作成し、評価の質問セットで前提のパイプラインと比べます。</div>
+<div class="card" style="padding: 14px 18px; font-size: 13px; color: #5E554A; line-height: 1.7">バックログの項目で、まだ実装していません。実装したら必要なコレクションを作成し、評価の質問セットで前提のパイプラインと比べます。</div>
 </sc-if>
 </div>
 </td></tr>
@@ -318,16 +319,16 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <!-- ============ パイプラインの評価・質問 ============ -->
 <sc-if value="{{isMethodView}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #55585F">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5E554A">
 <button class="btn-link" onClick="{{closeView}}">パイプライン</button><span aria-hidden="true">›</span><span>{{dm.name}}</span><span aria-hidden="true">›</span><span>{{viewLabel}}</span>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center">
 <h2 style="margin: 0; font-size: 20px">{{dm.name}}</h2>
 <span class="badge b-mute mono">{{dm.no}} · {{dm.id}}</span>
 <sc-if value="{{dm.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if>
-<span style="font-size: 13px; color: #55585F">前提 <strong class="mono">{{dm.baseId}}</strong></span>
+<span style="font-size: 13px; color: #5E554A">前提 <strong class="mono">{{dm.baseId}}</strong></span>
 </div>
-<div role="tablist" aria-label="パイプラインの画面" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<div role="tablist" aria-label="パイプラインの画面" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{subTabs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
 
@@ -340,7 +341,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <textarea id="q" class="field" rows="4" style="resize: vertical; line-height: 1.6" value="{{question}}" onChange="{{onQuestion}}" placeholder="例: ノートPCをなくしたら最初に何をする？"></textarea>
 </div>
 <button class="btn btn-primary" style="min-height: 44px; align-self: flex-start" onClick="{{ask}}">質問する</button>
-<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid #EDEDE9">
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid #E9E3D9">
 <span class="lbl">質問の例</span>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{presets}}" as="p" hint-placeholder-count="4"><button class="chip" onClick="{{p.pick}}">{{p.q}}</button></sc-for>
@@ -349,21 +350,21 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </div>
 <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
 <sc-if value="{{noAnswer}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 40px 24px; text-align: center; color: #55585F; font-size: 14px">質問を入力して［質問する］を押すと、このパイプラインでの回答と根拠がここに出ます。</div>
+<div class="card" style="padding: 40px 24px; text-align: center; color: #5E554A; font-size: 14px">質問を入力して［質問する］を押すと、このパイプラインでの回答と根拠がここに出ます。</div>
 </sc-if>
 <sc-if value="{{unknownQ}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 16px 20px; font-size: 14px; color: #55585F">プロトタイプでは、左の「質問の例」の質問にだけ回答を用意しています。</div>
+<div class="card" style="padding: 16px 20px; font-size: 14px; color: #5E554A">プロトタイプでは、左の「質問の例」の質問にだけ回答を用意しています。</div>
 </sc-if>
 <sc-if value="{{hasAnswer}}" hint-placeholder-val="{{ false }}">
 <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
 <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
 <h3 style="margin: 0; font-size: 15px; margin-right: auto">回答</h3>
-<span style="font-size: 13px; color: #55585F">応答時間 <strong class="num" style="color: #1B1C1E">{{result.lat}} 秒</strong></span>
-<span style="font-size: 13px; color: #55585F">LLM の呼び出し <strong class="num" style="color: #1B1C1E">{{result.calls}} 回</strong></span>
+<span style="font-size: 13px; color: #5E554A">応答時間 <strong class="num" style="color: #2B2620">{{result.lat}} 秒</strong></span>
+<span style="font-size: 13px; color: #5E554A">LLM の呼び出し <strong class="num" style="color: #2B2620">{{result.calls}} 回</strong></span>
 </div>
 <p style="margin: 0; font-size: 15px; line-height: 1.85; white-space: pre-line">{{result.answer}}</p>
 <sc-if value="{{result.isNone}}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0; font-size: 12px; color: #55585F">根拠に答えがないため「情報がありません」と答えています（BR-01）。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">根拠に答えがないため「情報がありません」と答えています（BR-01）。</p>
 </sc-if>
 </div>
 <div class="card tblbox">
@@ -374,7 +375,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <tr>
 <td class="num" style="vertical-align: top; font-weight: 700">{{s.rank}}</td>
 <td style="vertical-align: top; min-width: 170px; font-weight: 500">{{s.doc}}</td>
-<td style="vertical-align: top; color: #55585F; min-width: 150px; line-height: 1.6">{{s.heading}}</td>
+<td style="vertical-align: top; color: #5E554A; min-width: 150px; line-height: 1.6">{{s.heading}}</td>
 <td style="vertical-align: top; line-height: 1.7; min-width: 260px">{{s.excerpt}}</td>
 <td class="num" style="vertical-align: top">{{s.score}}</td>
 </tr>
@@ -382,7 +383,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </tbody>
 </table>
 </div>
-<p style="margin: 0; font-size: 12px; color: #55585F">{{result.note}}</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">{{result.note}}</p>
 </sc-if>
 </div>
 </div>
@@ -392,7 +393,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-if value="{{subEval}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center">
-<p style="margin: 0 auto 0 0; font-size: 13px; color: #55585F; line-height: 1.6">評価の質問セット（48 問）で測り、前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 140 回呼び出します。</p>
+<p style="margin: 0 auto 0 0; font-size: 13px; color: #5E554A; line-height: 1.6">評価の質問セット（48 問）で測り、前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 140 回呼び出します。</p>
 <button class="btn btn-primary" style="min-height: 44px" onClick="{{runEval}}">このパイプラインを評価する</button>
 </div>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
@@ -406,18 +407,18 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
 <div class="card tblbox" style="flex: 1 1 440px; min-width: 0">
-<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline"><div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">前提のパイプラインとの比較（質問の種類ごと）</h3><p style="margin: 0; font-size: 12px; color: #55585F">パイプラインの比較タブと同じ表です。正答率と、そのポイント差</p></div><sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}"><button class="btn-link" onClick="{{openCompareFor}}">パイプラインの比較タブで開く</button></sc-if></div>
+<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline"><div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">前提のパイプラインとの比較（質問の種類ごと）</h3><p style="margin: 0; font-size: 12px; color: #5E554A">パイプラインの比較タブと同じ表です。正答率と、そのポイント差</p></div><sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}"><button class="btn-link" onClick="{{openCompareFor}}">パイプラインの比較タブで開く</button></sc-if></div>
 <sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}">
 <table class="tbl">
 <thead><tr><th>質問の種類</th><th class="num">前提</th><th class="num">このパイプライン</th><th class="num">差</th></tr></thead>
 <tbody>
 <sc-for list="{{dm.cmp.rows}}" as="t" hint-placeholder-count="14">
-<tr><td style="{{t.labelStyle}}">{{t.label}}</td><td class="num" style="color: #55585F">{{t.a}}</td><td class="{{t.bCls}}">{{t.b}}</td><td class="num"><span class="{{t.dCls}}">{{t.d}}</span></td></tr>
+<tr><td style="{{t.labelStyle}}">{{t.label}}</td><td class="num" style="color: #5E554A">{{t.a}}</td><td class="{{t.bCls}}">{{t.b}}</td><td class="num"><span class="{{t.dCls}}">{{t.d}}</span></td></tr>
 </sc-for>
 </tbody>
 </table>
 </sc-if>
-<sc-if value="{{dm.noCmp}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 20px; font-size: 13px; color: #55585F">比べる前提のパイプラインがないか、まだ評価していません。</p></sc-if>
+<sc-if value="{{dm.noCmp}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 20px; font-size: 13px; color: #5E554A">比べる前提のパイプラインがないか、まだ評価していません。</p></sc-if>
 </div>
 <div class="card tblbox" style="flex: 1 1 440px; min-width: 0">
 <div style="padding: 16px 20px 8px"><h3 style="margin: 0; font-size: 15px">このパイプラインの実行</h3></div>
@@ -429,7 +430,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </sc-for>
 </tbody>
 </table>
-<sc-if value="{{dm.noRuns}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 20px; font-size: 13px; color: #55585F">まだ評価していません。</p></sc-if>
+<sc-if value="{{dm.noRuns}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 20px; font-size: 13px; color: #5E554A">まだ評価していません。</p></sc-if>
 </div>
 </div>
 <div class="card" style="display: flex; flex-direction: column">
@@ -443,18 +444,18 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <tbody>
 <sc-for list="{{dm.qRows}}" as="q" hint-placeholder-count="8">
 <tr>
-<td class="mono" style="vertical-align: top; white-space: nowrap"><strong>{{q.id}}</strong><br><span style="color: #55585F">{{q.type}}</span></td>
+<td class="mono" style="vertical-align: top; white-space: nowrap"><strong>{{q.id}}</strong><br><span style="color: #5E554A">{{q.type}}</span></td>
 <td style="vertical-align: top; min-width: 260px; line-height: 1.6">{{q.q}}</td>
 <td style="vertical-align: top"><span class="{{q.okCls}}">{{q.okLabel}}</span></td>
 <td style="vertical-align: top"><span class="{{q.bCls}}">{{q.bLabel}}</span></td>
 <td style="vertical-align: top"><span class="{{q.chgCls}}">{{q.chg}}</span></td>
-<td style="vertical-align: top; min-width: 240px; line-height: 1.6; color: #3E4148">{{q.reason}}</td>
+<td style="vertical-align: top; min-width: 240px; line-height: 1.6; color: #433B32">{{q.reason}}</td>
 </tr>
 </sc-for>
 </tbody>
 </table>
 </div>
-<p style="margin: 0; padding: 12px 20px; font-size: 12px; color: #55585F; border-top: 1px solid #EDEDE9">LLM が採点する正答率は、同じ設定でも 1〜2 問（約 2〜4 ポイント）揺れます。差を見るときは、どの質問が変わったかを確かめてください。</p>
+<p style="margin: 0; padding: 12px 20px; font-size: 12px; color: #5E554A; border-top: 1px solid #E9E3D9">LLM が採点する正答率は、同じ設定でも 1〜2 問（約 2〜4 ポイント）揺れます。差を見るときは、どの質問が変わったかを確かめてください。</p>
 </div>
 </div>
 </sc-if>
@@ -468,7 +469,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <div class="card" style="display: flex; flex-direction: column">
 <div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
 <h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価</h3>
-<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{evViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
 </div>
@@ -491,17 +492,17 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-if value="{{evIsChart}}" hint-placeholder-val="{{ false }}">
 <div style="padding: 8px 20px 16px; display: flex; flex-direction: column; gap: 8px">
 <div role="img" aria-label="パイプラインごとの最新の正答率（表の表示に同じ数値があります）" style="display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 6px">
-<div style="position: relative; height: 240px; font-size: 11px; color: #55585F; font-family: 'Inter', sans-serif">
+<div style="position: relative; height: 240px; font-size: 11px; color: #5E554A; font-family:'M PLUS 1p',sans-serif">
 <span style="position: absolute; right: 0; top: -7px">100%</span><span style="position: absolute; right: 0; top: 53px">75%</span><span style="position: absolute; right: 0; top: 113px">50%</span><span style="position: absolute; right: 0; top: 173px">25%</span><span style="position: absolute; right: 0; top: 233px">0%</span>
 </div>
 <div style="position: relative; height: 240px">
 <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none">
-<div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #B9BAB4"></div>
+<div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #B5AB9B"></div>
 </div>
 <div style="position: absolute; inset: 0; display: grid; grid-template-columns: {{evCols}}">
 <sc-for list="{{evBars}}" as="b" hint-placeholder-count="9">
 <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; padding: 0 6px">
-<sc-if value="{{b.showVal}}" hint-placeholder-val="{{ false }}"><span class="num" style="font-size: 11px; font-weight: 700; color: #1B1C1E; margin-bottom: 4px">{{b.v}}</span></sc-if>
+<sc-if value="{{b.showVal}}" hint-placeholder-val="{{ false }}"><span class="num" style="font-size: 11px; font-weight: 700; color: #2B2620; margin-bottom: 4px">{{b.v}}</span></sc-if>
 <div title="{{b.tip}}" style="width: 100%; max-width: 36px; height: {{b.h}}%; background: {{b.color}}; border-radius: 4px 4px 0 0"></div>
 </div>
 </sc-for>
@@ -509,10 +510,10 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </div>
 <div></div>
 <div style="display: grid; grid-template-columns: {{evCols}}; padding-top: 6px">
-<sc-for list="{{evBars}}" as="b" hint-placeholder-count="9"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #3E4148; padding: 0 2px; overflow-wrap: anywhere"><strong class="mono">{{b.no}}</strong><br><span style="color: #55585F">{{b.name}}</span><sc-if value="{{b.isActive}}" hint-placeholder-val="{{ false }}"><br><span class="badge b-info" style="margin-top: 4px">使用中</span></sc-if></div></sc-for>
+<sc-for list="{{evBars}}" as="b" hint-placeholder-count="9"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #433B32; padding: 0 2px; overflow-wrap: anywhere"><strong class="mono">{{b.no}}</strong><br><span style="color: #5E554A">{{b.name}}</span><sc-if value="{{b.isActive}}" hint-placeholder-val="{{ false }}"><br><span class="badge b-info" style="margin-top: 4px">使用中</span></sc-if></div></sc-for>
 </div>
 </div>
-<p style="margin: 0; font-size: 12px; color: #55585F">濃い色の棒が使用中のパイプラインです。数値は、いちばん高いものと使用中のものに付けています。棒にポインターを合わせると値が出ます。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">濃い色の棒が使用中のパイプラインです。数値は、いちばん高いものと使用中のものに付けています。棒にポインターを合わせると値が出ます。</p>
 </div>
 </sc-if>
 </div>
@@ -520,7 +521,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
 <h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価項目毎の結果</h3>
-<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{cmpViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
 </div>
@@ -528,7 +529,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <span class="lbl">比べるパイプライン（最大 6 つ。{{cmpSelCount}} 件を選択中）</span>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{cmpChoices}}" as="o" hint-placeholder-count="10">
-<label class="{{o.cls}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 1px solid #D3D4CE; background: #FFFFFF; font-size: 13px; cursor: pointer">
+<label class="{{o.cls}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 1px solid #CFC7B9; background: #FFFDF9; font-size: 13px; cursor: pointer">
 <input type="checkbox" checked="{{o.on}}" disabled="{{o.disabled}}" onChange="{{o.toggle}}" style="width: 18px; height: 18px; margin: 0">
 <span style="width: 10px; height: 10px; border-radius: 3px; background: {{o.color}}" aria-hidden="true"></span>
 {{o.label}}</label>
@@ -537,7 +538,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </div>
 
 <sc-if value="{{cmpIsTable}}" hint-placeholder-val="{{ true }}">
-<div class="tblbox" style="border: 1px solid #E1E1DC; border-radius: 10px">
+<div class="tblbox" style="border: 1px solid #DDD6CA; border-radius: 10px">
 <table class="tbl">
 <thead><tr><th>指標</th><sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><th class="num"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span></th></sc-for></tr></thead>
 <tbody>
@@ -547,21 +548,21 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </tbody>
 </table>
 </div>
-<p style="margin: 0; font-size: 12px; color: #55585F">色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。</p>
 </sc-if>
 
 <sc-if value="{{cmpIsChart}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: #3E4148">
+<div style="display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: #433B32">
 <sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span></sc-for>
 </div>
 <div role="img" aria-label="質問の種類ごとの正答率の比較（表の表示に同じ数値があります）" style="display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 6px">
-<div style="position: relative; height: 260px; font-size: 11px; color: #55585F; font-family: 'Inter', sans-serif">
+<div style="position: relative; height: 260px; font-size: 11px; color: #5E554A; font-family:'M PLUS 1p',sans-serif">
 <span style="position: absolute; right: 0; top: -7px">100%</span><span style="position: absolute; right: 0; top: 58px">75%</span><span style="position: absolute; right: 0; top: 123px">50%</span><span style="position: absolute; right: 0; top: 188px">25%</span><span style="position: absolute; right: 0; top: 253px">0%</span>
 </div>
 <div style="position: relative; height: 260px">
 <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none">
-<div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #B9BAB4"></div>
+<div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #E9E4DA"></div><div style="border-top: 1px solid #B5AB9B"></div>
 </div>
 <div style="position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr))">
 <sc-for list="{{cmpChart}}" as="g" hint-placeholder-count="12">
@@ -573,10 +574,10 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </div>
 <div></div>
 <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); padding-top: 6px">
-<sc-for list="{{cmpChart}}" as="g" hint-placeholder-count="12"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #3E4148; padding: 0 2px"><strong>{{g.letter}}</strong><br><span style="color: #55585F">{{g.name}}</span></div></sc-for>
+<sc-for list="{{cmpChart}}" as="g" hint-placeholder-count="12"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #433B32; padding: 0 2px"><strong>{{g.letter}}</strong><br><span style="color: #5E554A">{{g.name}}</span></div></sc-for>
 </div>
 </div>
-<p style="margin: 0; font-size: 12px; color: #55585F">各質問の種類は 4 問なので、正答率は 0・25・50・75・100% のどれかになります。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">各質問の種類は 4 問なので、正答率は 0・25・50・75・100% のどれかになります。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
 </div>
 </sc-if>
 </div>
@@ -601,7 +602,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <tr>
 <td class="mono">{{j.created}}</td><td>{{j.kind}}</td><td style="min-width: 160px">{{j.target}}</td><td><span class="{{j.badgeCls}}">{{j.status}}</span></td>
 <td style="min-width: 180px"><div style="display: flex; align-items: center; gap: 8px"><div class="{{j.barCls}}" style="flex: 1"><div style="width: {{j.pct}}%"></div></div><span class="num" style="font-size: 12px; min-width: 44px">{{j.done}}/{{j.total}}</span></div></td>
-<td class="mono">{{j.start}}</td><td class="mono">{{j.end}}</td><td style="min-width: 240px; color: #8E1C16; line-height: 1.5">{{j.msg}}</td>
+<td class="mono">{{j.start}}</td><td class="mono">{{j.end}}</td><td style="min-width: 240px; color: #7E2A12; line-height: 1.5">{{j.msg}}</td>
 </tr>
 </sc-for>
 </tbody>
@@ -614,30 +615,30 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-if value="{{isDb}}" hint-placeholder-val="{{ false }}">
 <section style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px">
 <div class="card" style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden">
-<div role="tablist" aria-label="ストア" style="flex: none; display: flex; padding: 0 12px; border-bottom: 1px solid #E1E1DC">
-<sc-for list="{{storeTabs}}" as="t" hint-placeholder-count="4"><button role="tab" class="{{t.cls}}" onClick="{{t.pick}}">{{t.store}}<span class="mono" style="margin-left: 8px; font-size: 12px; font-weight: 400; color: #55585F">{{t.path}}</span></button></sc-for>
+<div role="tablist" aria-label="ストア" style="flex: none; display: flex; padding: 0 12px; border-bottom: 1px solid #DDD6CA">
+<sc-for list="{{storeTabs}}" as="t" hint-placeholder-count="4"><button role="tab" class="{{t.cls}}" onClick="{{t.pick}}">{{t.store}}<span class="mono" style="margin-left: 8px; font-size: 12px; font-weight: 400; color: #5E554A">{{t.path}}</span></button></sc-for>
 </div>
 <div style="flex: 1 1 0; min-height: 0; display: flex; align-items: stretch">
-<nav aria-label="データストア" style="flex: 0 0 300px; min-height: 0; overflow-y: auto; padding: 8px; border-right: 1px solid #E1E1DC; display: flex; flex-direction: column; gap: 2px">
+<nav aria-label="データストア" style="flex: 0 0 300px; min-height: 0; overflow-y: auto; padding: 8px; border-right: 1px solid #DDD6CA; display: flex; flex-direction: column; gap: 2px">
 <sc-for list="{{storeTree}}" as="g" hint-placeholder-count="1">
 <sc-for list="{{g.groups}}" as="k" hint-placeholder-count="3">
 <div class="lbl" style="padding: 6px 12px 2px 16px">{{k.label}}</div>
-<sc-for list="{{k.items}}" as="t" hint-placeholder-count="1"><button class="{{t.cls}}" style="padding-left: 28px" onClick="{{t.pick}}" disabled="{{t.disabled}}"><span class="mono" style="font-size: 13px">{{t.name}}</span><span class="num" style="font-size: 12px; color: #55585F">{{t.rows}}</span></button></sc-for>
+<sc-for list="{{k.items}}" as="t" hint-placeholder-count="1"><button class="{{t.cls}}" style="padding-left: 28px" onClick="{{t.pick}}" disabled="{{t.disabled}}"><span class="mono" style="font-size: 13px">{{t.name}}</span><span class="num" style="font-size: 12px; color: #5E554A">{{t.rows}}</span></button></sc-for>
 </sc-for>
 </sc-for>
 </nav>
 <div style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column">
 <div style="flex: none; padding: 16px 20px 10px; display: flex; flex-direction: column; gap: 6px">
-<div style="font-size: 12px; color: #55585F">{{dbSel.store}} › {{dbSel.kind}}</div>
-<div style="display: flex; gap: 10px; align-items: baseline"><h3 style="margin: 0; font-size: 16px" class="mono">{{dbSel.name}}</h3><span style="font-size: 12px; color: #55585F">{{dbSel.rows}} 件</span></div>
-<p style="margin: 0; font-size: 13px; color: #3E4148; line-height: 1.6">{{dbSel.desc}}</p>
+<div style="font-size: 12px; color: #5E554A">{{dbSel.store}} › {{dbSel.kind}}</div>
+<div style="display: flex; gap: 10px; align-items: baseline"><h3 style="margin: 0; font-size: 16px" class="mono">{{dbSel.name}}</h3><span style="font-size: 12px; color: #5E554A">{{dbSel.rows}} 件</span></div>
+<p style="margin: 0; font-size: 13px; color: #433B32; line-height: 1.6">{{dbSel.desc}}</p>
 <sc-if value="{{dbSel.hasMeta}}" hint-placeholder-val="{{ false }}">
 <dl style="margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px">
-<sc-for list="{{dbSel.meta}}" as="x" hint-placeholder-count="4"><div style="display: flex; gap: 6px"><dt class="mono" style="color: #55585F">{{x.k}}</dt><dd class="mono" style="margin: 0; font-weight: 600">{{x.v}}</dd></div></sc-for>
+<sc-for list="{{dbSel.meta}}" as="x" hint-placeholder-count="4"><div style="display: flex; gap: 6px"><dt class="mono" style="color: #5E554A">{{x.k}}</dt><dd class="mono" style="margin: 0; font-weight: 500">{{x.v}}</dd></div></sc-for>
 </dl>
 </sc-if>
 </div>
-<div class="tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto; border-top: 1px solid #E1E1DC">
+<div class="tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto; border-top: 1px solid #DDD6CA">
 <table class="tbl">
 <thead><tr><sc-for list="{{dbSel.cols}}" as="c" hint-placeholder-count="6"><th class="mono" style="position: sticky; top: 0">{{c}}</th></sc-for></tr></thead>
 <tbody>
@@ -654,18 +655,18 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </main>
 </div>
 
-<footer style="flex: none; background: #FFFFFF; border-top: 1px solid #E1E1DC">
-<div role="status" style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 13px; color: #3E4148; min-height: 20px">{{statusLine}}</div>
+<footer style="flex: none; background: #FFFDF9; border-top: 1px solid #DDD6CA">
+<div role="status" style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 13px; color: #433B32; min-height: 20px">{{statusLine}}</div>
 </footer>
 
 <sc-if value="{{showDelete}}" hint-placeholder-val="{{ false }}">
-<div style="position: fixed; inset: 0; background: rgba(20, 20, 22, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
-<div role="dialog" aria-modal="true" aria-labelledby="dlgt" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.18)">
+<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlgt" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
 <h2 id="dlgt" style="margin: 0; font-size: 17px">文書を削除しますか</h2>
 <p style="margin: 0; font-size: 14px; line-height: 1.7">「{{deleteTarget}}」のチャンクを、すべてのコレクションから削除します。data/corpus/ のファイルは消えません。</p>
 <div style="display: flex; justify-content: flex-end; gap: 8px">
 <button class="btn" onClick="{{cancelDelete}}">キャンセル</button>
-<button class="btn btn-primary" style="background: #A3211A; border-color: #A3211A" onClick="{{confirmDelete}}">削除する</button>
+<button class="btn btn-primary" style="background: #9A3418; border-color: #9A3418" onClick="{{confirmDelete}}">削除する</button>
 </div>
 </div>
 </div>
@@ -1054,7 +1055,7 @@ class Component extends DCLogic {
         return { label: n, labelStyle: '', a: a + '%', b: bb + '%', bCls: 'num' + (bb > a ? ' cell-mid' : ''), d: d.t, dCls: d.c };
       });
       var dA = diffTxt(sB.acc - sA.acc, 'pt'), dR = diffTxt(sB.rec - sA.rec, 'pt');
-      rows.push({ label: '全体（正答率）', labelStyle: 'font-weight: 700; border-top: 2px solid #E1E1DC', a: pct(sA.acc), b: pct(sB.acc), bCls: 'num', d: dA.t, dCls: dA.c });
+      rows.push({ label: '全体（正答率）', labelStyle: 'font-weight: 700; border-top: 2px solid #DDD6CA', a: pct(sA.acc), b: pct(sB.acc), bCls: 'num', d: dA.t, dCls: dA.c });
       rows.push({ label: '全体（根拠の取得率）', labelStyle: 'font-weight: 700', a: pct(sA.rec), b: pct(sB.rec), bCls: 'num', d: dR.t, dCls: dR.c });
       var oA = okSet(A.st), oB = okSet(B.st), up = [], down = [];
       Object.keys(QTEXT).forEach(function (id) { if (!oA[id] && oB[id]) up.push(id); if (oA[id] && !oB[id]) down.push(id); });
@@ -1105,7 +1106,7 @@ class Component extends DCLogic {
           typeRows.push({ label: n, labelStyle: '', a: cellA(m.st, t), aCls: 'num' + (a >= 75 ? ' cell-hi' : a >= 25 ? ' cell-mid' : ''), b: b && b.st ? cellA(b.st, t) : '—', d: d.t, dCls: d.c });
         });
         var dAll = diffTxt(sb && sb.acc !== null ? sm.acc - sb.acc : null, 'pt');
-        typeRows.push({ label: '全体（48 問）', labelStyle: 'font-weight: 700; border-top: 2px solid #E1E1DC', a: pct(sm.acc) + ' / ' + pct(sm.rec), aCls: 'num', b: sb ? pct(sb.acc) + ' / ' + pct(sb.rec) : '—', d: dAll.t, dCls: dAll.c });
+        typeRows.push({ label: '全体（48 問）', labelStyle: 'font-weight: 700; border-top: 2px solid #DDD6CA', a: pct(sm.acc) + ' / ' + pct(sm.rec), aCls: 'num', b: sb ? pct(sb.acc) + ' / ' + pct(sb.rec) : '—', d: dAll.t, dCls: dAll.c });
       }
       var okA = m.st ? okSet(m.st) : {}, okB = b && b.st ? okSet(b.st) : null;
       var qRows = [];
@@ -1176,15 +1177,15 @@ class Component extends DCLogic {
     });
     var maxAcc = Math.max.apply(null, evaluated.map(function (m) { return stOf(m).acc; }));
     var evBars = evaluated.map(function (m) { var a = stOf(m).acc, act = s.active === m.key;
-      return { no: m.no, name: m.name, v: pct(a), h: a, isActive: act, showVal: act || a === maxAcc, color: act ? '#1F4FBF' : '#8FB0E8', tip: m.no + ' ' + m.name + '：正答率 ' + pct(a) }; });
+      return { no: m.no, name: m.name, v: pct(a), h: a, isActive: act, showVal: act || a === maxAcc, color: act ? '#2F5B57' : '#9DB8B3', tip: m.no + ' ' + m.name + '：正答率 ' + pct(a) }; });
     var evaluatedOptions = evaluated.map(function (m) { return { id: m.key, label: m.no + ' ' + m.name }; });
     var B = M(s.cmpB) || evaluated[evaluated.length - 1], cmp = { rows: [], up: [], down: [], ops: [] };
-    var PAL = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300'];
+    var PAL = ['#2F6F69', '#B5562E', '#6E8B2B', '#C99400', '#8C5A7A', '#6B4A2E'];
     var cSel = (s.cmpSel || []).filter(function (x) { return evaluated.some(function (m) { return m.key === x.key; }); });
     var usedSlots = cSel.map(function (x) { return x.slot; });
     var cmpChoices = evaluated.map(function (m) {
       var hit = cSel.filter(function (x) { return x.key === m.key; })[0];
-      return { label: m.no + ' ' + m.name, on: !!hit, disabled: !hit && cSel.length >= 6, color: hit ? PAL[hit.slot] : '#D3D4CE', cls: hit ? '' : '',
+      return { label: m.no + ' ' + m.name, on: !!hit, disabled: !hit && cSel.length >= 6, color: hit ? PAL[hit.slot] : '#CFC7B9', cls: hit ? '' : '',
         toggle: function () {
           var cur = (self.state.cmpSel || []).slice();
           if (hit) { if (cur.length > 1) cur = cur.filter(function (x) { return x.key !== m.key; }); }
@@ -1203,7 +1204,7 @@ class Component extends DCLogic {
       var vals = selM.map(function (x) { return get(x.st); }), best = bestRow(vals, higher);
       cmpTable.push({ label: label, labelStyle: style || 'font-weight: 700', cells: vals.map(function (v) { return { v: v === null ? '—' : fmt(v), cls: 'num' + (best !== null && v === best && vals.some(function (w) { return w !== best; }) ? ' cell-hi' : '') }; }) });
     };
-    addRow('全体（正答率）', function (x) { return x.acc; }, pct, true, 'font-weight: 700; border-top: 2px solid #E1E1DC');
+    addRow('全体（正答率）', function (x) { return x.acc; }, pct, true, 'font-weight: 700; border-top: 2px solid #DDD6CA');
     addRow('基礎 12 問（正答率）', function (x) { return x.base; }, pct, true);
     addRow('根拠の取得率', function (x) { return Math.round(x.rec * 10) / 10; }, pct, true);
     addRow('根拠の順位（MRR）', function (x) { return x.mrr; }, function (v) { return v.toFixed(2); }, true);

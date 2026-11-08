@@ -118,7 +118,7 @@ export default function App() {
   const ctx: Ctx = { tick, nav, setNav, goto, ok, err, refreshStatus: () => { void refreshStatus(); } };
 
   return (
-    <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: "'Inter', 'Noto Sans JP', sans-serif", color: '#1B1C1E', background: '#F4F4F1' }}>
+    <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: "'M PLUS 1p', sans-serif", color: '#2B2620', background: '#EEEAE2' }}>
       <Header status={status} tab={tab} onTab={onTab} open={headOpen} onToggle={() => setHeadOpen((o) => !o)}
         embConn={embConn} llmConn={llmConn} onCheck={() => { void onCheck(); }} onModel={(m) => { void onModel(m); }} modelBusy={modelBusy} />
       <MismatchBanner status={status} />

@@ -6,14 +6,14 @@ import type { Ctx } from '../ctx';
 import { dec2, num, pct, sec, times } from '../format';
 
 // 比べるパイプラインの色（Main.dc.html のスクリプト 1191 行の PAL）
-const PAL = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300'];
+const PAL = ['#2F6F69', '#B5562E', '#6E8B2B', '#C99400', '#8C5A7A', '#6B4A2E'];
 const MAX_SELECT = 6;
 const keyOf = (p: { pipelineId: string; collectionId: string }) => `${p.pipelineId}:${p.collectionId}`;
 
 function YAxis({ h }: { h: number }) {
   const step = (h - 0) / 4;
   return (
-    <div style={{ position: 'relative', height: h, fontSize: 11, color: '#55585F', fontFamily: "'Inter', sans-serif" }}>
+    <div style={{ position: 'relative', height: h, fontSize: 11, color: '#5E554A', fontFamily: "'M PLUS 1p', sans-serif" }}>
       {['100%', '75%', '50%', '25%', '0%'].map((l, i) => <span key={l} style={{ position: 'absolute', right: 0, top: i * step - 7 }}>{l}</span>)}
     </div>
   );
@@ -21,7 +21,7 @@ function YAxis({ h }: { h: number }) {
 function Grid() {
   return (
     <div aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none' }}>
-      {[0, 1, 2, 3].map((i) => <div key={i} style={{ borderTop: '1px solid #ECECE8' }} />)}<div style={{ borderTop: '1px solid #B9BAB4' }} />
+      {[0, 1, 2, 3].map((i) => <div key={i} style={{ borderTop: '1px solid #E9E4DA' }} />)}<div style={{ borderTop: '1px solid #B5AB9B' }} />
     </div>
   );
 }
@@ -60,7 +60,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
           <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>パイプラインの評価</h3>
           <Segment label="表示" items={[['table', '表'], ['chart', 'グラフ']]} value={evView} onChange={setEvView} testId="ev-view" />
         </div>
-        {all.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#55585F' }}>まだ評価したパイプラインがありません。</p>}
+        {all.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }}>まだ評価したパイプラインがありません。</p>}
         {evView === 'table' && all.length > 0 && (
           <div className="tblbox">
             <table className="tbl">
@@ -89,9 +89,9 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
                 <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: cols }}>
                   {all.map((r) => (
                     <div key={keyOf(r)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', padding: '0 6px' }}>
-                      {(r.isActive || r.accuracy === maxAcc) && <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#1B1C1E', marginBottom: 4 }}>{pct(r.accuracy)}</span>}
+                      {(r.isActive || r.accuracy === maxAcc) && <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#2B2620', marginBottom: 4 }}>{pct(r.accuracy)}</span>}
                       <div title={`${r.no} ${r.name}：正答率 ${pct(r.accuracy)}`} data-testid="ev-bar" data-active={r.isActive ? '1' : '0'}
-                        style={{ width: '100%', maxWidth: 36, height: `${r.accuracy}%`, background: r.isActive ? '#1F4FBF' : '#8FB0E8', borderRadius: '4px 4px 0 0' }} />
+                        style={{ width: '100%', maxWidth: 36, height: `${r.accuracy}%`, background: r.isActive ? '#2F5B57' : '#9DB8B3', borderRadius: '4px 4px 0 0' }} />
                     </div>
                   ))}
                 </div>
@@ -99,13 +99,13 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
               <div />
               <div style={{ display: 'grid', gridTemplateColumns: cols, paddingTop: 6 }}>
                 {all.map((r) => (
-                  <div key={keyOf(r)} style={{ textAlign: 'center', fontSize: 11, lineHeight: 1.35, color: '#3E4148', padding: '0 2px', overflowWrap: 'anywhere' }}>
-                    <strong className="mono">{r.no}</strong><br /><span style={{ color: '#55585F' }}>{r.name}</span>{r.isActive && <><br /><span className="badge b-info" style={{ marginTop: 4 }}>使用中</span></>}
+                  <div key={keyOf(r)} style={{ textAlign: 'center', fontSize: 11, lineHeight: 1.35, color: '#433B32', padding: '0 2px', overflowWrap: 'anywhere' }}>
+                    <strong className="mono">{r.no}</strong><br /><span style={{ color: '#5E554A' }}>{r.name}</span>{r.isActive && <><br /><span className="badge b-info" style={{ marginTop: 4 }}>使用中</span></>}
                   </div>
                 ))}
               </div>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>濃い色の棒が使用中のパイプラインです。数値は、いちばん高いものと使用中のものに付けています。棒にポインターを合わせると値が出ます。</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>濃い色の棒が使用中のパイプラインです。数値は、いちばん高いものと使用中のものに付けています。棒にポインターを合わせると値が出ます。</p>
           </div>
         )}
       </div>
@@ -121,10 +121,10 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
             {all.map((r) => {
               const k = keyOf(r); const idx = selectedKeys.indexOf(k); const on = idx >= 0;
               return (
-                <label key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 36, padding: '4px 12px 4px 8px', borderRadius: 999, border: '1px solid #D3D4CE', background: '#FFFFFF', fontSize: 13, cursor: 'pointer' }}>
+                <label key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 36, padding: '4px 12px 4px 8px', borderRadius: 999, border: '1px solid #CFC7B9', background: '#FFFDF9', fontSize: 13, cursor: 'pointer' }}>
                   <input type="checkbox" checked={on} disabled={(!on && selectedKeys.length >= MAX_SELECT) || (on && selectedKeys.length <= 1)} onChange={() => toggle(k)}
                     style={{ width: 18, height: 18, margin: 0 }} data-testid={`compare-choice-${k}`} />
-                  <span style={{ width: 10, height: 10, borderRadius: 3, background: on ? colorOf(idx) : '#D3D4CE' }} aria-hidden="true" />
+                  <span style={{ width: 10, height: 10, borderRadius: 3, background: on ? colorOf(idx) : '#CFC7B9' }} aria-hidden="true" />
                   {r.no} {r.name}</label>
               );
             })}
@@ -132,25 +132,25 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
         </div>
         {cmpView === 'table' && cv && cv.selected.length > 0 && (
           <>
-            <div className="tblbox" style={{ border: '1px solid #E1E1DC', borderRadius: 10 }}>
+            <div className="tblbox" style={{ border: '1px solid #DDD6CA', borderRadius: 10 }}>
               <table className="tbl" data-testid="compare-table">
                 <thead><tr><th>指標</th>{cv.selected.map((c, i) => <th key={keyOf(c)} className="num"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(i) }} aria-hidden="true" />{c.name}</span></th>)}</tr></thead>
                 <tbody>
                   {cv.table.map((r, ri) => (
                     <tr key={r.label} data-testid="compare-table-row" data-label={r.label}>
-                      <td style={r.isTotal ? { fontWeight: 700, ...(ri > 0 && !cv.table[ri - 1].isTotal ? { borderTop: '2px solid #E1E1DC' } : {}) } : undefined}>{r.label}</td>
+                      <td style={r.isTotal ? { fontWeight: 700, ...(ri > 0 && !cv.table[ri - 1].isTotal ? { borderTop: '2px solid #DDD6CA' } : {}) } : undefined}>{r.label}</td>
                       {r.cells.map((c, i) => <td key={i} className={`num${c.best ? ' cell-hi' : ''}`} data-testid="compare-cell" data-best={c.best ? '1' : '0'}>{c.value}</td>)}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。</p>
           </>
         )}
         {cmpView === 'chart' && cv && cv.selected.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="cmp-chart">
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 12, color: '#3E4148' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 12, color: '#433B32' }}>
               {cv.selected.map((c, i) => <span key={keyOf(c)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(i) }} aria-hidden="true" />{c.name}</span>)}
             </div>
             <div role="img" aria-label="質問の種類ごとの正答率の比較（表の表示に同じ数値があります）" style={{ display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr)', gap: '0 6px' }}>
@@ -168,10 +168,10 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
               </div>
               <div />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', paddingTop: 6 }}>
-                {cv.chart.map((g) => { const [l, n] = g.category.split(' '); return <div key={g.category} style={{ textAlign: 'center', fontSize: 11, lineHeight: 1.35, color: '#3E4148', padding: '0 2px' }}><strong>{l}</strong><br /><span style={{ color: '#55585F' }}>{n}</span></div>; })}
+                {cv.chart.map((g) => { const [l, n] = g.category.split(' '); return <div key={g.category} style={{ textAlign: 'center', fontSize: 11, lineHeight: 1.35, color: '#433B32', padding: '0 2px' }}><strong>{l}</strong><br /><span style={{ color: '#5E554A' }}>{n}</span></div>; })}
               </div>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>各質問の種類は 4 問なので、正答率は 0・25・50・75・100% のどれかになります。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>各質問の種類は 4 問なので、正答率は 0・25・50・75・100% のどれかになります。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
           </div>
         )}
       </div>

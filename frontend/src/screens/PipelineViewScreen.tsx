@@ -19,7 +19,7 @@ export function PipelineViewScreen({ ctx, detail: dm, onChanged }: { ctx: Ctx; d
   const view = ctx.nav.view ?? 'eval';
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-testid="pipeline-view">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#55585F' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#5E554A' }}>
         <button type="button" className="btn-link" onClick={() => ctx.setNav({ view: null })} data-testid="breadcrumb-pipelines">パイプライン</button>
         <span aria-hidden="true">›</span><span>{dm.name}</span><span aria-hidden="true">›</span><span>{view === 'ask' ? '質問する' : '評価'}</span>
       </div>
@@ -27,7 +27,7 @@ export function PipelineViewScreen({ ctx, detail: dm, onChanged }: { ctx: Ctx; d
         <h2 style={{ margin: 0, fontSize: 20 }} data-testid="view-title">{dm.name}</h2>
         <span className="badge b-mute mono">{dm.no} · {dm.pipelineId}</span>
         {dm.isActive && <Pill cls="b-info">使用中</Pill>}
-        <span style={{ fontSize: 13, color: '#55585F' }}>前提 <strong className="mono">{dm.baseId ?? '—'}</strong></span>
+        <span style={{ fontSize: 13, color: '#5E554A' }}>前提 <strong className="mono">{dm.baseId ?? '—'}</strong></span>
       </div>
       <Segment label="パイプラインの画面" items={[['eval', '評価'], ['ask', '質問する']]} value={view} onChange={(v) => ctx.setNav({ view: v })} testId="view-seg" />
       {view === 'ask' ? <AskPane ctx={ctx} dm={dm} /> : <EvalPane ctx={ctx} dm={dm} onChanged={onChanged} />}
@@ -61,7 +61,7 @@ function AskPane({ ctx, dm }: { ctx: Ctx; dm: PipelineDetailView }) {
           {inputErr && <span className="err-text" style={{ fontSize: 12 }} data-testid="ask-input-error">{inputErr}</span>}
         </div>
         <button type="button" className="btn btn-primary" style={{ minHeight: 44, alignSelf: 'flex-start' }} disabled={busy} onClick={() => { void ask(q); }} data-testid="ask-button">質問する</button>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid #EDEDE9' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid #E9E3D9' }}>
           <span className="lbl">質問の例</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {PRESETS.map((p) => <button key={p} type="button" className="chip" disabled={busy} onClick={() => { setQ(p); void ask(p); }} data-testid="ask-preset">{p}</button>)}
@@ -69,18 +69,18 @@ function AskPane({ ctx, dm }: { ctx: Ctx; dm: PipelineDetailView }) {
         </div>
       </div>
       <div style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {!res && <div className="card" style={{ padding: '40px 24px', textAlign: 'center', color: '#55585F', fontSize: 14 }}>{busy ? '回答を作っています…' : '質問を入力して［質問する］を押すと、このパイプラインでの回答と根拠がここに出ます。'}</div>}
+        {!res && <div className="card" style={{ padding: '40px 24px', textAlign: 'center', color: '#5E554A', fontSize: 14 }}>{busy ? '回答を作っています…' : '質問を入力して［質問する］を押すと、このパイプラインでの回答と根拠がここに出ます。'}</div>}
         {res && (
           <>
             <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
                 <h3 style={{ margin: 0, fontSize: 15, marginRight: 'auto' }}>回答</h3>
-                {res.route && <span style={{ fontSize: 13, color: '#55585F' }} data-testid="answer-route">振り分け <strong style={{ color: '#1B1C1E' }}>{res.route}</strong></span>}
-                <span style={{ fontSize: 13, color: '#55585F' }}>応答時間 <strong className="num" style={{ color: '#1B1C1E' }} data-testid="answer-latency">{res.latencySec.toFixed(1)} 秒</strong></span>
-                <span style={{ fontSize: 13, color: '#55585F' }}>LLM の呼び出し <strong className="num" style={{ color: '#1B1C1E' }} data-testid="answer-calls">{res.llmCalls} 回</strong></span>
+                {res.route && <span style={{ fontSize: 13, color: '#5E554A' }} data-testid="answer-route">振り分け <strong style={{ color: '#2B2620' }}>{res.route}</strong></span>}
+                <span style={{ fontSize: 13, color: '#5E554A' }}>応答時間 <strong className="num" style={{ color: '#2B2620' }} data-testid="answer-latency">{res.latencySec.toFixed(1)} 秒</strong></span>
+                <span style={{ fontSize: 13, color: '#5E554A' }}>LLM の呼び出し <strong className="num" style={{ color: '#2B2620' }} data-testid="answer-calls">{res.llmCalls} 回</strong></span>
               </div>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.85, whiteSpace: 'pre-line' }} data-testid="answer">{res.answer}</p>
-              {res.isNoInfo && <p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>根拠に答えがないため「情報がありません」と答えています（BR-01）。</p>}
+              {res.isNoInfo && <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>根拠に答えがないため「情報がありません」と答えています（BR-01）。</p>}
             </div>
             <div className="card tblbox">
               <table className="tbl">
@@ -90,7 +90,7 @@ function AskPane({ ctx, dm }: { ctx: Ctx; dm: PipelineDetailView }) {
                     <tr key={s.rank} data-testid="source-row">
                       <td className="num" style={{ verticalAlign: 'top', fontWeight: 700 }}>{s.rank}</td>
                       <td style={{ verticalAlign: 'top', minWidth: 170, fontWeight: 500 }}>{s.docName}</td>
-                      <td style={{ verticalAlign: 'top', color: '#55585F', minWidth: 150, lineHeight: 1.6 }} data-testid="source-heading">{s.headingPath || '—'}</td>
+                      <td style={{ verticalAlign: 'top', color: '#5E554A', minWidth: 150, lineHeight: 1.6 }} data-testid="source-heading">{s.headingPath || '—'}</td>
                       <td style={{ verticalAlign: 'top', lineHeight: 1.7, minWidth: 260 }}>{s.excerpt}</td>
                       <td className="num" style={{ verticalAlign: 'top' }}>{s.score.toFixed(2)}</td>
                     </tr>
@@ -98,7 +98,7 @@ function AskPane({ ctx, dm }: { ctx: Ctx; dm: PipelineDetailView }) {
                 </tbody>
               </table>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>{res.headingNote}</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>{res.headingNote}</p>
           </>
         )}
       </div>
@@ -136,7 +136,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'center' }}>
-        <p style={{ margin: '0 auto 0 0', fontSize: 13, color: '#55585F', lineHeight: 1.6 }}>評価の質問セット（48 問）で測り、前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 140 回呼び出します。</p>
+        <p style={{ margin: '0 auto 0 0', fontSize: 13, color: '#5E554A', lineHeight: 1.6 }}>評価の質問セット（48 問）で測り、前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 140 回呼び出します。</p>
         <button type="button" className="btn btn-primary" style={{ minHeight: 44 }} disabled={busy} onClick={() => { void run(); }} data-testid="run-eval">このパイプラインを評価する</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
@@ -151,7 +151,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
         <div className="card tblbox" style={{ flex: '1 1 440px', minWidth: 0 }}>
           <div style={{ padding: '16px 20px 8px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
-            <div style={{ marginRight: 'auto' }}><h3 style={{ margin: '0 0 4px', fontSize: 15 }}>前提のパイプラインとの比較（質問の種類ごと）</h3><p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>パイプラインの比較タブと同じ表です。正答率と、そのポイント差</p></div>
+            <div style={{ marginRight: 'auto' }}><h3 style={{ margin: '0 0 4px', fontSize: 15 }}>前提のパイプラインとの比較（質問の種類ごと）</h3><p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>パイプラインの比較タブと同じ表です。正答率と、そのポイント差</p></div>
             {hasCmp && <button type="button" className="btn-link" onClick={openCompare} data-testid="open-compare">パイプラインの比較タブで開く</button>}
           </div>
           {hasCmp ? (
@@ -160,15 +160,15 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
               <tbody>
                 {ev!.typeCompare.map((t) => (
                   <tr key={t.category}>
-                    <td style={t.category === '全体（根拠の取得率）' ? { fontWeight: 700, borderTop: '2px solid #E1E1DC' } : undefined}>{t.category}</td>
-                    <td className="num" style={{ color: '#55585F' }}>{t.base}</td>
+                    <td style={t.category === '全体（根拠の取得率）' ? { fontWeight: 700, borderTop: '2px solid #DDD6CA' } : undefined}>{t.category}</td>
+                    <td className="num" style={{ color: '#5E554A' }}>{t.base}</td>
                     <td className={`num${t.currentHigher ? ' cell-mid' : ''}`}>{t.current}</td>
                     <td className="num"><span className={deltaCls(t.delta)}>{t.delta.text}</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          ) : <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#55585F' }} data-testid="no-compare">{ev?.baseState === 'なし' ? '前提のパイプラインなし' : '比べる前提のパイプラインがないか、まだ評価していません。'}</p>}
+          ) : <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }} data-testid="no-compare">{ev?.baseState === 'なし' ? '前提のパイプラインなし' : '比べる前提のパイプラインがないか、まだ評価していません。'}</p>}
         </div>
         <div className="card tblbox" style={{ flex: '1 1 440px', minWidth: 0 }}>
           <div style={{ padding: '16px 20px 8px' }}><h3 style={{ margin: 0, fontSize: 15 }}>このパイプラインの実行</h3></div>
@@ -184,7 +184,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
               ))}
             </tbody>
           </table>
-          {ev && ev.runs.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#55585F' }}>まだ評価していません。</p>}
+          {ev && ev.runs.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }}>まだ評価していません。</p>}
         </div>
       </div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -199,18 +199,18 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
             <tbody>
               {questions.map((q) => (
                 <tr key={q.questionId} data-testid="question-row">
-                  <td className="mono" style={{ verticalAlign: 'top', whiteSpace: 'nowrap' }}><strong>{q.questionId}</strong><br /><span style={{ color: '#55585F' }}>{q.category}</span></td>
+                  <td className="mono" style={{ verticalAlign: 'top', whiteSpace: 'nowrap' }}><strong>{q.questionId}</strong><br /><span style={{ color: '#5E554A' }}>{q.category}</span></td>
                   <td style={{ verticalAlign: 'top', minWidth: 260, lineHeight: 1.6 }}>{q.question}</td>
                   <td style={{ verticalAlign: 'top' }}><Pill cls={q.correct ? 'b-ok' : 'b-err'}>{q.correct ? '正答' : '誤答'}</Pill></td>
                   <td style={{ verticalAlign: 'top' }}><Pill cls={q.baseCorrect === null ? 'b-mute' : q.baseCorrect ? 'b-ok' : 'b-err'}>{q.baseCorrect === null ? '—' : q.baseCorrect ? '正答' : '誤答'}</Pill></td>
                   <td style={{ verticalAlign: 'top' }}>{q.change === '改善' ? <Pill cls="b-ok">改善</Pill> : q.change === '悪化' ? <Pill cls="b-err">悪化</Pill> : <span className="dzero">{q.change}</span>}</td>
-                  <td style={{ verticalAlign: 'top', minWidth: 240, lineHeight: 1.6, color: '#3E4148' }}>{q.reason}</td>
+                  <td style={{ verticalAlign: 'top', minWidth: 240, lineHeight: 1.6, color: '#433B32' }}>{q.reason}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p style={{ margin: 0, padding: '12px 20px', fontSize: 12, color: '#55585F', borderTop: '1px solid #EDEDE9' }}>LLM が採点する正答率は、同じ設定でも 1〜2 問（約 2〜4 ポイント）揺れます。差を見るときは、どの質問が変わったかを確かめてください。</p>
+        <p style={{ margin: 0, padding: '12px 20px', fontSize: 12, color: '#5E554A', borderTop: '1px solid #E9E3D9' }}>LLM が採点する正答率は、同じ設定でも 1〜2 問（約 2〜4 ポイント）揺れます。差を見るときは、どの質問が変わったかを確かめてください。</p>
       </div>
     </div>
   );
