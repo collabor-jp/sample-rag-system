@@ -1,6 +1,6 @@
 import type { NodeRecord } from '../../../shared/types.js';
 import * as D from '../db.js';
-import { type AskCtx, type AskOut, finish, rerank, toSource, vectorSearch } from './common.js';
+import { type AskCtx, type AskOut, finish, hybridNoFilter, rerank, toSource } from './common.js';
 
 // 子のうちヒットした割合がこの値以上なら、親に置き換える
 const MERGE_RATIO = 0.5;
@@ -25,9 +25,9 @@ function mergeUp(hits: Map<string, { node: NodeRecord; score: number }>): Map<st
   return out;
 }
 
-/** B-07 auto_merging：葉のベクトル 20 件を LLM で採点し直して（B-035）上位 10 件にし、ヒットの多い親（節・章）に統合する（6,000 字まで） */
+/** B-07 auto_merging：葉のベクトル 20 件とキーワード 20 件を RRF で統合し（B-032）、LLM で採点し直して上位 10 件にしてから（B-035）、ヒットの多い親（節・章）に統合する（6,000 字まで） */
 export async function askAutoMerging(ctx: AskCtx): Promise<AskOut> {
-  const cands = await vectorSearch(ctx.coll.collectionId, ctx.question, ctx.meter, 20);
+  const cands = await hybridNoFilter(ctx.coll.collectionId, ctx.coll.ftsCollectionId, ctx.question, ctx.meter, 20);
   // B-035：葉を採点し直してから統合する。採点の低い葉まで統合に回すと 6,000 字の枠を雑音が占めるので、上位 10 件に絞る
   const leaves = (await rerank(ctx.question, cands, ctx.meter)).slice(0, 10);
   let cur = new Map(leaves.map((h) => [h.node.nodeId, h]));
