@@ -1,8 +1,16 @@
-import { type AskCtx, type AskOut, finish, parentsOfHits, toSource, vectorSearch } from './common.js';
+import type { NodeRecord } from '../../../shared/types.js';
+import * as D from '../db.js';
+import { type AskCtx, type AskOut, finish, keywordSearch, rrf, toSource, vectorSearch } from './common.js';
 
-/** B-08 multi_rep：要約・想定質問・表の解説の 20 件で探し、原文の親を最大 4 件渡す */
+/** B-08 multi_rep：要約・想定質問・表の解説の 20 件を親に引き当て、原文の親のキーワード 20 件と親の単位で RRF で統合して（B-032）、親を最大 4 件渡す */
 export async function askMultiRep(ctx: AskCtx, repsCollection = 'mr_reps'): Promise<AskOut> {
   const hits = await vectorSearch(repsCollection, ctx.question, ctx.meter, 20);
-  const parents = parentsOfHits(hits, 4);
+  const parentIds = Array.from(new Set(hits.map((h) => h.node.parentId).filter((x): x is string => !!x)));
+  const byId = new Map(D.nodesByIds(parentIds).map((p) => [p.nodeId, p]));
+  const repParents = parentIds.map((id) => byId.get(id)).filter((p): p is NodeRecord => !!p);
+  const parentColl = D.listCollections().find((c) => c.baseCollectionId === repsCollection && c.kind === 'docstore');
+  const fts = parentColl?.ftsCollectionId ?? null;
+  const kwParents = fts ? keywordSearch(fts, ctx.question, 20) : [];
+  const parents = rrf([repParents, kwParents]).slice(0, 4);
   return finish(ctx, parents.map((h) => toSource(h.node, h.score, true)), null, true);
 }

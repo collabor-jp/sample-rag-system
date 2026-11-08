@@ -1,6 +1,6 @@
 import type { NodeRecord } from '../../../shared/types.js';
 import * as D from '../db.js';
-import { type AskCtx, type AskOut, finish, toSource, vectorSearch } from './common.js';
+import { type AskCtx, type AskOut, finish, hybridNoFilter, toSource } from './common.js';
 
 // 子のうちヒットした割合がこの値以上なら、親に置き換える
 const MERGE_RATIO = 0.5;
@@ -25,9 +25,9 @@ function mergeUp(hits: Map<string, { node: NodeRecord; score: number }>): Map<st
   return out;
 }
 
-/** B-07 auto_merging：葉の上位 20 件を、ヒットの多い親（節・章）に統合する（6,000 字まで） */
+/** B-07 auto_merging：葉のベクトル 20 件とキーワード 20 件を RRF で統合し（B-032）、ヒットの多い親（節・章）に統合する（6,000 字まで） */
 export async function askAutoMerging(ctx: AskCtx): Promise<AskOut> {
-  const leaves = await vectorSearch(ctx.coll.collectionId, ctx.question, ctx.meter, 20);
+  const leaves = await hybridNoFilter(ctx.coll.collectionId, ctx.coll.ftsCollectionId, ctx.question, ctx.meter, 20);
   let cur = new Map(leaves.map((h) => [h.node.nodeId, h]));
   for (let i = 0; i < 2; i++) cur = mergeUp(cur);
   const sorted = [...cur.values()].sort((a, b) => b.score - a.score);

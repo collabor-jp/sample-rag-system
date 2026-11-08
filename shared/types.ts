@@ -65,7 +65,8 @@ export interface StageCell { value: string; changed: boolean }
 export interface CollectionOption { collectionId: string; label: string; disabled: boolean; reason: string | null }
 export interface PipelineRowView extends PipelineKey {
   no: string; name: string; isActive: boolean; canSelectCollection: boolean; collectionOptions: CollectionOption[];
-  load: StageCell; split: StageCell; index: StageCell; route: StageCell; search: StageCell;
+  load: StageCell; split: StageCell; index: StageCell; route: StageCell;
+  filter: StageCell; retrieve: StageCell; rerank: StageCell; context: StageCell;
   baseId: string | null; readiness: Readiness; accuracy: number | null;
 }
 export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' | 'モデル不一致' }
