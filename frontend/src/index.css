@@ -70,6 +70,13 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 .bar>div{height:100%;background:#1F4FBF}
 .bar-err>div{background:#C0392B}
 .tblbox{overflow-x:auto}
+.tbl-freeze{border-collapse:separate;border-spacing:0}
+.tbl-freeze thead{position:sticky;top:0;z-index:2}
+.tbl-freeze .fz1,.tbl-freeze .fz2{position:sticky;z-index:1}
+.tbl-freeze .fz1{left:0;width:64px;min-width:64px;max-width:64px;box-sizing:border-box}
+.tbl-freeze .fz2{left:64px;box-shadow:inset -1px 0 0 #E1E1DC}
+.tbl-freeze td.fz1,.tbl-freeze td.fz2{background:#FFFFFF}
+.tbl-freeze .row-on td.fz1,.tbl-freeze .row-on td.fz2{background:#EEF3FD}
 .dbbtn{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#1B1C1E;cursor:pointer;text-align:left}
 .dbbtn:hover{background:#F1F1EE}
 .dbbtn-on{background:#E6EDFB;color:#1F4FBF;font-weight:600}

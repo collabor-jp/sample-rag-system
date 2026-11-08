@@ -62,6 +62,13 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 .bar>div{height:100%;background:#1F4FBF}
 .bar-err>div{background:#C0392B}
 .tblbox{overflow-x:auto}
+.tbl-freeze{border-collapse:separate;border-spacing:0}
+.tbl-freeze thead{position:sticky;top:0;z-index:2}
+.tbl-freeze .fz1,.tbl-freeze .fz2{position:sticky;z-index:1}
+.tbl-freeze .fz1{left:0;width:64px;min-width:64px;max-width:64px;box-sizing:border-box}
+.tbl-freeze .fz2{left:64px;box-shadow:inset -1px 0 0 #E1E1DC}
+.tbl-freeze td.fz1,.tbl-freeze td.fz2{background:#FFFFFF}
+.tbl-freeze .row-on td.fz1,.tbl-freeze .row-on td.fz2{background:#EEF3FD}
 .dbbtn{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#1B1C1E;cursor:pointer;text-align:left}
 .dbbtn:hover{background:#F1F1EE}
 .dbbtn-on{background:#E6EDFB;color:#1F4FBF;font-weight:600}
@@ -246,21 +253,21 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 
 <!-- ============ パイプラインの一覧 ============ -->
 <sc-if value="{{isMethodList}}" hint-placeholder-val="{{ false }}">
-<section style="display: flex; flex-direction: column; gap: 16px">
+<section style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: flex-end">
 <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #55585F"><span class="comp comp-chg" style="min-width: 0; padding: 3px 8px">色付き</span>＝前提のパイプラインから変えたところ</span>
 </div>
-<div class="card tblbox">
-<table class="tbl">
+<div class="card tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto">
+<table class="tbl tbl-freeze">
 <thead>
-<tr><th rowspan="2" style="vertical-align: bottom">番号</th><th rowspan="2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積フェーズ<span style="font-weight: 400; color: #55585F">（文書を登録するとき）</span></th><th colspan="2" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">推論フェーズ<span style="font-weight: 400; color: #55585F">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
+<tr><th rowspan="2" class="fz1" style="vertical-align: bottom">番号</th><th rowspan="2" class="fz2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積フェーズ<span style="font-weight: 400; color: #55585F">（文書を登録するとき）</span></th><th colspan="2" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">推論フェーズ<span style="font-weight: 400; color: #55585F">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
 <tr><th style="border-left: 1px solid #E1E1DC">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #E1E1DC">振り分け</th><th style="border-right: 1px solid #E1E1DC">検索</th></tr>
 </thead>
 <tbody>
 <sc-for list="{{methodRows}}" as="m" hint-placeholder-count="10">
 <tr class="{{m.rowCls}}">
-<td class="mono" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
-<td style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
+<td class="mono fz1" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
+<td class="fz2" style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
 <div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #55585F">{{m.id}}</span><sc-if value="{{m.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if></div></td>
 <td style="vertical-align: top; padding: 8px 6px; min-width: 150px"><sc-if value="{{m.canSel}}" hint-placeholder-val="{{ true }}"><select class="field mono" style="min-height: 34px; padding: 4px 8px; font-size: 12px; width: 100%" value="{{m.collSel}}" onChange="{{m.onColl}}" aria-label="使うコレクション"><sc-for list="{{m.collOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.id}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></sc-if><sc-if value="{{m.noSel}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; color: #3E4148">{{m.coll}}</span></sc-if></td>
 <sc-for list="{{m.comp}}" as="c" hint-placeholder-count="5"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
@@ -1342,8 +1349,8 @@ class Component extends DCLogic {
       openAskView: function () { self.setState({ view: true, sub: 'ask', result: null, unknown: false, question: '' }); },
       closeView: function () { self.setState({ view: false }); },
       isCompare: s.tab === 'compare', isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
-      // データ管理は画面の高さに収め、左のツリーと右の表をそれぞれの中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）
-      mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
+      // データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）。パイプラインの一覧は見出しと番号・パイプライン名の列を固定する（.tbl-freeze）
+      mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' || (s.tab === 'method' && !(s.view && dMethod && dMethod.st)) ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
       activeName: M(s.active).name,
       connLabel: s.conn === 'ok' ? 'OK' : s.conn === 'checking' ? '確認中…' : '未確認',
       connCls: s.conn === 'ok' ? 'badge b-ok' : s.conn === 'checking' ? 'badge b-info' : 'badge b-mute',

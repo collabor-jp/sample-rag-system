@@ -45,14 +45,15 @@ export function PipelineScreen({ ctx }: { ctx: Ctx }) {
   };
 
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <section style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', alignItems: 'flex-end', justifyContent: 'flex-end' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#55585F' }}><span className="comp comp-chg" style={{ minWidth: 0, padding: '3px 8px' }}>色付き</span>＝前提のパイプラインから変えたところ</span>
       </div>
-      <div className="card tblbox">
-        <table className="tbl">
+      {/* 見出しと番号・パイプライン名の列を固定し、表の中だけで縦横にスクロールする（.tbl-freeze） */}
+      <div className="card tblbox" style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto' }} data-testid="pipeline-table-box">
+        <table className="tbl tbl-freeze">
           <thead>
-            <tr><th rowSpan={2} style={{ verticalAlign: 'bottom' }}>番号</th><th rowSpan={2} style={{ verticalAlign: 'bottom' }}>パイプライン名</th>
+            <tr><th rowSpan={2} className="fz1" style={{ verticalAlign: 'bottom' }}>番号</th><th rowSpan={2} className="fz2" style={{ verticalAlign: 'bottom' }}>パイプライン名</th>
               <th colSpan={4} style={{ textAlign: 'center', borderLeft: '1px solid #E1E1DC', color: '#1B1C1E' }}>蓄積フェーズ<span style={{ fontWeight: 400, color: '#55585F' }}>（文書を登録するとき）</span></th>
               <th colSpan={2} style={{ textAlign: 'center', borderLeft: '1px solid #E1E1DC', borderRight: '1px solid #E1E1DC', color: '#1B1C1E' }}>推論フェーズ<span style={{ fontWeight: 400, color: '#55585F' }}>（質問から回答を生成するとき）</span></th>
               <th rowSpan={2} style={{ verticalAlign: 'bottom' }}>前提のパイプライン</th><th rowSpan={2} style={{ verticalAlign: 'bottom' }}>準備</th><th rowSpan={2} className="num" style={{ verticalAlign: 'bottom' }}>正答率</th></tr>
@@ -64,8 +65,8 @@ export function PipelineScreen({ ctx }: { ctx: Ctx }) {
               return (
                 <Fragment key={m.pipelineId}>
                   <tr className={m.isActive ? 'row-on' : ''} data-testid={`pipeline-row-${m.pipelineId}`} data-active={m.isActive ? '1' : '0'}>
-                    <td className="mono" style={{ verticalAlign: 'top', whiteSpace: 'nowrap' }}><strong>{m.no}</strong></td>
-                    <td style={{ verticalAlign: 'top', minWidth: 190 }}>
+                    <td className="mono fz1" style={{ verticalAlign: 'top', whiteSpace: 'nowrap' }}><strong>{m.no}</strong></td>
+                    <td className="fz2" style={{ verticalAlign: 'top', minWidth: 190 }}>
                       <button type="button" className="btn-link" style={{ padding: 0, minHeight: 0, textAlign: 'left', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}
                         onClick={() => ctx.setNav({ detail: open ? null : m.pipelineId, view: null })} aria-expanded={open}
                         aria-label={`${m.name}${open ? ' の明細を閉じる' : ' の明細を開く'}`} data-testid={`pipeline-toggle-${m.pipelineId}`}>

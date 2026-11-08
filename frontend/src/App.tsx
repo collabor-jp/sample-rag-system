@@ -123,8 +123,8 @@ export default function App() {
         embConn={embConn} llmConn={llmConn} onCheck={() => { void onCheck(); }} onModel={(m) => { void onModel(m); }} modelBusy={modelBusy} />
       <MismatchBanner status={status} />
       <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-        {/* データ管理は画面の高さに収め、左のツリーと右の表をそれぞれの中だけでスクロールする（低い画面では 520px を下限に全体がスクロール） */}
-        <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>
+        {/* データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール） */}
+        <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' || (tab === 'method' && !nav.view) ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>
           {tab === 'data' && <DataScreen ctx={ctx} />}
           {tab === 'method' && <PipelineScreen ctx={ctx} />}
           {tab === 'compare' && <CompareScreen ctx={ctx} />}

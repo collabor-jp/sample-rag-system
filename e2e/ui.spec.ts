@@ -114,6 +114,33 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、準備と�
   await expect(page.getByTestId('pipeline-row-flat_500').getByTestId('pipeline-accuracy')).toHaveText(/^\d+\.\d%$/);
 });
 
+test('パイプラインの表を下・右にスクロールしても、見出しと番号・パイプライン名の列が固定されて見える', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await tab(page, 'method');
+  const box = page.getByTestId('pipeline-table-box');
+  await expect(page.getByTestId('pipeline-row-router')).toBeVisible();
+  // 表の中だけで縦横にスクロールできる（中身が枠より大きい）
+  const size = await box.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight, sw: el.scrollWidth, cw: el.clientWidth }));
+  expect(size.sh).toBeGreaterThan(size.ch);
+  expect(size.sw).toBeGreaterThan(size.cw);
+  await box.evaluate((el) => { el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth; });
+  const b = (await box.boundingBox())!;
+  const head = (await page.locator('thead th', { hasText: 'パイプライン名' }).boundingBox())!;
+  const no = (await page.locator('thead th', { hasText: '番号' }).boundingBox())!;
+  // 見出しは枠の上端、番号・パイプライン名は枠の左端に残る
+  expect(Math.abs(head.y - b.y)).toBeLessThan(3);
+  expect(Math.abs(no.x - b.x)).toBeLessThan(3);
+  expect(head.x).toBeLessThan(b.x + 80);
+  // いちばん下の行の名前の列も左に残る
+  const last = page.getByTestId('pipeline-toggle-router');
+  const lb = (await last.boundingBox())!;
+  expect(lb.x).toBeLessThan(b.x + 120);
+  expect(lb.y).toBeGreaterThan(head.y);
+  expect(lb.y + lb.height).toBeLessThanOrEqual(b.y + b.height + 1);
+});
+
+
 test('AC-29 パイプライン名で明細が開閉し、準備ができていないと理由が出る', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'method');
