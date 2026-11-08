@@ -14,7 +14,7 @@ function Comp({ c }: { c: StageCell }) {
   return <span className={c.changed ? 'comp comp-chg' : 'comp'} data-changed={c.changed ? '1' : '0'}>{c.value}</span>;
 }
 
-/** SC-01 パイプライン（Main.dc.html 258〜324 行）。明細から SC-02 を開く */
+/** SC-01 パイプライン（Main.dc.html 247〜309 行）。明細から SC-02 を開く */
 export function PipelineScreen({ ctx }: { ctx: Ctx }) {
   const { detail, selections, view } = ctx.nav;
   const [rows, setRows] = useState<PipelineRowView[]>([]);
@@ -46,19 +46,15 @@ export function PipelineScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', alignItems: 'flex-end' }}>
-        <div style={{ marginRight: 'auto' }}>
-          <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>パイプライン</h2>
-          <p style={{ margin: 0, fontSize: 13, color: '#55585F', lineHeight: 1.6 }}>パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。蓄積のしかたは、選んだコレクションで決まります。</p>
-        </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', alignItems: 'flex-end', justifyContent: 'flex-end' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#55585F' }}><span className="comp comp-chg" style={{ minWidth: 0, padding: '3px 8px' }}>色付き</span>＝前提のパイプラインから変えたところ</span>
       </div>
       <div className="card tblbox">
         <table className="tbl">
           <thead>
             <tr><th rowSpan={2} style={{ verticalAlign: 'bottom' }}>番号</th><th rowSpan={2} style={{ verticalAlign: 'bottom' }}>パイプライン名</th>
-              <th colSpan={4} style={{ textAlign: 'center', borderLeft: '1px solid #E1E1DC', color: '#1B1C1E' }}>蓄積のしかた<span style={{ fontWeight: 400, color: '#55585F' }}>（文書を入れるとき）</span></th>
-              <th colSpan={2} style={{ textAlign: 'center', borderLeft: '1px solid #E1E1DC', borderRight: '1px solid #E1E1DC', color: '#1B1C1E' }}>回答のしかた<span style={{ fontWeight: 400, color: '#55585F' }}>（質問を受けたとき）</span></th>
+              <th colSpan={4} style={{ textAlign: 'center', borderLeft: '1px solid #E1E1DC', color: '#1B1C1E' }}>蓄積フェーズ<span style={{ fontWeight: 400, color: '#55585F' }}>（文書を登録するとき）</span></th>
+              <th colSpan={2} style={{ textAlign: 'center', borderLeft: '1px solid #E1E1DC', borderRight: '1px solid #E1E1DC', color: '#1B1C1E' }}>推論フェーズ<span style={{ fontWeight: 400, color: '#55585F' }}>（質問から回答を生成するとき）</span></th>
               <th rowSpan={2} style={{ verticalAlign: 'bottom' }}>前提のパイプライン</th><th rowSpan={2} style={{ verticalAlign: 'bottom' }}>準備</th><th rowSpan={2} className="num" style={{ verticalAlign: 'bottom' }}>正答率</th></tr>
             <tr><th style={{ borderLeft: '1px solid #E1E1DC' }}>コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style={{ borderLeft: '1px solid #E1E1DC' }}>振り分け</th><th style={{ borderRight: '1px solid #E1E1DC' }}>検索</th></tr>
           </thead>

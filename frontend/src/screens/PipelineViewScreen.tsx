@@ -14,7 +14,7 @@ const PRESETS = [
 ];
 const MAX_QUESTION = 1000;
 
-/** SC-02 パイプラインの評価・質問（Main.dc.html 326〜471 行） */
+/** SC-02 パイプラインの評価・質問（Main.dc.html 311〜456 行） */
 export function PipelineViewScreen({ ctx, detail: dm, onChanged }: { ctx: Ctx; detail: PipelineDetailView; onChanged: () => void }) {
   const view = ctx.nav.view ?? 'eval';
   return (

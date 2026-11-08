@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* 色の値は prototype/UI/Main.dc.html の <style>（13〜71 行）を正とする */
+/* 色の値は prototype/UI/Main.dc.html の <style>（13〜72 行）を正とする */
 @theme {
   --color-page: #F4F4F1;
   --color-surface: #FFFFFF;
@@ -76,6 +76,8 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 .stage{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:10px;border:1px solid #E1E1DC;background:#FAFAF8}
 .stage-chg{border-color:#F0C88E;background:#FFF7EA}
 .kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+/* タブ・セグメントにマウスを載せたとき（キーボードで選んだとき）の説明。位置は画面に対して固定し、タブの列の横スクロールで切れないようにする */
+.tooltip{position:fixed;z-index:50;max-width:360px;padding:8px 10px;border-radius:8px;background:#1B1C1E;color:#FFFFFF;font-size:12px;font-weight:400;line-height:1.6;box-shadow:0 4px 12px rgba(0,0,0,0.18);pointer-events:none;white-space:normal}
 .msg-ok{color:#1A6B3E}
 .msg-err{color:#A3211A}
 .err-text{color:#8E1C16}

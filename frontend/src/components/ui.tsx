@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
 import type { Delta, DocumentStatus, JobStatus } from '../../../shared/types';
 
 export function Pill({ cls, children, testId, mono }: { cls: string; children: ReactNode; testId?: string; mono?: boolean }) {
@@ -21,28 +21,44 @@ export function deltaCls(d: Delta | null | undefined): string {
   return d.tone === 'good' ? 'dpos' : d.tone === 'bad' ? 'dneg' : 'dzero';
 }
 
+/**
+ * マウスを載せたとき・キーボードで選んだときに、要素の下に説明を出す（.tooltip）。
+ * ブラウザ標準の title は出るまで待ち時間があり、出ない環境もあるため使わない。
+ * 位置は画面に対して固定し、横スクロールする親（ヘッダーのタブの列）で切れないようにする
+ */
+export function useTooltip() {
+  const id = useId();
+  const [tip, setTip] = useState<{ key: string; text: string; left: number; top: number } | null>(null);
+  const bind = (key: string, text?: string) => {
+    if (!text) return {};
+    const show = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      setTip({ key, text, left: Math.max(8, Math.min(r.left, window.innerWidth - 368)), top: r.bottom + 6 });
+    };
+    return {
+      onMouseEnter: (e: MouseEvent<HTMLElement>) => show(e.currentTarget),
+      onFocus: (e: FocusEvent<HTMLElement>) => show(e.currentTarget),
+      onMouseLeave: () => setTip(null), onBlur: () => setTip(null),
+      'aria-describedby': tip?.key === key ? id : undefined,
+    };
+  };
+  const node = tip && <div id={id} role="tooltip" className="tooltip" style={{ left: tip.left, top: tip.top }} data-testid="tooltip">{tip.text}</div>;
+  return { bind, node };
+}
+
 export function Segment<T extends string>({ items, value, onChange, label, testId }: {
-  items: [T, string][]; value: T; onChange: (v: T) => void; label: string; testId?: string;
+  /** [値, 表示, マウスを載せたときのツールチップ（省略可）] */
+  items: [T, string, string?][]; value: T; onChange: (v: T) => void; label: string; testId?: string;
 }) {
+  const tt = useTooltip();
   return (
     <div role="tablist" aria-label={label} data-testid={testId}
       style={{ display: 'inline-flex', alignSelf: 'flex-start', gap: 2, padding: 4, borderRadius: 10, background: '#E8E8E3' }}>
-      {items.map(([k, l]) => (
-        <button key={k} type="button" role="tab" aria-selected={value === k}
+      {items.map(([k, l, tip]) => (
+        <button key={k} type="button" role="tab" aria-selected={value === k} {...tt.bind(k, tip)}
           className={value === k ? 'seg seg-on' : 'seg'} onClick={() => onChange(k)} data-testid={testId ? `${testId}-${k}` : undefined}>{l}</button>
       ))}
-    </div>
-  );
-}
-
-export function SectionHead({ title, desc, children }: { title: string; desc?: ReactNode; children?: ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '12px 24px' }}>
-      <div style={{ marginRight: 'auto' }}>
-        <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>{title}</h2>
-        {desc && <p style={{ margin: 0, fontSize: 13, color: '#55585F', lineHeight: 1.6 }}>{desc}</p>}
-      </div>
-      {children}
+      {tt.node}
     </div>
   );
 }

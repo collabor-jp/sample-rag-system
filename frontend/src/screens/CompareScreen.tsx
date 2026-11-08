@@ -26,7 +26,7 @@ function Grid() {
   );
 }
 
-/** SC-03 パイプラインの比較（Main.dc.html 473〜596 行） */
+/** SC-03 パイプラインの比較（Main.dc.html 458〜577 行） */
 export function CompareScreen({ ctx }: { ctx: Ctx }) {
   const [cv, setCv] = useState<ComparisonView | null>(null);
   const [evView, setEvView] = useState<'table' | 'chart'>('table');
@@ -55,10 +55,6 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>パイプラインの比較</h2>
-        <p style={{ margin: 0, fontSize: 13, color: '#55585F' }}>パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。</p>
-      </div>
       <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '16px 20px 8px', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
           <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>パイプラインの評価</h3>

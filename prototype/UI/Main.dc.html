@@ -68,6 +68,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 .stage{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:10px;border:1px solid #E1E1DC;background:#FAFAF8}
 .stage-chg{border-color:#F0C88E;background:#FFF7EA}
 .kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.tooltip{position:fixed;z-index:50;max-width:360px;padding:8px 10px;border-radius:8px;background:#1B1C1E;color:#FFFFFF;font-size:12px;font-weight:400;line-height:1.6;box-shadow:0 4px 12px rgba(0,0,0,0.18);pointer-events:none;white-space:normal}
 </style>
 </helmet>
 <div style="height: 100vh; overflow: hidden; display: flex; flex-direction: column; font-family: 'Inter', 'Noto Sans JP', sans-serif; color: #1B1C1E; background: #F4F4F1">
@@ -98,7 +99,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-if value="{{headClosed}}" hint-placeholder-val="{{ false }}"><strong style="flex: none; font-size: 14px; padding-left: 12px">備品管理 RAG</strong></sc-if>
 <nav aria-label="タブ" style="flex: 1; min-width: 0; display: flex; overflow-x: auto">
 <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6">
-<button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button>
+<button class="{{t.cls}}" title="{{t.tip}}" onClick="{{t.pick}}">{{t.label}}</button>
 </sc-for>
 </nav>
 <sc-if value="{{headClosed}}" hint-placeholder-val="{{ false }}">
@@ -123,19 +124,15 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </div>
 </sc-if>
 
-<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto">
-<main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
+<main style="{{mainStyle}}">
 
 <!-- ============ データ ============ -->
 <sc-if value="{{isData}}" hint-placeholder-val="{{ true }}">
 <section style="display: flex; flex-direction: column; gap: 16px">
 <sc-if value="{{dataDocs}}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
-<div style="margin-right: auto">
-<h2 style="margin: 0 0 4px; font-size: 18px">文書</h2>
-<p style="margin: 0; font-size: 13px; color: #55585F">data/corpus/ の 30 文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は B-01 でパースした Markdown を投入します。</p>
-</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 16px">
 <button class="btn btn-primary" style="min-height: 44px" onClick="{{ingestPending}}">未利用の文書を投入する</button>
 </div>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
@@ -174,14 +171,10 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <sc-if value="{{isColl}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 16px">
 <div role="tablist" aria-label="コレクション" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
-<sc-for list="{{dataSubs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+<sc-for list="{{dataSubs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" title="{{t.tip}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
 <sc-if value="{{dataChunks}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<div>
-<h2 style="margin: 0 0 4px; font-size: 18px">チャンク数</h2>
-<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。</p>
-</div>
 <div class="card tblbox">
 <table class="tbl">
 <thead><tr><th>文書</th><th>形式</th><sc-for list="{{chunkCols}}" as="c" hint-placeholder-count="8"><th class="num mono">{{c}}</th></sc-for></tr></thead>
@@ -202,11 +195,7 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 
 <sc-if value="{{dataColl}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px">
-<div style="margin-right: auto">
-<h2 style="margin: 0 0 4px; font-size: 18px">コレクション</h2>
-<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。</p>
-</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 12px 24px">
 <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
 <span class="lbl">埋め込みの設定（.env）</span>
 <span class="mono" style="font-size: 13px; font-weight: 600">OpenAI / text-embedding-3-small · 1536 次元</span>
@@ -258,17 +247,13 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <!-- ============ パイプラインの一覧 ============ -->
 <sc-if value="{{isMethodList}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end">
-<div style="margin-right: auto">
-<h2 style="margin: 0 0 4px; font-size: 18px">パイプライン</h2>
-<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。蓄積のしかたは、選んだコレクションで決まります。</p>
-</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: flex-end">
 <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #55585F"><span class="comp comp-chg" style="min-width: 0; padding: 3px 8px">色付き</span>＝前提のパイプラインから変えたところ</span>
 </div>
 <div class="card tblbox">
 <table class="tbl">
 <thead>
-<tr><th rowspan="2" style="vertical-align: bottom">番号</th><th rowspan="2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積のしかた<span style="font-weight: 400; color: #55585F">（文書を入れるとき）</span></th><th colspan="2" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">回答のしかた<span style="font-weight: 400; color: #55585F">（質問を受けたとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
+<tr><th rowspan="2" style="vertical-align: bottom">番号</th><th rowspan="2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積フェーズ<span style="font-weight: 400; color: #55585F">（文書を登録するとき）</span></th><th colspan="2" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">推論フェーズ<span style="font-weight: 400; color: #55585F">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
 <tr><th style="border-left: 1px solid #E1E1DC">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #E1E1DC">振り分け</th><th style="border-right: 1px solid #E1E1DC">検索</th></tr>
 </thead>
 <tbody>
@@ -473,10 +458,6 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <!-- ============ 比較 ============ -->
 <sc-if value="{{isCompare}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 20px">
-<div>
-<h2 style="margin: 0 0 4px; font-size: 18px">パイプラインの比較</h2>
-<p style="margin: 0; font-size: 13px; color: #55585F">パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。</p>
-</div>
 <div class="card" style="display: flex; flex-direction: column">
 <div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
 <h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価</h3>
@@ -598,10 +579,6 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <!-- ============ 処理状況・件数 ============ -->
 <sc-if value="{{isJobs}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 20px">
-<div>
-<h2 style="margin: 0 0 4px; font-size: 18px">処理ステータス</h2>
-<p style="margin: 0; font-size: 13px; color: #55585F">投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。</p>
-</div>
 <div class="card tblbox">
 <div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
 <h3 style="margin: 0 auto 0 0; font-size: 15px">処理の一覧（{{jobCount}} 件）</h3>
@@ -628,23 +605,22 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 
 <!-- ============ データ管理 ============ -->
 <sc-if value="{{isDb}}" hint-placeholder-val="{{ false }}">
-<section style="display: flex; flex-direction: column; gap: 16px">
-<div>
-<h2 style="margin: 0 0 4px; font-size: 18px">データ管理（開発者向け）</h2>
-<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。</p>
+<section style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="card" style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden">
+<div role="tablist" aria-label="ストア" style="flex: none; display: flex; padding: 0 12px; border-bottom: 1px solid #E1E1DC">
+<sc-for list="{{storeTabs}}" as="t" hint-placeholder-count="4"><button role="tab" class="{{t.cls}}" onClick="{{t.pick}}">{{t.store}}<span class="mono" style="margin-left: 8px; font-size: 12px; font-weight: 400; color: #55585F">{{t.path}}</span></button></sc-for>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
-<nav class="card" aria-label="データストア" style="flex: 1 1 280px; padding: 8px; display: flex; flex-direction: column; gap: 2px">
-<sc-for list="{{storeTree}}" as="g" hint-placeholder-count="4">
-<div style="padding: 12px 12px 4px; display: flex; gap: 8px; align-items: baseline; border-top: 1px solid #EDEDE9"><strong style="font-size: 14px">{{g.store}}</strong><span class="mono" style="color: #55585F">{{g.path}}</span></div>
+<div style="flex: 1 1 0; min-height: 0; display: flex; align-items: stretch">
+<nav aria-label="データストア" style="flex: 0 0 300px; min-height: 0; overflow-y: auto; padding: 8px; border-right: 1px solid #E1E1DC; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{storeTree}}" as="g" hint-placeholder-count="1">
 <sc-for list="{{g.groups}}" as="k" hint-placeholder-count="3">
 <div class="lbl" style="padding: 6px 12px 2px 16px">{{k.label}}</div>
 <sc-for list="{{k.items}}" as="t" hint-placeholder-count="1"><button class="{{t.cls}}" style="padding-left: 28px" onClick="{{t.pick}}" disabled="{{t.disabled}}"><span class="mono" style="font-size: 13px">{{t.name}}</span><span class="num" style="font-size: 12px; color: #55585F">{{t.rows}}</span></button></sc-for>
 </sc-for>
 </sc-for>
 </nav>
-<div class="card" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
-<div style="padding: 16px 20px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+<div style="flex: none; padding: 16px 20px 10px; display: flex; flex-direction: column; gap: 6px">
 <div style="font-size: 12px; color: #55585F">{{dbSel.store}} › {{dbSel.kind}}</div>
 <div style="display: flex; gap: 10px; align-items: baseline"><h3 style="margin: 0; font-size: 16px" class="mono">{{dbSel.name}}</h3><span style="font-size: 12px; color: #55585F">{{dbSel.rows}} 件</span></div>
 <p style="margin: 0; font-size: 13px; color: #3E4148; line-height: 1.6">{{dbSel.desc}}</p>
@@ -654,13 +630,14 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 </dl>
 </sc-if>
 </div>
-<div class="tblbox" style="border-top: 1px solid #E1E1DC">
+<div class="tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto; border-top: 1px solid #E1E1DC">
 <table class="tbl">
-<thead><tr><sc-for list="{{dbSel.cols}}" as="c" hint-placeholder-count="6"><th class="mono">{{c}}</th></sc-for></tr></thead>
+<thead><tr><sc-for list="{{dbSel.cols}}" as="c" hint-placeholder-count="6"><th class="mono" style="position: sticky; top: 0">{{c}}</th></sc-for></tr></thead>
 <tbody>
 <sc-for list="{{dbSel.data}}" as="r" hint-placeholder-count="5"><tr><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="6"><td class="mono" style="vertical-align: top; max-width: 360px; line-height: 1.6">{{v.v}}</td></sc-for></tr></sc-for>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 </div>
@@ -918,7 +895,7 @@ class Component extends DCLogic {
       question: '', result: null, unknown: false, onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
-      conn: 'unchecked', status: '', deleteTarget: '', dbTable: 'sqlite:documents'
+      conn: 'unchecked', status: '', deleteTarget: '', dbTable: 'sqlite:documents', dbStore: ''
     };
   }
   componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
@@ -1022,8 +999,15 @@ class Component extends DCLogic {
       if (parts[1]) pk[parts[0]] = parts[1];
       self.setState({ tab: 'method', detail: parts[0], pick: pk, view: false, sub: 'eval', result: null, unknown: false, question: '' }); }; };
     var effOf = function (m) { var c = s.pick[m.id]; return c && c !== m.colls[0] ? M(m.id + '@' + c) : m; };
-    var tabs = [['data', 'データ'], ['method', 'パイプライン'], ['compare', 'パイプラインの比較'], ['jobs', '処理ステータス'], ['db', 'データ管理（開発者向け）'], ['coll', 'コレクション']]
-      .map(function (t) { return { label: t[1], cls: s.tab === t[0] ? 'tab tab-on' : 'tab', pick: function () { self.setState({ tab: t[0], view: false }); } }; });
+    // タブの説明は、マウスを載せたときのツールチップ（title）で出す。タブの中には見出しと説明を出さない
+    var tabs = [
+      ['data', 'データ', 'data/corpus/ の文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。'],
+      ['method', 'パイプライン', 'パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。蓄積フェーズは、選んだコレクションで決まります。'],
+      ['compare', 'パイプラインの比較', 'パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。'],
+      ['jobs', '処理ステータス', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。'],
+      ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
+      ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。']]
+      .map(function (t) { return { label: t[1], tip: t[2], cls: s.tab === t[0] ? 'tab tab-on' : 'tab', pick: function () { self.setState({ tab: t[0], view: false }); } }; });
     var pickActive = function (m) { return function () { self.setState({ active: m.key, status: 'パイプラインを「' + m.name + '」に切り替えました。' }); }; };
 
     // ---- docs & collections
@@ -1240,7 +1224,7 @@ class Component extends DCLogic {
         readyCls: bad ? 'badge b-err' : made ? 'badge b-ok' : 'badge b-mute', rowCls: made ? '' : 'row-mute',
         at: made ? s.collAt[id] : '—', btnLabel: made ? '再計算' : '作成', cannot: !made && !anyImpl && !COLL_DEFS[id] && !/_fts$/.test(id),
         rebuildLabel: id + ' を' + (made ? '再計算' : '作成'), rebuild: function () { self.rebuild(id); },
-        canView: made, view: function () { self.setState({ tab: 'db', dbTable: id === 'md_500_fts' ? 'sqlite:md_500_fts' : id === 'pc_parent' ? 'sqlite:nodes' : 'chroma:' + id }); } };
+        canView: made, view: function () { self.setState({ tab: 'db', dbStore: '', dbTable: id === 'md_500_fts' ? 'sqlite:md_500_fts' : id === 'pc_parent' ? 'sqlite:nodes' : 'chroma:' + id }); } };
     });
     var jobRel = s.jobMethod ? M(s.jobMethod).colls.concat([s.jobMethod]) : null;
     var jobsShown = s.jobs.filter(function (j) { return (!s.jobKind || j.kind === s.jobKind) && (!jobRel || jobRel.indexOf(j.m) >= 0); });
@@ -1341,6 +1325,13 @@ class Component extends DCLogic {
       }) };
     });
     if (!sel || !sel.fn) sel = tree[1].groups[0].items[0];
+    // ストアはタブで切り替え、選んだストアのツリーだけを出す。タブを押すと、そのストアの最初の押せるものを開く
+    var curStore = s.dbStore || sel.store;
+    var storeTabs = tree.map(function (g) {
+      var first = null; g.groups.forEach(function (k) { k.items.forEach(function (t) { if (!first && !t.disabled) first = t; }); });
+      return { store: g.store, path: g.path, cls: g.store === curStore ? 'tab tab-on' : 'tab', pick: function () { self.setState(first ? { dbStore: g.store, dbTable: first.key } : { dbStore: g.store }); } };
+    });
+    storeTree = storeTree.filter(function (g) { return g.store === curStore; });
     var dbSel = Object.assign({ store: sel.store, kind: sel.kind, name: sel.name, rows: sel.rows, desc: sel.desc, meta: sel.meta, hasMeta: sel.meta.length > 0 }, sel.fn());
     var res = s.result;
     return {
@@ -1351,6 +1342,8 @@ class Component extends DCLogic {
       openAskView: function () { self.setState({ view: true, sub: 'ask', result: null, unknown: false, question: '' }); },
       closeView: function () { self.setState({ view: false }); },
       isCompare: s.tab === 'compare', isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
+      // データ管理は画面の高さに収め、左のツリーと右の表をそれぞれの中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）
+      mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
       activeName: M(s.active).name,
       connLabel: s.conn === 'ok' ? 'OK' : s.conn === 'checking' ? '確認中…' : '未確認',
       connCls: s.conn === 'ok' ? 'badge b-ok' : s.conn === 'checking' ? 'badge b-info' : 'badge b-mute',
@@ -1406,7 +1399,7 @@ class Component extends DCLogic {
         return { name: d[0], fmt: d[1], cells: chunkCols.map(function (c) { var n = on ? countIn(d, c) : 0; return { v: n ? n : '—', cls: n ? 'num' : 'num dzero' }; }) };
       }),
       dataChunks: s.dataSub === 'chunks', isColl: s.tab === 'coll',
-      dataSubs: [['coll', '一覧'], ['chunks', 'チャンク数']].map(function (t) { return { label: t[1], cls: s.dataSub === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ dataSub: t[0] }); } }; }),
+      dataSubs: [['coll', '一覧', ''], ['chunks', 'チャンク数', '文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。']].map(function (t) { return { label: t[1], tip: t[2], cls: s.dataSub === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ dataSub: t[0] }); } }; }),
       dataDocs: true, dataColl: s.dataSub === 'coll',
       headOpen: !s.headClosed, headClosed: !!s.headClosed, headExpanded: s.headClosed ? 'false' : 'true',
       headToggleLabel: s.headClosed ? 'ヘッダーを展開する' : 'ヘッダーを折りたたむ', headToggleText: s.headClosed ? '展開' : '折りたたむ',
@@ -1435,8 +1428,8 @@ class Component extends DCLogic {
             self.rebuild(name);
           } };
       })(),
-      storeTree: storeTree, dbSel: dbSel,
-      openStore: function (key) { return function () { self.setState({ tab: 'db', dbTable: key }); }; },
+      storeTree: storeTree, storeTabs: storeTabs, dbSel: dbSel,
+      openStore: function (key) { return function () { self.setState({ tab: 'db', dbStore: '', dbTable: key }); }; },
       statusLine: s.status || '　'
     };
   }

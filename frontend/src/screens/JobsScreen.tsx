@@ -5,7 +5,7 @@ import { Pill, jobCls } from '../components/ui';
 import type { Ctx } from '../ctx';
 import { clock } from '../format';
 
-/** SC-04 処理ステータス（Main.dc.html 598〜627 行） */
+/** SC-04 処理ステータス（Main.dc.html 579〜604 行） */
 export function JobsScreen({ ctx }: { ctx: Ctx }) {
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [pipelines, setPipelines] = useState<PipelineRowView[]>([]);
@@ -18,10 +18,6 @@ export function JobsScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>処理ステータス</h2>
-        <p style={{ margin: 0, fontSize: 13, color: '#55585F' }}>投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。</p>
-      </div>
       <div className="card tblbox">
         <div style={{ padding: '16px 20px 8px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
           <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>処理の一覧（<span data-testid="jobs-count">{jobs.length}</span> 件）</h3>

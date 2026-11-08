@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import type { DocumentListView, DocumentView, JobAccepted } from '../../../shared/types';
 import { api } from '../api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Pill, SectionHead, docCls } from '../components/ui';
+import { Pill, docCls } from '../components/ui';
 import type { Ctx } from '../ctx';
 import { dt } from '../format';
 
-/** SC-00 データ（Main.dc.html 129〜171 行・677〜688 行） */
+/** SC-00 データ（Main.dc.html 130〜168 行・654〜665 行） */
 export function DataScreen({ ctx }: { ctx: Ctx }) {
   const [list, setList] = useState<DocumentListView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,9 +40,9 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
   const cards: [string, number | undefined][] = [['文書', s?.total], ['使用中', s?.inUse], ['更新あり', s?.updated], ['未利用', s?.unused]];
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <SectionHead title="文書" desc={`data/corpus/ の ${s?.total ?? 0} 文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。`}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="button" className="btn btn-primary" style={{ minHeight: 44 }} onClick={() => { void ingest(); }} disabled={busy} data-testid="ingest-button">未利用の文書を投入する</button>
-      </SectionHead>
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
         {cards.map(([l, v]) => (
           <div key={l} className="card" style={{ padding: '8px 16px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }} data-testid="summary-card" data-label={l}>

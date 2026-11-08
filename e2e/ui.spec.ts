@@ -100,8 +100,8 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、準備と�
   await expect(rows).toHaveCount(15);
   const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')?.replace('pipeline-row-', '')));
   expect(ids).toEqual(['flat_500', 'flat_200', 'flat_1500', 'flat_files', 'flat_md', 'md_filter', 'hybrid', 'hybrid_rerank', 'parent_child', 'auto_merging', 'multi_rep', 'routed_sql', 'raptor', 'graphrag', 'router']);
-  await expect(page.locator('thead')).toContainText('蓄積のしかた');
-  await expect(page.locator('thead')).toContainText('回答のしかた');
+  await expect(page.locator('thead')).toContainText('蓄積フェーズ');
+  await expect(page.locator('thead')).toContainText('推論フェーズ');
   for (const h of ['番号', 'パイプライン名', 'コレクション', '読み込み', '分割', '索引', '振り分け', '検索', '前提のパイプライン', '準備', '正答率']) await expect(page.locator('thead')).toContainText(h);
   // flat_200 は分割だけが前提（flat_500）と違う
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveCount(1);
@@ -368,9 +368,24 @@ test('AC-55 種類で絞ると評価の処理だけが出て、実行中の進�
 test('AC-57 4 つのストアと、その下のテーブル・コレクションが件数付きで出る／AC-58 md_500 の中身は先頭 100 行まで、ベクトルなし、200 字で切る', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'db');
-  for (const s of ['ファイル', 'SQLite3', 'Chroma', '環境変数']) await expect(page.locator('nav').getByText(s, { exact: true })).toBeVisible();
+  for (const s of ['ファイル', 'SQLite3', 'Chroma', '環境変数']) await expect(page.getByTestId(`store-tab-${s}`)).toBeVisible();
+  // ストアのタブは、左のツリーと右の表の両方より上にあり、両方を横に覆う
+  const tabsBox = (await page.getByRole('tablist', { name: 'ストア' }).boundingBox())!;
+  const treeBox = (await page.getByTestId('store-tree').boundingBox())!;
+  const tableBox = (await page.getByTestId('store-table-box').boundingBox())!;
+  expect(tabsBox.y + tabsBox.height).toBeLessThanOrEqual(Math.min(treeBox.y, tableBox.y));
+  expect(tabsBox.x).toBeLessThanOrEqual(treeBox.x);
+  expect(tabsBox.x + tabsBox.width).toBeGreaterThanOrEqual(tableBox.x + tableBox.width);
   await expect(page.getByTestId('store-item-SQLite3/documents')).toContainText('30');
+  // ストアはタブで切り替え、選んだストアの分だけ出す。タブを押すと最初のものを開く
+  await expect(page.getByTestId('store-item-Chroma/md_500')).toBeHidden();
+  await page.getByTestId('store-tab-Chroma').click();
+  await expect(page.getByTestId('store-tab-Chroma')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('store-item-Chroma/md_500')).toBeVisible();
+  await expect(page.getByTestId('store-item-SQLite3/documents')).toBeHidden();
+  const firstChroma = (await page.locator('[data-testid^="store-item-Chroma/"]:not([disabled])').first().getAttribute('data-testid'))!.replace('store-item-Chroma/', '');
+  await expect(page.getByTestId('store-name')).toHaveText(firstChroma);
+  await page.getByTestId('store-tab-SQLite3').click();
   // SQLite3 › nodes の本文は 200 字で切る
   await page.getByTestId('store-item-SQLite3/nodes').click();
   await expect(page.getByTestId('store-name')).toHaveText('nodes');
@@ -378,19 +393,54 @@ test('AC-57 4 つのストアと、その下のテーブル・コレクション
   const cells = await page.getByTestId('store-table').locator('td').allInnerTexts();
   expect(cells.some((c) => c.endsWith('…') && c.length === 201)).toBe(true);
   expect(cells.every((c) => c.length <= 201)).toBe(true);
+  // 右の表は中だけがスクロールし、名前と列名は見えたまま
+  const box = page.getByTestId('store-table-box');
+  expect(await box.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  await box.evaluate((e) => { e.scrollTop = e.scrollHeight; });
+  await expect(page.getByTestId('store-name')).toBeInViewport();
+  await expect(page.getByTestId('store-table').locator('th').first()).toBeInViewport();
+  await expect(page.getByTestId('store-tab-SQLite3')).toBeInViewport();
   // コレクションの一覧の［中身を見る］から開く
   await tab(page, 'coll');
   await page.getByTestId('coll-view-md_500').click();
   await expect(page.getByTestId('tab-db')).toHaveClass(/tab-on/);
   await expect(page.getByTestId('store-name')).toHaveText('md_500');
+  await expect(page.getByTestId('store-tab-Chroma')).toHaveAttribute('aria-selected', 'true');
   const heads = await page.getByTestId('store-table').locator('th').allInnerTexts();
   expect(heads[0]).toBe('id');
   expect(heads.some((h) => /embedding|vector/i.test(h))).toBe(false);
   expect(await page.getByTestId('store-row').count()).toBeLessThanOrEqual(100);
   await expect(page.getByText('text-embedding-3-small').first()).toBeVisible();
   // .env は伏せ字
+  await page.getByTestId('store-tab-環境変数').click();
   await page.getByTestId('store-item-環境変数/.env').click();
   await expect(page.getByTestId('store-table')).not.toContainText('DO-NOT-LEAK');
+});
+
+test('タブの説明はタブにマウスを載せたときのツールチップに出し、各画面にタブ名と同じ見出しと説明を出さない', async ({ page }) => {
+  await page.goto('/');
+  const tabs: [string, string, string][] = [
+    ['data', 'データ', '文書とコレクションは、すべてのパイプラインで共有します'],
+    ['method', 'パイプライン', '質問を受けてから回答するまでの処理の組み合わせです'],
+    ['compare', 'パイプラインの比較', '選んだパイプラインどうしを質問の種類ごとに比べます'],
+    ['jobs', '処理ステータス', 'すべてのパイプラインを通して 1 件ずつ順に実行します'],
+    ['db', 'データ管理（開発者向け）', '読み取りだけで参照します'],
+    ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先'],
+  ];
+  for (const [k, name, desc] of tabs) {
+    await tab(page, k);
+    await page.getByTestId(`tab-${k}`).hover();
+    await expect(page.getByTestId('tooltip')).toBeVisible();
+    await expect(page.getByTestId('tooltip')).toContainText(desc);
+    await page.mouse.move(0, 800);
+    await expect(page.getByTestId('tooltip')).toHaveCount(0);
+    await expect(page.locator('main h2', { hasText: name })).toHaveCount(0);
+    await expect(page.locator('main').getByText(desc)).toHaveCount(0);
+  }
+  await page.getByTestId('coll-seg-chunks').click();
+  await page.getByTestId('coll-seg-chunks').hover();
+  await expect(page.getByTestId('tooltip')).toContainText('文書ごと・コレクションごとのチャンク数');
+  await expect(page.locator('main h2', { hasText: 'チャンク数' })).toHaveCount(0);
 });
 
 test('AC-59 ［接続を確かめる］で OK になり MSG-02、［折りたたむ］で 1 段になる', async ({ page }) => {
@@ -486,6 +536,7 @@ test.describe('別の構成の画面', () => {
       await expect(page.getByTestId('blocked-reason')).toHaveText('コレクション「flat_200」がまだ作成されていません。コレクションのタブで作成してください。');
       // データ管理：未作成は押せない
       await tab(page, 'db');
+      await page.getByTestId('store-tab-Chroma').click();
       await expect(page.getByTestId('store-item-Chroma/am_leaf')).toBeDisabled();
       // 接続の確認の失敗
       await page.getByTestId('conn-check').click();

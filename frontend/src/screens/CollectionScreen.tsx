@@ -13,12 +13,12 @@ function storeOf(c: CollectionView): { store: string; name: string } {
   return { store: 'Chroma', name: c.collectionId };
 }
 
-/** SC-06 コレクション（Main.dc.html 173〜256 行） */
+/** SC-06 コレクション（Main.dc.html 170〜245 行） */
 export function CollectionScreen({ ctx }: { ctx: Ctx }) {
   const [sub, setSub] = useState<'coll' | 'chunks'>('coll');
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Segment label="コレクション" items={[['coll', '一覧'], ['chunks', 'チャンク数']]} value={sub} onChange={setSub} testId="coll-seg" />
+      <Segment label="コレクション" items={[['coll', '一覧'], ['chunks', 'チャンク数', '文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。']]} value={sub} onChange={setSub} testId="coll-seg" />
       {sub === 'coll' ? <CollList ctx={ctx} /> : <ChunkCounts ctx={ctx} />}
     </section>
   );
@@ -55,11 +55,7 @@ function CollList({ ctx }: { ctx: Ctx }) {
   const e = list?.embedding;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '12px 24px' }}>
-        <div style={{ marginRight: 'auto' }}>
-          <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>コレクション</h2>
-          <p style={{ margin: 0, fontSize: 13, color: '#55585F', lineHeight: 1.6 }}>文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。</p>
-        </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'flex-end', gap: '12px 24px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 }}>
           <span className="lbl">埋め込みの設定（.env）</span>
           <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
@@ -128,10 +124,6 @@ function ChunkCounts({ ctx }: { ctx: Ctx }) {
   useEffect(() => { api.get<ChunkCountView>('/api/collections/chunk-counts').then(setCc).catch(ctx.err); }, [ctx.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>チャンク数</h2>
-        <p style={{ margin: 0, fontSize: 13, color: '#55585F', lineHeight: 1.6 }}>文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。</p>
-      </div>
       <div className="card tblbox">
         <table className="tbl" data-testid="chunk-table">
           <thead><tr><th>文書</th><th>形式</th>{(cc?.columns ?? []).map((c) => <th key={c} className="num mono">{c}</th>)}</tr></thead>
