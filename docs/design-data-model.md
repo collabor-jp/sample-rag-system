@@ -122,7 +122,7 @@ erDiagram
 |---|---|---|---|---|---|
 | 実行の番号 | `runId` | 整数 | 必須 | 主キー。最大値 + 1（BR-21） | 10 |
 | パイプライン | `pipelineId` | 文字列 | 必須 | パイプラインの定数にある ID | parent_child |
-| コレクション | `collectionId` | 文字列 | 必須 | 外部キー → collections | pc_child |
+| コレクション | `collectionId` | 文字列 | 任意 | 外部キー → collections。router（B-12）は自分のコレクションを持たないので NULL（型では空の文字列） | pc_child |
 | 処理 | `jobId` | 整数 | 必須 | 外部キー → jobs。一意 | 26 |
 | 状態 | `status` | 文字列 | 必須 | 実行中／完了／失敗 | 完了 |
 | LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（FR-95） | claude-haiku-5-5 |
@@ -259,7 +259,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE TABLE IF NOT EXISTS eval_runs (
   run_id           INTEGER PRIMARY KEY,
   pipeline_id      TEXT NOT NULL,
-  collection_id    TEXT NOT NULL REFERENCES collections(collection_id),
+  collection_id    TEXT REFERENCES collections(collection_id),
   job_id           INTEGER NOT NULL UNIQUE REFERENCES jobs(job_id),
   status           TEXT NOT NULL CHECK (status IN ('実行中','完了','失敗')),
   corpus_digest    TEXT NOT NULL,

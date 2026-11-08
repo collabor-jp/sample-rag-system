@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS nodes_backup (
 CREATE TABLE IF NOT EXISTS eval_runs (
   run_id INTEGER PRIMARY KEY,
   pipeline_id TEXT NOT NULL,
-  collection_id TEXT NOT NULL REFERENCES collections(collection_id),
+  collection_id TEXT REFERENCES collections(collection_id),
   job_id INTEGER NOT NULL UNIQUE REFERENCES jobs(job_id),
   status TEXT NOT NULL CHECK (status IN ('実行中','完了','失敗')),
   corpus_digest TEXT NOT NULL,
@@ -166,6 +166,22 @@ CREATE TABLE IF NOT EXISTS graph_relations (
 );
 `;
 db.exec(SCHEMA);
+// router（B-12）は自分のコレクションを持たないので、eval_runs.collection_id を NULL にできる形に移す（記録は残す）
+{
+  const col = (db.prepare("PRAGMA table_info(eval_runs)").all() as { name: string; notnull: number }[]).find((c) => c.name === 'collection_id');
+  if (col && col.notnull === 1) {
+    const def = SCHEMA.match(/CREATE TABLE IF NOT EXISTS eval_runs \([\s\S]*?\n\);/);
+    if (!def) throw new Error('eval_runs の定義が見つかりません');
+    db.pragma('foreign_keys = OFF');
+    db.transaction(() => {
+      db.exec(def[0].replace('CREATE TABLE IF NOT EXISTS eval_runs', 'CREATE TABLE eval_runs_new'));
+      db.exec('INSERT INTO eval_runs_new SELECT * FROM eval_runs');
+      db.exec('DROP TABLE eval_runs');
+      db.exec('ALTER TABLE eval_runs_new RENAME TO eval_runs');
+    })();
+    db.pragma('foreign_keys = ON');
+  }
+}
 
 // ===== 既定のコレクション（画面イメージのスクリプトの COLLS と docs/design-data-model.md） =====
 type CollSeed = Omit<CollectionRecord, 'embeddingProvider' | 'embeddingModel' | 'dimensions' | 'builtAt' | 'createdAt' | 'isBuiltin'>;
@@ -412,7 +428,7 @@ export function insertRun(r: Pick<EvalRunRecord, 'pipelineId' | 'collectionId' |
   return tx(() => {
     const id = ((db.prepare('SELECT MAX(run_id) AS m FROM eval_runs').get() as { m: number | null }).m ?? 0) + 1;
     db.prepare(`INSERT INTO eval_runs (run_id, pipeline_id, collection_id, job_id, status, corpus_digest, llm_model, started_at)
-      VALUES (?, ?, ?, ?, '実行中', ?, ?, ?)`).run(id, r.pipelineId, r.collectionId, r.jobId, r.corpusDigest, r.llmModel, now());
+      VALUES (?, ?, ?, ?, '実行中', ?, ?, ?)`).run(id, r.pipelineId, r.collectionId || null, r.jobId, r.corpusDigest, r.llmModel, now());
     return id;
   });
 }
@@ -428,12 +444,12 @@ export function insertResult(r: EvalResultRecord): void {
     .run({ ...r, isBasic: r.isBasic ? 1 : 0, correct: r.correct ? 1 : 0 });
 }
 export function runsOf(pipelineId: string, collectionId: string): EvalRunRecord[] {
-  return all<EvalRunRecord>(db.prepare("SELECT * FROM eval_runs WHERE pipeline_id = ? AND collection_id = ? AND status = '完了' ORDER BY run_id DESC")
-    .all(pipelineId, collectionId));
+  return all<EvalRunRecord>(db.prepare("SELECT * FROM eval_runs WHERE pipeline_id = ? AND collection_id IS ? AND status = '完了' ORDER BY run_id DESC")
+    .all(pipelineId, collectionId || null)).map((x) => ({ ...x, collectionId: x.collectionId ?? '' }));
 }
 export function latestRuns(): EvalRunRecord[] {
   return all<EvalRunRecord>(db.prepare(`SELECT * FROM eval_runs r WHERE status = '完了' AND run_id = (SELECT MAX(run_id) FROM eval_runs x
-    WHERE x.pipeline_id = r.pipeline_id AND x.collection_id = r.collection_id AND x.status = '完了')`).all());
+    WHERE x.pipeline_id = r.pipeline_id AND x.collection_id IS r.collection_id AND x.status = '完了')`).all()).map((x) => ({ ...x, collectionId: x.collectionId ?? '' }));
 }
 export function resultsOf(runId: number): EvalResultRecord[] {
   return all<Omit<EvalResultRecord, 'isBasic' | 'correct'> & { isBasic: number; correct: number }>(db.prepare('SELECT * FROM eval_results WHERE run_id = ? ORDER BY question_id').all(runId))
