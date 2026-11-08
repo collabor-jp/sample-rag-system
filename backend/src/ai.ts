@@ -1,0 +1,242 @@
+import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
+import type { ConnectionCheckResult, LlmModel } from '../../shared/types.js';
+import { CONFIG, EMBEDDING_DIMS } from './config.js';
+import { getSetting } from './db.js';
+import { AiError } from './errors.js';
+import { MSG } from './messages.js';
+
+// 埋め込み（OpenAI）と LLM（Anthropic の Claude）の呼び出しを 1 か所にまとめる。
+// 呼び出し回数とトークン数は Meter に数える。AI_PROVIDER=fake のときは決まった応答を返す（テスト用）。
+
+export const LLM_MODELS: LlmModel[] = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+export const DEFAULT_LLM_MODEL: LlmModel = 'claude-haiku-5-5';
+
+export type Task = 'answer' | 'grade' | 'faith' | 'rerank' | 'route_table' | 'sql' | 'route_graph' | 'route_type'
+  | 'represent' | 'summarize' | 'extract' | 'ping';
+
+export class Meter {
+  calls = 0;
+  tokens = 0;
+}
+
+export function getLlmModel(): LlmModel {
+  const v = getSetting('llm_model') as LlmModel | undefined;
+  return v && LLM_MODELS.includes(v) ? v : DEFAULT_LLM_MODEL;
+}
+
+// ===== 仮の AI の失敗（FAKE_FAIL_AFTER 回の呼び出しの後に失敗させる） =====
+let fakeCalls = 0;
+function fakeGate(kind: 'llm' | 'embedding'): void {
+  fakeCalls++;
+  const limit = process.env.FAKE_FAIL_AFTER ? Number(process.env.FAKE_FAIL_AFTER) : NaN;
+  if (!Number.isNaN(limit) && fakeCalls > limit) {
+    throw new AiError(kind, kind === 'llm' ? MSG.E41('FakeError: 500') : MSG.E42('FakeError: 500'));
+  }
+}
+export function resetFakeCalls(): void {
+  fakeCalls = 0;
+}
+
+// ===== 埋め込み =====
+let openai: OpenAI | null = null;
+const openaiClient = () => (openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY ?? '' }));
+
+function describeOpenAiError(e: unknown): string {
+  if (e instanceof OpenAI.RateLimitError) return 'RateLimitError: 429 Too Many Requests';
+  if (e instanceof OpenAI.AuthenticationError) return 'AuthenticationError: 401';
+  if (e instanceof OpenAI.APIConnectionError) return 'APIConnectionError';
+  if (e instanceof OpenAI.APIError) return `APIError: ${e.status ?? ''}`.trim();
+  return e instanceof Error ? e.name : 'Error';
+}
+
+function fakeEmbedding(text: string): number[] {
+  const v = new Array<number>(EMBEDDING_DIMS).fill(0);
+  const s = text.replace(/\s+/g, '');
+  for (let i = 0; i + 3 <= s.length; i++) {
+    let h = 2166136261;
+    for (let k = i; k < i + 3; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 16777619); }
+    v[(h >>> 0) % EMBEDDING_DIMS] += 1;
+  }
+  const norm = Math.sqrt(v.reduce((a, b) => a + b * b, 0)) || 1;
+  return v.map((x) => x / norm);
+}
+
+export async function embed(texts: string[], meter?: Meter): Promise<number[][]> {
+  const out: number[][] = [];
+  for (let i = 0; i < texts.length; i += 96) {
+    const part = texts.slice(i, i + 96).map((t) => t.slice(0, 8000) || ' ');
+    if (CONFIG.aiProvider === 'fake') {
+      fakeGate('embedding');
+      out.push(...part.map(fakeEmbedding));
+      continue;
+    }
+    try {
+      const res = await openaiClient().embeddings.create({ model: CONFIG.embeddingModel, input: part });
+      out.push(...res.data.sort((a, b) => a.index - b.index).map((d) => d.embedding));
+      if (meter) meter.tokens += res.usage?.total_tokens ?? 0;
+    } catch (e) {
+      throw new AiError('embedding', MSG.E42(describeOpenAiError(e)));
+    }
+  }
+  return out;
+}
+
+// ===== LLM =====
+let anthropic: Anthropic | null = null;
+const anthropicClient = () => (anthropic ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY ?? '' }));
+
+function describeAnthropicError(e: unknown): string {
+  if (e instanceof Anthropic.RateLimitError) return 'RateLimitError: 429 Too Many Requests';
+  if (e instanceof Anthropic.AuthenticationError) return 'AuthenticationError: 401';
+  if (e instanceof Anthropic.NotFoundError) return 'NotFoundError: 404';
+  if (e instanceof Anthropic.BadRequestError) return 'BadRequestError: 400';
+  if (e instanceof Anthropic.APIConnectionError) return 'APIConnectionError';
+  if (e instanceof Anthropic.APIError) return `APIError: ${e.status ?? ''}`.trim();
+  if (e instanceof AiError) return e.message;
+  return e instanceof Error ? e.name : 'Error';
+}
+
+// 判定・採点・再ランキングは考える量を減らして速く安くする。回答・要約・抜き出しは medium
+const EFFORT: Record<Task, 'low' | 'medium'> = {
+  answer: 'medium', represent: 'medium', summarize: 'medium', extract: 'medium',
+  grade: 'low', faith: 'low', rerank: 'low', route_table: 'low', sql: 'low', route_graph: 'low', route_type: 'low', ping: 'low',
+};
+
+export interface CompleteOptions {
+  task: Task;
+  system: string;
+  user: string;
+  meter?: Meter;
+  maxTokens?: number;
+}
+
+export async function complete(o: CompleteOptions): Promise<string> {
+  if (o.meter) o.meter.calls++;
+  if (CONFIG.aiProvider === 'fake') {
+    fakeGate('llm');
+    const text = fakeComplete(o.task, o.user);
+    if (o.meter) o.meter.tokens += Math.ceil((o.system.length + o.user.length + text.length) / 2);
+    return text;
+  }
+  const model = getLlmModel();
+  const maxTokens = o.maxTokens ?? (o.task === 'answer' ? 16000 : 4096);
+  try {
+    let content: { type: string; text?: string }[];
+    let stopReason: string | null;
+    let tokens = 0;
+    if (model === 'claude-haiku-5-5') {
+      const res = await anthropicClient().messages.create({
+        model, max_tokens: maxTokens, system: o.system, output_config: { effort: EFFORT[o.task] },
+        messages: [{ role: 'user', content: o.user }],
+      });
+      content = res.content; stopReason = res.stop_reason;
+      tokens = res.usage.input_tokens + res.usage.output_tokens;
+    } else {
+      // Opus 5.5・Sonnet 5.5 は、安全の判定で断られたときに別のモデルで続ける（server-side fallback）
+      const res = await anthropicClient().beta.messages.create({
+        model, max_tokens: maxTokens, system: o.system, output_config: { effort: EFFORT[o.task] },
+        betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+        messages: [{ role: 'user', content: o.user }],
+      });
+      content = res.content; stopReason = res.stop_reason;
+      tokens = res.usage.input_tokens + res.usage.output_tokens;
+    }
+    if (o.meter) o.meter.tokens += tokens;
+    if (stopReason === 'refusal') throw new AiError('llm', MSG.E41('RefusalError: refusal'));
+    return content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    throw new AiError('llm', MSG.E41(describeAnthropicError(e)));
+  }
+}
+
+/** LLM の応答から最初の JSON を取り出す。読めなければ fallback */
+export function parseJson<T>(text: string, fallback: T): T {
+  const m = text.match(/[[{][\s\S]*[\]}]/);
+  if (!m) return fallback;
+  try {
+    return JSON.parse(m[0]) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function checkConnection(): Promise<ConnectionCheckResult> {
+  const result: ConnectionCheckResult = { embedding: 'OK', llm: 'OK', error: null };
+  try {
+    await embed(['接続の確認']);
+  } catch (e) {
+    result.embedding = '失敗';
+    result.error = (e as Error).message;
+  }
+  try {
+    await complete({ task: 'ping', system: '「OK」とだけ答えてください。', user: '接続の確認', maxTokens: 16 });
+  } catch (e) {
+    result.llm = '失敗';
+    result.error = result.error ?? (e as Error).message;
+  }
+  return result;
+}
+
+// ===== 仮の AI の応答（docs/implementation.md 5.3） =====
+function section(user: string, name: string): string {
+  const m = user.match(new RegExp(`# ${name}\\n([\\s\\S]*?)(?:\\n# |$)`));
+  return m ? m[1].trim() : '';
+}
+const words = (s: string) => Array.from(new Set(s.match(/[一-龠々ァ-ヶーA-Za-z0-9]{3,}/g) ?? []));
+
+function fakeComplete(task: Task, user: string): string {
+  switch (task) {
+    case 'answer': {
+      const src = section(user, '根拠');
+      const first = src.split(/\n\[\d+\]/)[0].replace(/^\[\d+\][^\n]*\n?/, '').replace(/^\[[^\]]*\]\s*/, '').trim();
+      if (!first) return '情報がありません。';
+      const sentence = first.split(/(?<=。)/)[0];
+      return sentence.slice(0, 300);
+    }
+    case 'grade': {
+      const points = section(user, '回答の要点').split('\n').map((l) => l.replace(/^-\s*/, '').replace(/\s/g, '')).filter(Boolean);
+      const answer = section(user, '回答').replace(/\s/g, '');
+      const ok = points.length > 0 && points.every((p) => answer.includes(p));
+      return JSON.stringify({ correct: ok, reason: ok ? '回答の要点をすべて満たす。' : '回答の要点の一部を満たさない。' });
+    }
+    case 'faith':
+      return '{"score": 1}';
+    case 'rerank': {
+      const n = (section(user, '候補').match(/^\[\d+\]/gm) ?? []).length;
+      return JSON.stringify({ scores: Array.from({ length: n }, (_, i) => ({ index: i + 1, score: Math.round((1 / (i + 1)) * 100) / 100 })) });
+    }
+    case 'route_table':
+      return /すべて|一覧|挙げ/.test(section(user, '質問')) ? '表' : '文書';
+    case 'sql': {
+      const t = section(user, 'テーブル').match(/xl_\d+/);
+      return t ? `SELECT * FROM ${t[0]} LIMIT 50` : 'SELECT 1';
+    }
+    case 'route_graph':
+      return /全体|まとめ|すべて/.test(section(user, '質問')) ? '全体' : '局所';
+    case 'route_type': {
+      const q = section(user, '質問');
+      if (/すべて挙げ|一覧/.test(q)) return 'H';
+      if (/順に|変わったこと|まとめ/.test(q)) return 'I';
+      if (/どこに|委託先|業者|どこに頼/.test(q)) return 'J';
+      return 'その他';
+    }
+    case 'represent': {
+      const t = section(user, '原文');
+      const hasTable = /\|.*\|/.test(t);
+      return JSON.stringify({ summary: t.slice(0, 80), questions: [`${t.replace(/^\[[^\]]*\]\s*/, '').slice(0, 30)}とは？`], table: hasTable ? t.slice(0, 80) : null });
+    }
+    case 'summarize':
+      return section(user, '本文').replace(/\s+/g, ' ').slice(0, 160) || '（要約なし）';
+    case 'extract': {
+      const w = words(section(user, '本文')).slice(0, 4);
+      return JSON.stringify({
+        entities: w.map((name) => ({ name, type: '備品', description: `${name}に関する記述` })),
+        relations: w.slice(1).map((name, i) => ({ source: w[i], target: name, relation: '関係' })),
+      });
+    }
+    case 'ping':
+      return 'OK';
+  }
+}

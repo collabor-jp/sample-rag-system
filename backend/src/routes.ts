@@ -1,0 +1,37 @@
+import { Router, type Request } from 'express';
+import * as S from './store.js';
+
+// URL と業務ロジックの対応、入力の形の検査、ステータスコードへの変換だけを行う
+export const routes = Router();
+const body = (req: Request) => (req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {});
+const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+const param = (req: Request, k: string) => String(req.params[k] ?? '');
+
+routes.get('/status', (_req, res) => { res.json(S.statusView()); });
+routes.post('/connection-check', async (_req, res) => { res.json(await S.connectionCheck()); });
+routes.put('/settings/llm-model', (req, res) => { res.json(S.setLlmModel(body(req).llmModel)); });
+routes.put('/settings/active-pipeline', (req, res) => { res.json(S.setActive(body(req))); });
+
+routes.get('/documents', (_req, res) => { res.json(S.documentsView()); });
+routes.post('/documents/ingest', (_req, res) => { res.status(202).json(S.startIngest()); });
+routes.delete('/documents/:docId', async (req, res) => { res.json(await S.removeDocument(param(req, 'docId'))); });
+
+routes.get('/pipelines', (req, res) => { res.json(S.pipelineRows(req.query.selections)); });
+routes.get('/pipelines/:pipelineId', (req, res) => { res.json(S.pipelineDetail(param(req, 'pipelineId'), str(req.query.collectionId))); });
+routes.post('/pipelines/:pipelineId/ask', async (req, res) => { res.json(await S.ask(param(req, 'pipelineId'), body(req))); });
+routes.get('/pipelines/:pipelineId/evaluation', (req, res) => { res.json(S.evaluationView(param(req, 'pipelineId'), str(req.query.collectionId))); });
+routes.post('/pipelines/:pipelineId/evaluations', (req, res) => {
+  res.status(202).json(S.startEvaluation(param(req, 'pipelineId'), { collectionId: str(body(req).collectionId) }));
+});
+
+routes.get('/comparison', (req, res) => { res.json(S.comparisonView(req.query.keys)); });
+routes.get('/jobs', (req, res) => { res.json(S.jobsView(req.query.kind, req.query.pipelineId)); });
+
+routes.get('/collections', (_req, res) => { res.json(S.collectionsView()); });
+routes.get('/collections/preview', (req, res) => { res.json(S.collectionPreview(req.query as Record<string, unknown>)); });
+routes.get('/collections/chunk-counts', (_req, res) => { res.json(S.chunkCounts()); });
+routes.post('/collections', (req, res) => { res.status(202).json(S.createCollection(body(req))); });
+routes.post('/collections/:collectionId/rebuild', (req, res) => { res.status(202).json(S.startRebuild(param(req, 'collectionId'))); });
+
+routes.get('/stores', (_req, res) => { res.json(S.storeTree()); });
+routes.get('/stores/:store/:name', async (req, res) => { res.json(await S.storeContent(param(req, 'store'), param(req, 'name'))); });

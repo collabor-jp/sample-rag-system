@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+data/rag.db
+data/rag.db-*
+data/vectordb/
+data/converted/
+data/backup/
+test-results/
+playwright-report/

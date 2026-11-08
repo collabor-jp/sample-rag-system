@@ -1,0 +1,272 @@
+# アーキテクチャ設計
+
+## 3.1. 全体構成
+
+```mermaid
+flowchart LR
+  user["備品管理担当・改善する人"] --> fe
+  subgraph pc["担当の PC 1 台"]
+    fe["フロントエンド<br/>React + TypeScript<br/>localhost:5173"]
+    be["バックエンド<br/>Express + TypeScript<br/>127.0.0.1:3001<br/>（処理の実行も同じプロセス）"]
+    db[("data/rag.db<br/>SQLite3<br/>（データの正）")]
+    vdb[("Chroma<br/>127.0.0.1:8000<br/>data/vectordb/")]
+    files[/"data/corpus/（文書・読むだけ）<br/>data/eval/golden_set.csv（読むだけ）<br/>data/converted/（Markdown 変換）"/]
+  end
+  ai["OpenAI（埋め込み）<br/>Anthropic（LLM：Claude）"]
+  fe -->|"/api/...<br/>Vite の proxy"| be
+  be <-->|"SQL・トランザクション"| db
+  be <-->|"ベクトルの追加・削除・検索"| vdb
+  be -->|"読む／converted に書く"| files
+  be -->|"HTTPS（.env の接続情報）"| ai
+```
+
+- フロントエンド（画面）とバックエンド（処理）を分け、REST API（JSON）でやり取りする
+- 業務ルールの判定と、ID から名称を引く処理、指標の計算は、バックエンドだけで行う。フロントエンドは表示と入力の形の検査だけを行う
+- 開発時は、Vite の proxy が `/api` をバックエンドに転送する。オリジンが 1 つになるので、CORS の設定はしない
+- データの正はデータベース `data/rag.db`（SQLite3）。チャンクの本文・位置・見出しのパス・親は SQLite3 の文書ストア（`nodes`）に置き、Chroma はチャンクの ID・ベクトル・検索に使うメタデータだけを持つ（画面イメージのデータ管理の説明「Chroma は本文を持たず、ここから引く」）。1 つの操作で複数の表を変えても、途中の失敗でデータが食い違わない
+- 文書（`data/corpus/`）と評価の質問セット（`data/eval/golden_set.csv`）は、取り込み元として読むだけで、アプリから書き換えない（BR-06）。Markdown 変換の結果は `data/converted/` に書き、データ管理で見られるようにする。Excel は文書の 1 つとして読み、B-09 では表を SQLite3 のテーブルにも読み込む。アプリのデータの置き場としては使わない（企画書 6.）
+- 処理（投入・作成・再計算・評価）は、バックエンドの同じプロセスの中で、1 件ずつ順に実行する（BR-04）。処理は `jobs` に記録してから実行するので、画面は処理の進み具合を API で読む
+- 採らなかった案：
+  - 処理を別のプロセス（ワーカー）で動かす … 1 人・1 台で使い、処理は 1 件ずつなので、同じプロセスで足りる。プロセスが増えると起動と停止の手順が増える
+  - ベクトルも SQLite3（sqlite-vec など）に入れる … 画面イメージと企画書 4.7 が、ストアを「ファイル・SQLite3・Chroma・環境変数」としているため、Chroma を使う
+  - Chroma に本文も持たせる … 親の節・木の要約・表など、ベクトルを持たない保存先と本文の扱いを 1 か所（`nodes`）にそろえるため
+
+## 3.2. 構成要素と責務
+
+| 層 | ファイル | 責務 | ここでしないこと |
+|---|---|---|---|
+| 画面 | `frontend/src/App.tsx` | タブの切り替え、ヘッダー・帯・フッターのメッセージの表示、処理中の取り直し（2 秒ごと） | 業務ルールの判定 |
+| 画面 | `frontend/src/screens/*.tsx` | 画面ごとの一覧・フォーム・操作（SC-00〜SC-06） | ID から名称を引く、指標を計算する |
+| 画面 | `frontend/src/components/*.tsx` | 共通の部品（ヘッダー・帯・フッター・確認ダイアログ・ピル・セグメント・表・棒グラフ） | API を呼ぶ |
+| API の呼び出し | `frontend/src/api.ts` | `fetch` を 1 か所にまとめ、失敗を `ApiError`（status・message・details）にして投げる | 画面ごとに `fetch` を書く |
+| 型 | `shared/types.ts` | 画面と API でやり取りするデータの型 | 実行するコードを置く（型だけにする） |
+| 起動 | `backend/src/index.ts` | Express の起動（`127.0.0.1:3001`）、JSON の受け取り、共通のエラー処理、処理の実行の開始 | 業務の処理 |
+| API | `backend/src/routes.ts` | URL と業務ロジックの関数の対応づけ、リクエストの形の検査、ステータスコードへの変換 | データを直接書き換える |
+| 業務ロジック | `backend/src/store.ts` | 業務ルールの判定（BR）、文書の状態・準備・コレクションを選べる条件の判定、名称の解決と計算で求める値、1 つの操作を 1 つのトランザクションにまとめる指示 | SQL を書く、ファイルの形式を扱う、LLM を呼ぶ |
+| 処理の実行 | `backend/src/jobs.ts` | 処理の受付（待ち）・1 件ずつの実行・進み具合の記録・失敗の記録と取り消し・再起動のときの中断の記録 | 業務ルールの判定 |
+| パイプライン | `backend/src/pipelines/*.ts` | 15 のパイプラインの定義（段階の手法・前提・必要なコレクション）と、検索・回答の処理。`index.ts` に定義の表、手法ごとに 1 ファイル | データベースを直接書き換える（蓄積は `ingest.ts` を通す） |
+| 蓄積 | `backend/src/ingest.ts` | 文書をコレクションに入れる・消す（分割・見出しのパス・施行日・親子・木・表現・表・グラフ） | 業務ルールの判定 |
+| 評価 | `backend/src/eval.ts` | 評価の質問セットの読み込み、48 問の回答・採点・指標の計算 | 検索・回答の中身を変える（パイプラインをそのまま呼ぶ） |
+| 文書の変換 | `backend/src/convert/*.ts` | 文書の読み込みと Markdown 変換（txt・docx・xlsx・pptx・pdf）、Excel の表の取り出し | 業務ルールの判定、データベースを直接書き換える |
+| AI の呼び出し | `backend/src/ai.ts` | 埋め込みと LLM の呼び出し（OpenAI／テスト用の `fake`）、トークン数と呼び出し回数の数え上げ、接続の確認 | 回答の指示（プロンプト）の中身を決める（各パイプラインが持つ） |
+| ベクトル | `backend/src/vector.ts` | Chroma の接続（`CHROMA_URL`）、コレクションの作成・追加・削除・検索 | 本文を持つ |
+| データベース | `backend/src/db.ts` | データベースの接続（`DB_PATH`）、テーブルの作成、SQL、トランザクション | 業務ルールの判定 |
+| メッセージ | `backend/src/messages.ts` | エラーの文言（`docs/design-features.md`「メッセージ一覧」） | — |
+
+## 3.3. 処理の流れ
+
+### 投入（FR-02）
+
+```mermaid
+sequenceDiagram
+  participant FE as フロントエンド
+  participant API as routes.ts
+  participant ST as store.ts
+  participant JOB as jobs.ts
+  participant ING as ingest.ts
+  participant DB as db.ts（rag.db）
+  participant V as vector.ts（Chroma）
+  participant AI as ai.ts（OpenAI）
+  FE->>API: ① POST /api/documents/ingest
+  API->>ST: ② 投入の受付
+  ST->>DB: ③ 文書の状態を求める（data/corpus/ の SHA-256 と documents を比べる）
+  ST-->>API: ④ 未利用・更新ありがない／モデル不一致なら 422（MSG-E11・E12）
+  ST->>JOB: ⑤ 処理「投入」を待ちで記録（jobId = 最大値 + 1）
+  API-->>FE: ⑥ 202 { jobId }（MSG-01）
+  JOB->>ING: ⑦ 順番が来たら実行（実行中）
+  loop 対象の文書ごと
+    ING->>ING: ⑧ 読み込み・Markdown 変換（data/converted/）
+    loop 作成済みのコレクションごと
+      ING->>DB: ⑨ その文書の古いチャンクの ID を取る（BR-07）
+      ING->>AI: ⑩ 分割したチャンクを埋め込む（B-08・B-10・B-11 は LLM も呼ぶ）
+      ING->>DB: ⑪ トランザクション：古い nodes を消し、新しい nodes を入れ、documents を「使用中」に
+      ING->>V: ⑫ 古いベクトルを消し、新しいベクトルを入れる（失敗したら新しい ID を消して⑪を取り消す）
+      ING->>JOB: ⑬ 進み具合 +1
+    end
+  end
+  ING->>ING: ⑭ 文書をまたぐコレクション（raptor_nodes・graph_*）は、すべての使用中の文書から作り直す
+  JOB->>DB: ⑮ 完了を記録
+  FE->>API: ⑯ 2 秒ごとに GET /api/status・/api/documents（完了で MSG-11）
+```
+
+### 質問（FR-21）
+
+```mermaid
+sequenceDiagram
+  participant FE as フロントエンド
+  participant API as routes.ts
+  participant ST as store.ts
+  participant P as pipelines/*.ts
+  participant V as vector.ts
+  participant DB as db.ts
+  participant AI as ai.ts
+  FE->>API: ① POST /api/pipelines/md_filter/ask { question, collectionId }
+  API->>API: ② 形の検査（1〜1,000 字。400）
+  API->>ST: ③ 準備の判定（未作成・モデル不一致・条件に合わない → 422）
+  ST->>P: ④ 検索と回答
+  P->>AI: ⑤ 質問を埋め込む
+  P->>V: ⑥ 施行日・廃止日で絞って上位 5 件（B-03）
+  P->>DB: ⑦ チャンクの本文・見出しのパスを nodes から引く
+  P->>AI: ⑧ 根拠だけで答えるよう指示して LLM を呼ぶ（BR-01・BR-08・BR-09）
+  P-->>API: ⑨ 回答・根拠・応答時間・呼び出し回数・トークン数
+  API-->>FE: ⑩ 200 AskResult（保存しない。質疑の記録 Q3）
+```
+
+### 評価の処理（FR-31）
+
+1. ［このパイプラインを評価する］で、処理「評価」（全体 48）を受け付ける。`eval_runs` に実行を「実行中」で作る（`runId` = 最大値 + 1、そのときの文書の組の指紋 `corpusDigest` を記録する）
+2. `golden_set.csv` を読み、1 問ずつ、そのパイプラインとコレクションで質問の処理（上と同じ）を呼ぶ（回答の LLM 1 回〜）
+3. 採点の LLM を 1 回呼び、回答が「回答の要点」（`|` で区切った項目）をすべて満たすかを判定し、正答／誤答と採点の理由を得る。K（未記載）は「情報がありません」と答えたら正答【推測：画面イメージの「LLM が採点する正答率」と質問セットの列から推測】
+4. 忠実性の LLM を 1 回呼び、回答の主張のうち根拠に書かれているものの割合を得る（ここまでで 1 問あたり約 3 回、48 問で約 140 回）
+5. 根拠の取得率と根拠の順位を計算する（LLM を使わない）。重なりは、同じ文書のチャンクで、正解の根拠の抜き出し文を空白を除いて含むもの【推測：「正解の根拠」の形 `corpus/文書#抜き出し文` から推測】
+6. 1 問ごとに `eval_results` に記録し、進み具合を +1。48 問が終わったら集計を `eval_runs` に書いて完了にする。途中で失敗したら、その実行を「失敗」にして、集計には使わない（記録は消さない。BR-05）
+
+- 評価の処理は、評価の質問セットの答えを、検索と回答の処理に渡さない（質問の文だけを渡す。BR-12）
+
+### 更新処理の約束
+
+- 1 つの操作で変わる行（複数の表にまたがる変更）は、1 つのトランザクションで保存する。途中で失敗したら、すべて取り消す
+- 業務ルールの判定は、同じトランザクションの中で行う。判定してから保存するまでの間に、データが変わらないようにする
+- `better-sqlite3` の API は同期で動くので、更新のリクエストは 1 件ずつ順に処理される。処理（投入など）は、LLM・埋め込み・Chroma の呼び出しを待つあいだに他のリクエストを受けるので、SQLite3 への書き込みは文書 × コレクションの単位の短いトランザクションに分ける
+- Chroma はトランザクションを持たない。SQLite3 に書いてから Chroma に書き、Chroma への書き込みが失敗したら、その単位で足したベクトルを消して SQLite3 を取り消す。処理が途中で失敗したら、その処理で入れ替えた文書を、処理の前のチャンクに戻す（投入の前に、対象の文書の古いチャンクを `nodes_backup` に写しておき、失敗したら戻す）
+- データベースを開くときに、外部キーの制約を有効にする（`PRAGMA foreign_keys = ON`）
+- 起動したときに「実行中」の処理があれば、「失敗」（MSG-E43）にして、その処理の取り消しを行う。「待ち」の処理は受付の順に実行する
+
+## 3.4. パイプラインの定義
+
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 713〜753 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+
+| 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 検索 | 主に改善する質問の種類 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 初版 | flat_500 | Flat RAG（500 字） | — | flat_500 | txt のみ | 段落優先・500 字（重なり 50 字） | ベクトル | — | 上位 5 件 | （基準） |
+| 初版 | flat_200 | Flat RAG（200 字） | flat_500 | flat_200 | txt のみ | 段落優先・200 字（重なり 20 字） | ベクトル | — | 上位 5 件 | 一点の事実 |
+| 初版 | flat_1500 | Flat RAG（1,500 字） | flat_500 | flat_1500 | txt のみ | 段落優先・1,500 字（重なり 150 字） | ベクトル | — | 上位 5 件 | 文脈 |
+| B-01 | flat_files | Flat RAG・全形式 | flat_500 | files_500 | txt＋Markdown 変換（docx・xlsx・pptx・pdf） | 段落優先・500 字 | ベクトル | — | 上位 5 件 | 根拠が txt 以外にある質問すべて |
+| B-02 | flat_md | 見出しで分割 | flat_files | md_500 | 同上 | 見出しで節→500 字＋見出しのパス | ベクトル | — | 上位 5 件 | B 条件・例外 |
+| B-03 | md_filter | メタデータで絞り込み | flat_md | md_500 | 同上 | 同上 | ベクトル＋施行日・廃止日 | — | 今の版に絞って上位 5 件 | C 版・時点、L 食い違い |
+| B-04 | hybrid | ハイブリッド検索 | md_filter | md_500・md_500_fts | 同上 | 同上 | ベクトル＋キーワード（FTS5） | — | ベクトル 20＋キーワード 20 を RRF で統合→5 件 | G 番号・名前 |
+| B-05 | hybrid_rerank | 再ランキング | hybrid | md_500・md_500_fts | 同上 | 同上 | 同上 | — | RRF の 20 件→LLM で採点し直し→5 件 | 全体の順位 |
+| B-06 | parent_child | Parent–Child 検索 | hybrid_rerank | pc_child・pc_parent | 同上 | 親＝節（〜1,500 字）・子＝200 字 | 子のベクトル＋FTS5／親は文書ストア | — | 子で検索→LLM で採点→親を最大 4 件 | B 条件・例外 |
+| B-07 | auto_merging | Auto-Merging 検索 | flat_md | am_leaf | 同上 | 葉 200 字→節→章の 3 階層 | 葉のベクトル／節・章は文書ストア | — | 葉 20 件→ヒットの多い親に統合（6,000 字まで） | D 広さの違い |
+| B-08 | multi_rep | 多重表現検索 | parent_child | mr_reps | 同上 | 親＝節（〜1,500 字）・子＝200 字 | 要約・想定質問・表の解説のベクトル | — | 表現 20 件→親を最大 4 件 | E 言い換え、F 表の読み取り |
+| B-09 | routed_sql | 表の質問を SQL へ振り分け | multi_rep | xl_tables | 同上＋Excel の表を SQLite3 に | 親＝節（〜1,500 字）・子＝200 字 | 表のテーブル（SQLite3）＋mr_reps | LLM で 表／文書 を判定 | 表は SELECT 文、文書は multi_rep | H 表の条件検索 |
+| B-10 | raptor | RAPTOR | auto_merging | raptor_nodes | 同上 | 葉 200 字→クラスタの要約の木 | 全階層のベクトル | — | 全階層から上位 8 件 | I 横断のまとめ |
+| B-11 | graphrag | GraphRAG | flat_md | graph_entities・graph_communities | 同上 | 見出しで節 | エンティティと関係のグラフ＋コミュニティの要約 | LLM で 局所／全体 を判定 | 局所（2 段の関係）／全体（要約） | J 関係 |
+| B-12 | router | 質問の種類で振り分け | parent_child | （なし。振り分け先のもの） | 振り分け先による | 振り分け先による | 振り分け先による | LLM で種類を判定→routed_sql／raptor／graphrag／parent_child | 振り分け先のパイプライン | 全体 |
+
+- コレクションを選べるパイプラインと条件は `docs/design-features.md`「SC-01」の「コレクションを選べる条件」。選んだコレクションで、読み込み・分割の列の文言が変わる
+- 回答を作る指示（すべてのパイプラインで共通の部分）：根拠の中身だけで答える／根拠に書かれていないことは「情報がありません」と答える／規程と現場の運用（引継ぎメモ・問い合わせ記録）が食い違うときは規程で答え、違いを添える／旧版と今の版が違うときは今の版で答える（BR-01・BR-08・BR-09）
+- B-03 の施行日・廃止日：本文の施行日の記載（「施行」「から施行する」など）から施行日を取り出し、同じ名前の規程の次の版の施行日の前日を廃止日にする【推測】。質問の時点は、質問の文の「YYYY年M月」「YYYY年M月D日」「YYYY年度」（年度は 4 月 1 日）から取り、なければ今日にする【推測】。施行日を持たない文書（お知らせ・メモなど）は絞り込みの対象にしない
+- B-04 の RRF：順位の逆数 `1 / (60 + 順位)` を足して並べる。FTS5 は trigram のトークナイザ（日本語を分かち書きせずに部分一致で探すため）
+- B-07 の統合のしきい値：ある親の子のうち、ヒットした子の割合が 0.5 以上なら親に置き換える（節→章まで繰り返す）
+- B-09 の SQL：LLM に表のテーブルの名前・列・例の行を渡して SELECT 文を作らせ、SELECT 以外の文と、複数の文は実行しない（MSG-E44）。読み取り専用の接続で実行する
+- B-10 の木：葉の埋め込みを k-means でクラスタに分け、クラスタごとに LLM で要約し、要約が 1 つになるまで繰り返す（クラスタの数は件数の平方根）
+- B-11 のグラフ：節ごとに LLM でエンティティ（文書・手続き・様式・部署・業者・備品）と関係を抜き出し、Louvain 法でコミュニティに分けて、コミュニティごとに LLM で要約する
+- B-12 の振り分け：LLM で質問を「表の条件検索／横断のまとめ／関係／それ以外」に判定し、routed_sql・raptor・graphrag・parent_child に渡す。判定の LLM の呼び出しも回数に数える
+- 採らなかった案：段階の手法を自由に組み合わせる（企画書 7.）。前提の手法を引き継いで 1 つずつ足す定義の表にする
+
+## 3.5. API 設計
+
+### 共通の約束
+
+- パスは `/api/...`。本文は JSON（UTF-8）。キーは camelCase、日付は `YYYY-MM-DD`、日時は `YYYY-MM-DD HH:MM:SS` の文字列（日本時間）
+- エラーの本文は `{ "error": "メッセージ", "details": [...] }`（`details` は入力やファイルの形式の誤りを複数返すときだけ）
+- パイプラインとコレクションの組み合わせは、`pipelineId` と `collectionId` の 2 つで指定する。`collectionId` を省くと、そのパイプラインの既定のコレクション（表の「コレクション」の先頭）
+
+| ステータス | 意味 |
+|---|---|
+| 200 / 201 / 202 / 204 | 成功（取得・更新 / 登録 / 処理の受付 / 削除） |
+| 400 | リクエストの形の誤り（必須の欠け・型・値の範囲） |
+| 404 | 指定した ID のデータがない |
+| 409 | 準備ができていない状態での操作（使用中の文書が 1 つもないときの質問・評価） |
+| 422 | 業務ルールの違反 |
+| 500 | 保存の失敗、LLM・埋め込み・Chroma の呼び出しの失敗、その他の想定外のエラー |
+
+（ファイルを受け付けないので、413 は使わない）
+
+### API の一覧
+
+| # | メソッドとパス | 用途 | リクエスト | 成功時の応答 | 主なエラー |
+|---|---|---|---|---|---|
+| 1 | `GET /api/status` | ヘッダー・帯（使用中のパイプライン・埋め込みの設定・モデル不一致・実行中の処理） | — | 200 `StatusView` | — |
+| 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる | — | 200 `ConnectionCheckResult` | 500（MSG-E41・E42） |
+| 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
+| 4 | `POST /api/documents/ingest` | 未利用・更新ありの文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
+| 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした `corpus/ファイル名`） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
+| 6 | `GET /api/pipelines` | パイプラインの一覧 | `?selections=md_filter:md_1500,...`（選んだコレクション） | 200 `PipelineRowView[]` | 404・422（MSG-E24） |
+| 7 | `GET /api/pipelines/:pipelineId` | 明細 | `?collectionId=` | 200 `PipelineDetailView` | 404・422（MSG-E24） |
+| 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5" }` | 200 `StatusView`（`llmModel` を含む） | 400 |
+| 8 | `PUT /api/settings/active-pipeline` | 使用中のパイプラインを切り替える | `ActivePipelineInput` | 200 `StatusView` | 400・404・422（MSG-E12・E21・E22・E24・E26） |
+| 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
+| 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果） | `?collectionId=` | 200 `EvaluationView` | 404・422 |
+| 11 | `POST /api/pipelines/:pipelineId/evaluations` | 評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422 |
+| 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの評価項目毎の結果 | `?keys=flat_500:flat_500,parent_child:pc_child`（1〜6 個。省くと既定の選択） | 200 `ComparisonView` | 400（MSG-E25）・404 |
+| 13 | `GET /api/jobs` | 処理の一覧 | `?kind=評価&pipelineId=` | 200 `JobView[]` | 400・404 |
+| 14 | `GET /api/collections` | コレクションの一覧・文書ストアの件数・埋め込みの設定 | — | 200 `CollectionListView` | — |
+| 15 | `GET /api/collections/preview` | 追加の設定から名前と作れるかを求める | `?load=&split=&size=&meta=&fts=` | 200 `CollectionPreview` | 400（MSG-E33） |
+| 16 | `POST /api/collections` | コレクションを追加し、作成を受け付ける | `CollectionInput` | 202 `JobAccepted` | 400（MSG-E33）・422（MSG-E31・E32） |
+| 17 | `POST /api/collections/:collectionId/rebuild` | 作成・再計算を受け付ける | — | 202 `JobAccepted` | 404 |
+| 18 | `GET /api/collections/chunk-counts` | 文書 × コレクションのチャンク数 | — | 200 `ChunkCountView` | — |
+| 19 | `GET /api/stores` | データ管理のツリー | — | 200 `StoreTreeView` | — |
+| 20 | `GET /api/stores/:store/:name` | テーブル・コレクションの中身（先頭 100 行） | — | 200 `StoreContentView` | 404 |
+
+- データ管理の API は取得だけを置く（BR-16）。評価の記録を消す API は置かない（BR-05）
+
+### リクエストと応答の例
+
+質問（成功）
+
+```json
+POST /api/pipelines/parent_child/ask
+{ "question": "ノートPCをなくしたら最初に何をする？", "collectionId": "pc_child" }
+
+200
+{
+  "pipelineId": "parent_child", "collectionId": "pc_child",
+  "answer": "気づいてから1時間以内に、情報システム課に電話します（紛失・盗難・破損時の対応要領 2.1）。…",
+  "isNoInfo": false, "route": null,
+  "sources": [
+    { "rank": 1, "docId": "corpus/紛失・盗難・破損時の対応要領.docx", "docName": "紛失・盗難・破損時の対応要領.docx",
+      "headingPath": "紛失・盗難・破損時の対応要領 > 2. すぐにすること > 2.1 届け出の期限",
+      "excerpt": "| 起きたこと | 連絡先 | 期限 | …", "score": 0.84 }
+  ],
+  "latencySec": 7.9, "llmCalls": 2, "tokens": 11240, "headingNote": "見出しのパスは、チャンクと根拠の先頭に付けた [文書の題名 > 見出しのパス] です（txt は見出しがないため題名だけ）。"
+}
+```
+
+質問（エラー：必要なコレクションが未作成）
+
+```json
+422
+{ "error": "コレクション「am_leaf」がまだ作成されていません。コレクションのタブで作成してください。" }
+```
+
+投入（成功・エラー）
+
+```json
+POST /api/documents/ingest
+202 { "jobId": 27 }
+
+422 { "error": "投入する文書はありません（未利用・更新ありの文書がありません）。" }
+```
+
+コレクションの追加（成功・エラー）
+
+```json
+POST /api/collections
+{ "load": "converted", "split": "heading", "size": 1500, "meta": true, "fts": true }
+202 { "jobId": 28, "collectionId": "md_1500" }
+
+422 { "error": "「md_500」はすでにあります。" }
+400 { "error": "入力の形が正しくありません。", "details": ["大きさは 200・500・1,000・1,500 字のどれかを選んでください。"] }
+```
+
+使用中のパイプラインの切り替え（成功・エラー）
+
+```json
+PUT /api/settings/active-pipeline
+{ "pipelineId": "md_filter", "collectionId": "md_1500" }
+200 { "activePipeline": { "pipelineId": "md_filter", "collectionId": "md_1500", "name": "メタデータで絞り込み（md_1500）" }, "...": "StatusView の残り" }
+
+422 { "error": "コレクション「flat_500」は、このパイプラインでは使えません（txt だけ・見出しで分割していない）。" }
+```

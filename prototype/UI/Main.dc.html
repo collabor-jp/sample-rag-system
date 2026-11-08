@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>備品管理 RAG</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F4F1}
+a{color:#1F4FBF}a:hover{color:#163A8C}
+.btn{font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid #C9CAC4;background:#FFFFFF;color:#1B1C1E;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#EFEFEB}
+.btn:disabled{color:#8A8C91;background:#F1F1EE;cursor:not-allowed}
+.btn-primary{background:#1F4FBF;border-color:#1F4FBF;color:#FFFFFF}
+.btn-primary:hover{background:#183F9A}
+.btn-primary:disabled{background:#AFC0E6;border-color:#AFC0E6;color:#FFFFFF}
+.btn-danger{color:#A3211A;border-color:#E5B6B2}
+.btn-danger:hover{background:#FBE9E7}
+.btn-sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn-link{font:inherit;font-size:13px;font-weight:600;min-height:36px;padding:0 4px;border:0;background:transparent;color:#1F4FBF;cursor:pointer}
+.btn-link:hover{text-decoration:underline}
+.tab{font:inherit;font-size:14px;font-weight:600;min-height:48px;padding:0 18px;border:0;border-bottom:3px solid transparent;background:transparent;color:#55585F;cursor:pointer;white-space:nowrap}
+.tab:hover{color:#1B1C1E}
+.tab-on{color:#1F4FBF;border-bottom-color:#1F4FBF}
+.seg{font:inherit;font-size:13px;font-weight:600;min-height:38px;padding:0 16px;border:0;border-radius:7px;background:transparent;color:#55585F;cursor:pointer;white-space:nowrap}
+.seg:hover{color:#1B1C1E}
+.seg-on{background:#FFFFFF;color:#1F4FBF;box-shadow:0 1px 2px rgba(0,0,0,0.12)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:1;padding:5px 8px;border-radius:999px;white-space:nowrap}
+.b-ok{background:#E2F2E8;color:#1A6B3E}
+.b-warn{background:#FBEBD6;color:#8A4300}
+.b-err{background:#FBE5E3;color:#A3211A}
+.b-info{background:#E6EDFB;color:#1F4FBF}
+.b-mute{background:#ECECE8;color:#55585F}
+.card{background:#FFFFFF;border:1px solid #E1E1DC;border-radius:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-weight:600;color:#55585F;font-size:12px;padding:10px 12px;border-bottom:1px solid #E1E1DC;background:#FAFAF8;white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid #EDEDE9;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-family:'Inter',sans-serif}
+.row-on td{background:#EEF3FD}
+.row-mute td{color:#6B6E75}
+.cell-hi{background:#D7E3FA}
+.cell-mid{background:#EEF3FD}
+.dpos{color:#1A6B3E;font-weight:700}
+.dneg{color:#A3211A;font-weight:700}
+.dzero{color:#6B6E75}
+.comp{display:block;font-size:12px;line-height:1.45;padding:6px 8px;border-radius:6px;background:#F4F4F1;color:#3E4148;min-width:96px}
+.comp-chg{background:#FFF1DC;color:#6E3500;box-shadow:inset 0 0 0 1px #F0C88E}
+.chip{font:inherit;font-size:13px;min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #D3D4CE;background:#FFFFFF;color:#1B1C1E;cursor:pointer;text-align:left}
+.chip:hover{border-color:#1F4FBF;color:#1F4FBF}
+.qid{display:inline-flex;font-family:'Inter',sans-serif;font-size:12px;font-weight:700;padding:4px 8px;border-radius:6px}
+.field{font:inherit;font-size:14px;border:1px solid #C9CAC4;border-radius:8px;background:#FFFFFF;color:#1B1C1E;padding:10px 12px;box-sizing:border-box}
+.field:focus,.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.seg:focus-visible,.btn-link:focus-visible{outline:2px solid #1F4FBF;outline-offset:2px}
+.lbl{font-size:12px;font-weight:600;color:#55585F}
+.mono{font-family:'Inter',ui-monospace,monospace;font-size:12px}
+.bar{height:8px;border-radius:4px;background:#E6E6E1;overflow:hidden;min-width:120px}
+.bar>div{height:100%;background:#1F4FBF}
+.bar-err>div{background:#C0392B}
+.tblbox{overflow-x:auto}
+.dbbtn{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#1B1C1E;cursor:pointer;text-align:left}
+.dbbtn:hover{background:#F1F1EE}
+.dbbtn-on{background:#E6EDFB;color:#1F4FBF;font-weight:600}
+.stage{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:10px;border:1px solid #E1E1DC;background:#FAFAF8}
+.stage-chg{border-color:#F0C88E;background:#FFF7EA}
+.kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+</style>
+</helmet>
+<div style="height: 100vh; overflow: hidden; display: flex; flex-direction: column; font-family: 'Inter', 'Noto Sans JP', sans-serif; color: #1B1C1E; background: #F4F4F1">
+
+<header style="flex: none; background: #FFFFFF; border-bottom: 1px solid #E1E1DC">
+<sc-if value="{{headOpen}}" hint-placeholder-val="{{ true }}">
+<div style="max-width: 1360px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">
+<div style="display: flex; align-items: center; gap: 10px; margin-right: auto">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1F4FBF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"></path><path d="M3 8v8l9 5 9-5V8"></path><path d="M12 13v8"></path></svg>
+<h1 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em">備品管理 RAG</h1>
+<span class="badge b-mute">プロトタイプ・デモデータ</span>
+</div>
+<sc-if value="{{runningJob}}" hint-placeholder-val="{{ false }}">
+<span class="badge b-info" style="font-size: 13px; padding: 7px 10px">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.6"></path></svg>
+{{runningLabel}}</span>
+</sc-if>
+<dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px">
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">使用中のパイプライン</dt><dd style="margin: 0; font-weight: 600">{{activeName}}</dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">埋め込み</dt><dd style="margin: 0; font-weight: 600" class="mono">OpenAI / text-embedding-3-small</dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">埋め込みの接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #55585F">LLM の接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
+</dl>
+<button class="btn btn-sm" onClick="{{checkConn}}">接続を確かめる</button>
+</div>
+</sc-if>
+<div style="max-width: 1360px; margin: 0 auto; padding: 0 12px; display: flex; align-items: center; gap: 12px">
+<sc-if value="{{headClosed}}" hint-placeholder-val="{{ false }}"><strong style="flex: none; font-size: 14px; padding-left: 12px">備品管理 RAG</strong></sc-if>
+<nav aria-label="タブ" style="flex: 1; min-width: 0; display: flex; overflow-x: auto">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="6">
+<button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button>
+</sc-for>
+</nav>
+<sc-if value="{{headClosed}}" hint-placeholder-val="{{ false }}">
+<div style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #55585F">
+<sc-if value="{{runningJob}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">{{runningLabel}}</span></sc-if>
+<span>使用中のパイプライン <strong style="color: #1B1C1E">{{activeName}}</strong></span>
+</div>
+</sc-if>
+<button class="btn-link" style="flex: none; display: inline-flex; align-items: center; gap: 4px; color: #55585F" onClick="{{toggleHead}}" aria-expanded="{{headExpanded}}" aria-label="{{headToggleLabel}}">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{chevRot}}deg); transition: transform 0.15s"><path d="M6 15l6-6 6 6"></path></svg>
+<span style="font-size: 12px">{{headToggleText}}</span>
+</button>
+</div>
+</header>
+
+<sc-if value="{{mismatchOn}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="flex: none; background: #FBE5E3; border-bottom: 1px solid #EFC1BC; color: #8E1C16">
+<div style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 14px; display: flex; gap: 10px; align-items: center">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+コレクション「flat_1500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。
+</div>
+</div>
+</sc-if>
+
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto">
+<main style="width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<!-- ============ データ ============ -->
+<sc-if value="{{isData}}" hint-placeholder-val="{{ true }}">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{dataDocs}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+<div style="margin-right: auto">
+<h2 style="margin: 0 0 4px; font-size: 18px">文書</h2>
+<p style="margin: 0; font-size: 13px; color: #55585F">data/corpus/ の 30 文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は B-01 でパースした Markdown を投入します。</p>
+</div>
+<button class="btn btn-primary" style="min-height: 44px" onClick="{{ingestPending}}">未利用の文書を投入する</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{docSummary}}" as="s" hint-placeholder-count="4">
+<div class="card" style="padding: 8px 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<span class="lbl" style="font-size: 13px">{{s.label}}</span>
+<span class="num" style="font-size: 18px; font-weight: 700">{{s.value}}</span>
+</div>
+</sc-for>
+</div>
+<div class="card tblbox">
+<table class="tbl">
+<thead><tr><th>文書</th><th>形式</th><th>状態</th><th>Markdown変換</th><th>投入日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<tbody>
+<sc-for list="{{docRows}}" as="d" hint-placeholder-count="10">
+<tr>
+<td style="font-weight: 500">{{d.name}}</td>
+<td><span class="mono">{{d.fmt}}</span></td>
+<td><span class="{{d.badgeCls}}">{{d.status}}</span></td>
+<td><span class="{{d.parseCls}}">{{d.parse}}</span></td>
+<td class="mono" style="color: #55585F">{{d.at}}</td>
+<td style="text-align: right; white-space: nowrap">
+<button class="btn btn-sm btn-danger" onClick="{{d.askDelete}}" disabled="{{d.cannotDelete}}" aria-label="{{d.deleteLabel}}">削除</button>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<!-- ============ コレクション ============ -->
+<sc-if value="{{isColl}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div role="tablist" aria-label="コレクション" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<sc-for list="{{dataSubs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+<sc-if value="{{dataChunks}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div>
+<h2 style="margin: 0 0 4px; font-size: 18px">チャンク数</h2>
+<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。</p>
+</div>
+<div class="card tblbox">
+<table class="tbl">
+<thead><tr><th>文書</th><th>形式</th><sc-for list="{{chunkCols}}" as="c" hint-placeholder-count="8"><th class="num mono">{{c}}</th></sc-for></tr></thead>
+<tbody>
+<tr><td style="font-weight: 700">合計</td><td></td><sc-for list="{{chunkTotals}}" as="v" hint-placeholder-count="8"><td class="num" style="font-weight: 700; background: #FAFAF8">{{v}}</td></sc-for></tr>
+<sc-for list="{{chunkRows}}" as="r" hint-placeholder-count="10">
+<tr>
+<td style="font-weight: 500; min-width: 260px">{{r.name}}</td>
+<td><span class="mono">{{r.fmt}}</span></td>
+<sc-for list="{{r.cells}}" as="v" hint-placeholder-count="8"><td class="{{v.cls}}">{{v.v}}</td></sc-for>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{dataColl}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px">
+<div style="margin-right: auto">
+<h2 style="margin: 0 0 4px; font-size: 18px">コレクション</h2>
+<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+<span class="lbl">埋め込みの設定（.env）</span>
+<span class="mono" style="font-size: 13px; font-weight: 600">OpenAI / text-embedding-3-small · 1536 次元</span>
+</div>
+</div>
+<div class="card" style="padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end">
+<h3 style="margin: 0; font-size: 15px; flex: 1 0 100%">コレクションを追加</h3>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-load">読み込み</label><select id="nc-load" class="field" style="min-height: 40px" value="{{newColl.load}}" onChange="{{newColl.onLoad}}"><option value="txt">txt のみ</option><option value="parsed">txt＋パース</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-split">分割</label><select id="nc-split" class="field" style="min-height: 40px" value="{{newColl.split}}" onChange="{{newColl.onSplit}}"><option value="para">段落優先</option><option value="heading">見出しで節＋見出しのパス</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-size">大きさ</label><select id="nc-size" class="field" style="min-height: 40px" value="{{newColl.size}}" onChange="{{newColl.onSize}}"><option value="200">200 字</option><option value="500">500 字</option><option value="1000">1,000 字</option><option value="1500">1,500 字</option></select></div>
+<sc-if value="{{newColl.heading}}" hint-placeholder-val="{{ true }}">
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 40px; cursor: pointer"><input type="checkbox" checked="{{newColl.meta}}" onChange="{{newColl.onMeta}}" style="width: 18px; height: 18px">施行日のメタデータ</label>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 40px; cursor: pointer"><input type="checkbox" checked="{{newColl.fts}}" onChange="{{newColl.onFts}}" style="width: 18px; height: 18px">キーワード検索用（FTS5）</label>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 4px; margin-left: auto; align-items: flex-end">
+<span style="font-size: 12px; color: #55585F">名前 <strong class="mono" style="color: #1B1C1E">{{newColl.name}}</strong></span>
+<button class="btn btn-primary btn-sm" onClick="{{newColl.add}}" disabled="{{newColl.cannot}}">作成する</button>
+</div>
+<sc-if value="{{newColl.hasErr}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; flex: 1 0 100%; font-size: 12px; color: #8E1C16">{{newColl.err}}</p></sc-if>
+</div>
+<p style="margin: 0; font-size: 12px; color: #55585F">埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+<div class="card tblbox">
+<table class="tbl">
+<thead><tr><th>コレクション・保存先</th><th>種類</th><th>使うパイプライン</th><th class="num">保存件数</th><th>準備</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<tbody>
+<sc-for list="{{collRows}}" as="c" hint-placeholder-count="10">
+<tr class="{{c.rowCls}}">
+<td class="mono"><strong>{{c.id}}</strong></td>
+<td style="color: #55585F">{{c.kind}}</td>
+<td class="mono" style="color: #55585F; white-space: normal; max-width: 260px">{{c.methods}}</td>
+<td class="num" style="font-weight: 700">{{c.count}}</td>
+<td><span class="{{c.readyCls}}">{{c.readyLabel}}</span><sc-if value="{{c.bad}}" hint-placeholder-val="{{ false }}"><br><span class="mono" style="display: inline-block; margin-top: 6px; color: #8E1C16">記録: text-embedding-3-large · 3072 次元</span></sc-if></td>
+<td class="mono">{{c.at}}</td>
+<td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">中身を見る</button></sc-if><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}">{{c.btnLabel}}</button></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<div class="card" style="padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline">
+<div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">文書ストアの件数</h3><p style="margin: 0; font-size: 12px; color: #55585F">SQLite3 の nodes テーブル、種類ごとの件数。chunk は、ベクトルのコレクションの保存件数を足した値と一致します。</p></div>
+<sc-for list="{{nodeKinds}}" as="k" hint-placeholder-count="2"><div style="display: flex; gap: 10px; align-items: baseline"><span class="mono">{{k.kind}}</span><span class="num" style="font-size: 22px; font-weight: 700">{{k.count}}</span></div></sc-for>
+</div>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<!-- ============ パイプラインの一覧 ============ -->
+<sc-if value="{{isMethodList}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end">
+<div style="margin-right: auto">
+<h2 style="margin: 0 0 4px; font-size: 18px">パイプライン</h2>
+<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。蓄積のしかたは、選んだコレクションで決まります。</p>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #55585F"><span class="comp comp-chg" style="min-width: 0; padding: 3px 8px">色付き</span>＝前提のパイプラインから変えたところ</span>
+</div>
+<div class="card tblbox">
+<table class="tbl">
+<thead>
+<tr><th rowspan="2" style="vertical-align: bottom">番号</th><th rowspan="2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積のしかた<span style="font-weight: 400; color: #55585F">（文書を入れるとき）</span></th><th colspan="2" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">回答のしかた<span style="font-weight: 400; color: #55585F">（質問を受けたとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
+<tr><th style="border-left: 1px solid #E1E1DC">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #E1E1DC">振り分け</th><th style="border-right: 1px solid #E1E1DC">検索</th></tr>
+</thead>
+<tbody>
+<sc-for list="{{methodRows}}" as="m" hint-placeholder-count="10">
+<tr class="{{m.rowCls}}">
+<td class="mono" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
+<td style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
+<div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #55585F">{{m.id}}</span><sc-if value="{{m.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if></div></td>
+<td style="vertical-align: top; padding: 8px 6px; min-width: 150px"><sc-if value="{{m.canSel}}" hint-placeholder-val="{{ true }}"><select class="field mono" style="min-height: 34px; padding: 4px 8px; font-size: 12px; width: 100%" value="{{m.collSel}}" onChange="{{m.onColl}}" aria-label="使うコレクション"><sc-for list="{{m.collOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.id}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></sc-if><sc-if value="{{m.noSel}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; color: #3E4148">{{m.coll}}</span></sc-if></td>
+<sc-for list="{{m.comp}}" as="c" hint-placeholder-count="5"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
+<td class="mono" style="vertical-align: top; color: #55585F">{{m.baseId}}</td>
+<td style="vertical-align: top"><span class="{{m.readyCls}}">{{m.readyLabel}}</span></td>
+<td class="num" style="vertical-align: top">{{m.acc}}</td>
+</tr>
+<sc-if value="{{m.expanded}}" hint-placeholder-val="{{ false }}">
+<tr class="row-detail"><td colspan="11" style="padding: 0; background: #F7F8FB; border-bottom: 2px solid #C9D6F2">
+<div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start">
+<div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 14px; color: #3E4148; line-height: 1.6; max-width: 820px">{{dm.desc}}</p>
+<sc-if value="{{dm.hasAnc}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 12px; color: #55585F">
+<span class="lbl" style="margin-right: 4px">前提までの積み上げ</span>
+<sc-for list="{{dm.anc}}" as="c" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><button class="btn-link mono" style="font-size: 12px; min-height: 28px" onClick="{{c.open}}">{{c.id}}</button><span aria-hidden="true">→</span></span></sc-for>
+<span>前提</span>
+</div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center">
+<span class="lbl" style="margin-right: 4px">必要なコレクション</span>
+<sc-for list="{{dm.colls}}" as="c" hint-placeholder-count="2"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid #E1E1DC; border-radius: 999px; background: #FFFFFF"><span class="mono" style="font-weight: 700">{{c.id}}</span><span style="font-size: 11px; color: #55585F">{{c.kind}}</span><span class="{{c.readyCls}}">{{c.readyLabel}}</span></span></sc-for>
+</div>
+</div>
+<div style="flex: none; display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end">
+<sc-if value="{{dm.canPick}}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary btn-sm" onClick="{{dm.pick}}">このパイプラインを使う</button></sc-if>
+<sc-if value="{{dm.impl}}" hint-placeholder-val="{{ true }}"><button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button><button class="btn btn-sm" onClick="{{openAskView}}">質問する</button><button class="btn btn-sm" onClick="{{openJobsFor}}">処理ステータス</button></sc-if>
+<button class="btn btn-sm" onClick="{{openColl}}">コレクション</button>
+</div>
+<sc-if value="{{dm.blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #8E1C16; max-width: 420px; line-height: 1.5; text-align: right">{{dm.reason}}</span></sc-if>
+</div>
+</div>
+<sc-if value="{{dm.notImpl}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 14px 18px; font-size: 13px; color: #55585F; line-height: 1.7">バックログの項目で、まだ実装していません。実装したら必要なコレクションを作成し、評価の質問セットで前提のパイプラインと比べます。</div>
+</sc-if>
+</div>
+</td></tr>
+</sc-if>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+</sc-if>
+
+<!-- ============ パイプラインの評価・質問 ============ -->
+<sc-if value="{{isMethodView}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #55585F">
+<button class="btn-link" onClick="{{closeView}}">パイプライン</button><span aria-hidden="true">›</span><span>{{dm.name}}</span><span aria-hidden="true">›</span><span>{{viewLabel}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center">
+<h2 style="margin: 0; font-size: 20px">{{dm.name}}</h2>
+<span class="badge b-mute mono">{{dm.no}} · {{dm.id}}</span>
+<sc-if value="{{dm.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if>
+<span style="font-size: 13px; color: #55585F">前提 <strong class="mono">{{dm.baseId}}</strong></span>
+</div>
+<div role="tablist" aria-label="パイプラインの画面" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<sc-for list="{{subTabs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+
+<!-- 質問する -->
+<sc-if value="{{subAsk}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div class="card" style="flex: 1 1 380px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label class="lbl" for="q">質問</label>
+<textarea id="q" class="field" rows="4" style="resize: vertical; line-height: 1.6" value="{{question}}" onChange="{{onQuestion}}" placeholder="例: ノートPCをなくしたら最初に何をする？"></textarea>
+</div>
+<button class="btn btn-primary" style="min-height: 44px; align-self: flex-start" onClick="{{ask}}">質問する</button>
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid #EDEDE9">
+<span class="lbl">質問の例</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{presets}}" as="p" hint-placeholder-count="4"><button class="chip" onClick="{{p.pick}}">{{p.q}}</button></sc-for>
+</div>
+</div>
+</div>
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{noAnswer}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 40px 24px; text-align: center; color: #55585F; font-size: 14px">質問を入力して［質問する］を押すと、このパイプラインでの回答と根拠がここに出ます。</div>
+</sc-if>
+<sc-if value="{{unknownQ}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 16px 20px; font-size: 14px; color: #55585F">プロトタイプでは、左の「質問の例」の質問にだけ回答を用意しています。</div>
+</sc-if>
+<sc-if value="{{hasAnswer}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
+<h3 style="margin: 0; font-size: 15px; margin-right: auto">回答</h3>
+<span style="font-size: 13px; color: #55585F">応答時間 <strong class="num" style="color: #1B1C1E">{{result.lat}} 秒</strong></span>
+<span style="font-size: 13px; color: #55585F">LLM の呼び出し <strong class="num" style="color: #1B1C1E">{{result.calls}} 回</strong></span>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.85; white-space: pre-line">{{result.answer}}</p>
+<sc-if value="{{result.isNone}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 12px; color: #55585F">根拠に答えがないため「情報がありません」と答えています（BR-01）。</p>
+</sc-if>
+</div>
+<div class="card tblbox">
+<table class="tbl">
+<thead><tr><th class="num">順位</th><th>文書</th><th>見出しのパス</th><th>抜粋（200 字）</th><th class="num">スコア</th></tr></thead>
+<tbody>
+<sc-for list="{{result.sources}}" as="s" hint-placeholder-count="3">
+<tr>
+<td class="num" style="vertical-align: top; font-weight: 700">{{s.rank}}</td>
+<td style="vertical-align: top; min-width: 170px; font-weight: 500">{{s.doc}}</td>
+<td style="vertical-align: top; color: #55585F; min-width: 150px; line-height: 1.6">{{s.heading}}</td>
+<td style="vertical-align: top; line-height: 1.7; min-width: 260px">{{s.excerpt}}</td>
+<td class="num" style="vertical-align: top">{{s.score}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 12px; color: #55585F">{{result.note}}</p>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<!-- 評価 -->
+<sc-if value="{{subEval}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center">
+<p style="margin: 0 auto 0 0; font-size: 13px; color: #55585F; line-height: 1.6">評価の質問セット（48 問）で測り、前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 140 回呼び出します。</p>
+<button class="btn btn-primary" style="min-height: 44px" onClick="{{runEval}}">このパイプラインを評価する</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{dm.kpis}}" as="k" hint-placeholder-count="8">
+<div class="card kpi">
+<span class="lbl">{{k.label}}</span>
+<span class="num" style="text-align: left; font-size: 22px; font-weight: 700">{{k.v}}</span>
+<span class="{{k.dCls}}" style="font-size: 12px">{{k.d}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div class="card tblbox" style="flex: 1 1 440px; min-width: 0">
+<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline"><div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">前提のパイプラインとの比較（質問の種類ごと）</h3><p style="margin: 0; font-size: 12px; color: #55585F">パイプラインの比較タブと同じ表です。正答率と、そのポイント差</p></div><sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}"><button class="btn-link" onClick="{{openCompareFor}}">パイプラインの比較タブで開く</button></sc-if></div>
+<sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}">
+<table class="tbl">
+<thead><tr><th>質問の種類</th><th class="num">前提</th><th class="num">このパイプライン</th><th class="num">差</th></tr></thead>
+<tbody>
+<sc-for list="{{dm.cmp.rows}}" as="t" hint-placeholder-count="14">
+<tr><td style="{{t.labelStyle}}">{{t.label}}</td><td class="num" style="color: #55585F">{{t.a}}</td><td class="{{t.bCls}}">{{t.b}}</td><td class="num"><span class="{{t.dCls}}">{{t.d}}</span></td></tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+<sc-if value="{{dm.noCmp}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 20px; font-size: 13px; color: #55585F">比べる前提のパイプラインがないか、まだ評価していません。</p></sc-if>
+</div>
+<div class="card tblbox" style="flex: 1 1 440px; min-width: 0">
+<div style="padding: 16px 20px 8px"><h3 style="margin: 0; font-size: 15px">このパイプラインの実行</h3></div>
+<table class="tbl">
+<thead><tr><th>実行</th><th>日時</th><th class="num">正答率</th><th class="num">基礎 12 問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th></tr></thead>
+<tbody>
+<sc-for list="{{dm.runs}}" as="r" hint-placeholder-count="2">
+<tr><td class="mono"><strong>#{{r.no}}</strong></td><td class="mono">{{r.at}}</td><td class="num">{{r.acc}}</td><td class="num">{{r.base}}</td><td class="num">{{r.rec}}</td><td class="num">{{r.mrr}}</td><td class="num">{{r.faith}}</td></tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{dm.noRuns}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 16px 20px; font-size: 13px; color: #55585F">まだ評価していません。</p></sc-if>
+</div>
+</div>
+<div class="card" style="display: flex; flex-direction: column">
+<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
+<h3 style="margin: 0; font-size: 15px; margin-right: auto">質問ごとの結果</h3>
+<label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 36px; cursor: pointer"><input type="checkbox" checked="{{onlyChanged}}" onChange="{{toggleChanged}}" style="width: 18px; height: 18px">前提のパイプラインから正誤が変わった質問だけ</label>
+</div>
+<div class="tblbox">
+<table class="tbl">
+<thead><tr><th>ID</th><th>質問</th><th>このパイプライン</th><th>前提</th><th>変化</th><th>採点の理由</th></tr></thead>
+<tbody>
+<sc-for list="{{dm.qRows}}" as="q" hint-placeholder-count="8">
+<tr>
+<td class="mono" style="vertical-align: top; white-space: nowrap"><strong>{{q.id}}</strong><br><span style="color: #55585F">{{q.type}}</span></td>
+<td style="vertical-align: top; min-width: 260px; line-height: 1.6">{{q.q}}</td>
+<td style="vertical-align: top"><span class="{{q.okCls}}">{{q.okLabel}}</span></td>
+<td style="vertical-align: top"><span class="{{q.bCls}}">{{q.bLabel}}</span></td>
+<td style="vertical-align: top"><span class="{{q.chgCls}}">{{q.chg}}</span></td>
+<td style="vertical-align: top; min-width: 240px; line-height: 1.6; color: #3E4148">{{q.reason}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; padding: 12px 20px; font-size: 12px; color: #55585F; border-top: 1px solid #EDEDE9">LLM が採点する正答率は、同じ設定でも 1〜2 問（約 2〜4 ポイント）揺れます。差を見るときは、どの質問が変わったかを確かめてください。</p>
+</div>
+</div>
+</sc-if>
+
+</section>
+</sc-if>
+
+<!-- ============ 比較 ============ -->
+<sc-if value="{{isCompare}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div>
+<h2 style="margin: 0 0 4px; font-size: 18px">パイプラインの比較</h2>
+<p style="margin: 0; font-size: 13px; color: #55585F">パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。</p>
+</div>
+<div class="card" style="display: flex; flex-direction: column">
+<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
+<h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価</h3>
+<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<sc-for list="{{evViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+</div>
+<sc-if value="{{evIsTable}}" hint-placeholder-val="{{ true }}">
+<div class="tblbox">
+<table class="tbl">
+<thead><tr><th>番号</th><th>パイプライン</th><th class="num">正答率</th><th class="num">基礎 12 問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th><th class="num">応答時間</th><th class="num">LLM 呼び出し</th><th class="num">トークン数</th></tr></thead>
+<tbody>
+<sc-for list="{{allRows}}" as="r" hint-placeholder-count="9">
+<tr class="{{r.cls}}">
+<td class="mono">{{r.no}}</td>
+<td><button class="btn-link" style="padding: 0; min-height: 0; text-align: left" onClick="{{r.open}}">{{r.name}}</button><sc-if value="{{r.isActive}}" hint-placeholder-val="{{ false }}"> <span class="badge b-info">使用中</span></sc-if></td>
+<td class="{{r.accCls}}">{{r.acc}}</td><td class="num">{{r.base}}</td><td class="num">{{r.rec}}</td><td class="num">{{r.mrr}}</td><td class="num">{{r.faith}}</td><td class="num">{{r.lat}}</td><td class="num">{{r.calls}}</td><td class="num">{{r.tok}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</sc-if>
+<sc-if value="{{evIsChart}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 8px 20px 16px; display: flex; flex-direction: column; gap: 8px">
+<div role="img" aria-label="パイプラインごとの最新の正答率（表の表示に同じ数値があります）" style="display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 6px">
+<div style="position: relative; height: 240px; font-size: 11px; color: #55585F; font-family: 'Inter', sans-serif">
+<span style="position: absolute; right: 0; top: -7px">100%</span><span style="position: absolute; right: 0; top: 53px">75%</span><span style="position: absolute; right: 0; top: 113px">50%</span><span style="position: absolute; right: 0; top: 173px">25%</span><span style="position: absolute; right: 0; top: 233px">0%</span>
+</div>
+<div style="position: relative; height: 240px">
+<div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none">
+<div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #B9BAB4"></div>
+</div>
+<div style="position: absolute; inset: 0; display: grid; grid-template-columns: {{evCols}}">
+<sc-for list="{{evBars}}" as="b" hint-placeholder-count="9">
+<div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; padding: 0 6px">
+<sc-if value="{{b.showVal}}" hint-placeholder-val="{{ false }}"><span class="num" style="font-size: 11px; font-weight: 700; color: #1B1C1E; margin-bottom: 4px">{{b.v}}</span></sc-if>
+<div title="{{b.tip}}" style="width: 100%; max-width: 36px; height: {{b.h}}%; background: {{b.color}}; border-radius: 4px 4px 0 0"></div>
+</div>
+</sc-for>
+</div>
+</div>
+<div></div>
+<div style="display: grid; grid-template-columns: {{evCols}}; padding-top: 6px">
+<sc-for list="{{evBars}}" as="b" hint-placeholder-count="9"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #3E4148; padding: 0 2px; overflow-wrap: anywhere"><strong class="mono">{{b.no}}</strong><br><span style="color: #55585F">{{b.name}}</span><sc-if value="{{b.isActive}}" hint-placeholder-val="{{ false }}"><br><span class="badge b-info" style="margin-top: 4px">使用中</span></sc-if></div></sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #55585F">濃い色の棒が使用中のパイプラインです。数値は、いちばん高いものと使用中のものに付けています。棒にポインターを合わせると値が出ます。</p>
+</div>
+</sc-if>
+</div>
+
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
+<h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価項目毎の結果</h3>
+<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E8E3">
+<sc-for list="{{cmpViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="lbl">比べるパイプライン（最大 6 つ。{{cmpSelCount}} 件を選択中）</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{cmpChoices}}" as="o" hint-placeholder-count="10">
+<label class="{{o.cls}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 1px solid #D3D4CE; background: #FFFFFF; font-size: 13px; cursor: pointer">
+<input type="checkbox" checked="{{o.on}}" disabled="{{o.disabled}}" onChange="{{o.toggle}}" style="width: 18px; height: 18px; margin: 0">
+<span style="width: 10px; height: 10px; border-radius: 3px; background: {{o.color}}" aria-hidden="true"></span>
+{{o.label}}</label>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{cmpIsTable}}" hint-placeholder-val="{{ true }}">
+<div class="tblbox" style="border: 1px solid #E1E1DC; border-radius: 10px">
+<table class="tbl">
+<thead><tr><th>指標</th><sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><th class="num"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span></th></sc-for></tr></thead>
+<tbody>
+<sc-for list="{{cmpTable}}" as="r" hint-placeholder-count="17">
+<tr><td style="{{r.labelStyle}}">{{r.label}}</td><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="3"><td class="{{v.cls}}">{{v.v}}</td></sc-for></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 12px; color: #55585F">色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。</p>
+</sc-if>
+
+<sc-if value="{{cmpIsChart}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: #3E4148">
+<sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span></sc-for>
+</div>
+<div role="img" aria-label="質問の種類ごとの正答率の比較（表の表示に同じ数値があります）" style="display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 6px">
+<div style="position: relative; height: 260px; font-size: 11px; color: #55585F; font-family: 'Inter', sans-serif">
+<span style="position: absolute; right: 0; top: -7px">100%</span><span style="position: absolute; right: 0; top: 58px">75%</span><span style="position: absolute; right: 0; top: 123px">50%</span><span style="position: absolute; right: 0; top: 188px">25%</span><span style="position: absolute; right: 0; top: 253px">0%</span>
+</div>
+<div style="position: relative; height: 260px">
+<div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none">
+<div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #ECECE8"></div><div style="border-top: 1px solid #B9BAB4"></div>
+</div>
+<div style="position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr))">
+<sc-for list="{{cmpChart}}" as="g" hint-placeholder-count="12">
+<div style="display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; padding: 0 2px">
+<sc-for list="{{g.bars}}" as="b" hint-placeholder-count="3"><div title="{{b.tip}}" style="width: {{cmpBarW}}px; height: {{b.h}}%; min-height: 2px; background: {{b.color}}; opacity: {{b.op}}; border-radius: 4px 4px 0 0"></div></sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+<div></div>
+<div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); padding-top: 6px">
+<sc-for list="{{cmpChart}}" as="g" hint-placeholder-count="12"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #3E4148; padding: 0 2px"><strong>{{g.letter}}</strong><br><span style="color: #55585F">{{g.name}}</span></div></sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #55585F">各質問の種類は 4 問なので、正答率は 0・25・50・75・100% のどれかになります。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
+</div>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+<!-- ============ 処理状況・件数 ============ -->
+<sc-if value="{{isJobs}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div>
+<h2 style="margin: 0 0 4px; font-size: 18px">処理ステータス</h2>
+<p style="margin: 0; font-size: 13px; color: #55585F">投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。</p>
+</div>
+<div class="card tblbox">
+<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+<h3 style="margin: 0 auto 0 0; font-size: 15px">処理の一覧（{{jobCount}} 件）</h3>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="jk">種類</label>
+<select id="jk" class="field" style="min-height: 40px; min-width: 140px" value="{{jobKind}}" onChange="{{onJobKind}}"><sc-for list="{{jobKindOptions}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="jm">パイプライン</label>
+<select id="jm" class="field" style="min-height: 40px; min-width: 220px" value="{{jobMethod}}" onChange="{{onJobMethod}}"><sc-for list="{{jobMethodOptions}}" as="o" hint-placeholder-count="10"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
+</div>
+<table class="tbl">
+<thead><tr><th>受付日時</th><th>種類</th><th>対象</th><th>状態</th><th>進み具合</th><th>開始</th><th>終了</th><th>エラー</th></tr></thead>
+<tbody>
+<sc-for list="{{jobRows}}" as="j" hint-placeholder-count="8">
+<tr>
+<td class="mono">{{j.created}}</td><td>{{j.kind}}</td><td style="min-width: 160px">{{j.target}}</td><td><span class="{{j.badgeCls}}">{{j.status}}</span></td>
+<td style="min-width: 180px"><div style="display: flex; align-items: center; gap: 8px"><div class="{{j.barCls}}" style="flex: 1"><div style="width: {{j.pct}}%"></div></div><span class="num" style="font-size: 12px; min-width: 44px">{{j.done}}/{{j.total}}</span></div></td>
+<td class="mono">{{j.start}}</td><td class="mono">{{j.end}}</td><td style="min-width: 240px; color: #8E1C16; line-height: 1.5">{{j.msg}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+</sc-if>
+
+<!-- ============ データ管理 ============ -->
+<sc-if value="{{isDb}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div>
+<h2 style="margin: 0 0 4px; font-size: 18px">データ管理（開発者向け）</h2>
+<p style="margin: 0; font-size: 13px; color: #55585F; line-height: 1.6">すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<nav class="card" aria-label="データストア" style="flex: 1 1 280px; padding: 8px; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{storeTree}}" as="g" hint-placeholder-count="4">
+<div style="padding: 12px 12px 4px; display: flex; gap: 8px; align-items: baseline; border-top: 1px solid #EDEDE9"><strong style="font-size: 14px">{{g.store}}</strong><span class="mono" style="color: #55585F">{{g.path}}</span></div>
+<sc-for list="{{g.groups}}" as="k" hint-placeholder-count="3">
+<div class="lbl" style="padding: 6px 12px 2px 16px">{{k.label}}</div>
+<sc-for list="{{k.items}}" as="t" hint-placeholder-count="1"><button class="{{t.cls}}" style="padding-left: 28px" onClick="{{t.pick}}" disabled="{{t.disabled}}"><span class="mono" style="font-size: 13px">{{t.name}}</span><span class="num" style="font-size: 12px; color: #55585F">{{t.rows}}</span></button></sc-for>
+</sc-for>
+</sc-for>
+</nav>
+<div class="card" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 16px 20px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; color: #55585F">{{dbSel.store}} › {{dbSel.kind}}</div>
+<div style="display: flex; gap: 10px; align-items: baseline"><h3 style="margin: 0; font-size: 16px" class="mono">{{dbSel.name}}</h3><span style="font-size: 12px; color: #55585F">{{dbSel.rows}} 件</span></div>
+<p style="margin: 0; font-size: 13px; color: #3E4148; line-height: 1.6">{{dbSel.desc}}</p>
+<sc-if value="{{dbSel.hasMeta}}" hint-placeholder-val="{{ false }}">
+<dl style="margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px">
+<sc-for list="{{dbSel.meta}}" as="x" hint-placeholder-count="4"><div style="display: flex; gap: 6px"><dt class="mono" style="color: #55585F">{{x.k}}</dt><dd class="mono" style="margin: 0; font-weight: 600">{{x.v}}</dd></div></sc-for>
+</dl>
+</sc-if>
+</div>
+<div class="tblbox" style="border-top: 1px solid #E1E1DC">
+<table class="tbl">
+<thead><tr><sc-for list="{{dbSel.cols}}" as="c" hint-placeholder-count="6"><th class="mono">{{c}}</th></sc-for></tr></thead>
+<tbody>
+<sc-for list="{{dbSel.data}}" as="r" hint-placeholder-count="5"><tr><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="6"><td class="mono" style="vertical-align: top; max-width: 360px; line-height: 1.6">{{v.v}}</td></sc-for></tr></sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+</sc-if>
+
+</main>
+</div>
+
+<footer style="flex: none; background: #FFFFFF; border-top: 1px solid #E1E1DC">
+<div role="status" style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 13px; color: #3E4148; min-height: 20px">{{statusLine}}</div>
+</footer>
+
+<sc-if value="{{showDelete}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(20, 20, 22, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlgt" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(0,0,0,0.18)">
+<h2 id="dlgt" style="margin: 0; font-size: 17px">文書を削除しますか</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.7">「{{deleteTarget}}」のチャンクを、すべてのコレクションから削除します。data/corpus/ のファイルは消えません。</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button class="btn" onClick="{{cancelDelete}}">キャンセル</button>
+<button class="btn btn-primary" style="background: #A3211A; border-color: #A3211A" onClick="{{confirmDelete}}">削除する</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mismatch":{"editor":"boolean","default":false,"section":"デモ"},"$preview":{"width":1440,"height":1400}}'>
+var TYPE_NAMES = ['A 手順', 'B 条件・例外', 'C 版・時点', 'D 広さの違い', 'E 言い換え', 'F 表の読み取り', 'G 番号・名前', 'H 表の条件検索', 'I 横断のまとめ', 'J 関係', 'K 未記載', 'L 食い違い'];
+var ORDER = [['A1','A3','A2','A4'],['B2','B1','B3','B4'],['C1','C2','C3','C4'],['D3','D1','D2','D4'],['E1','E2','E3','E4'],['F1','F2','F3','F4'],['G1','G2','G3','G4'],['H1','H2','H3','H4'],['I4','I1','I2','I3'],['J1','J2','J3','J4'],['K1','K2','K3','K4'],['L1','L2','L3','L4']];
+var BASIC = ['A1','A3','B2','D3','E1','E2','G1','I4','K1','K2','L1','L2'];
+var QTEXT = {
+  A1:'共用のノートPCを借りたいです。いつまでに、どこから申請すればいいですか。', A2:'備品を購入するときは、どの様式を、誰の承認を得て、どこに出しますか。', A3:'会社のノートPCをなくしたとき、最初に何をしますか。', A4:'東京工場から名古屋物流センターに異動します。自分に貸与されているノートPCはどうなりますか。',
+  B1:'貸出期間の延長ができないのは、どんなときですか。', B2:'東京工場のハンディターミナルも、12月は3日までしか借りられませんか。', B3:'情報機器を社外に持ち出すとき、持ち出しの申請を省いてよいのはどんなときですか。', B4:'遊休になっている備品でも、廃棄・売却せずに残してよいのはどんなときですか。',
+  C1:'ノートPCの貸出期間の上限は何日ですか。', C2:'ノートPCを2台（1台18万円、合計36万円）買うとき、承認者は誰ですか。', C3:'共用備品の貸出期間は、何回まで延長できますか。', C4:'新人研修で使うノートPCは、いつまでに申請しますか。',
+  D1:'共用のノートPCが返却されたとき、備品管理担当は何を確かめますか。', D2:'情報機器取扱細則は、全体として何を定めていますか。', D3:'テレワークで借りた機器を宅配便で返すとき、どの伝票を使いますか。', D4:'棚卸しは、準備から報告まで、どのような流れで行いますか。',
+  E1:'会社のパソコンを家に持って帰って在宅で仕事したいんだけど、何か出さないといけないものある？', E2:'名古屋のハンディが壊れたら、代わりのやつってどのくらいで来る？', E3:'捨てるパソコンの中身って、誰がどうやって消すの？', E4:'家で使うヘッドセットを、ずっと借りっぱなしにできますか。',
+  F1:'備品管理アプリに登録している備品のうち、社内の更新の目安の年数がいちばん短いものは何ですか。', F2:'1台18万円のノートPCを2年半使ったところで、重大な過失で紛失しました。弁済の額はいくらですか。', F3:'2026年度から、購入の承認者が管理部長から総務課長に変わったのは、どの金額の範囲ですか。', F4:'廃棄方法の区分のうち、売却できるのはどの区分のどの備品ですか。',
+  G1:'備品に貼ってある管理番号が NG-LG-0017 でした。どこの何の備品ですか。', G2:'様式第2号は何の様式で、誰に出しますか。', G3:'契約番号 C-2025-03 は、どの業者との、何の契約ですか。', G4:'QL-820NWB を廃棄するとき、廃棄方法の区分はどれですか。',
+  H1:'データの消去が要る備品をすべて挙げてください。', H2:'標準の購入単価が10万円以上の備品をすべて挙げてください。', H3:'2026年4月から2027年3月末までの間に終了日が来る契約を、契約番号ですべて挙げてください。', H4:'2026年度の承認権限表で、承認の前に経理部の確認が要る手続きをすべて挙げてください。',
+  I1:'ノートPCを購入してから廃棄するまでに必要な手続きを、順に挙げてください。', I2:'社員が退職するとき、人事部・総務課・情報システム課は、それぞれ何をしますか。', I3:'2025年10月に、情報機器の扱いで変わったことをすべて挙げてください。', I4:'2026年4月から、社員が備品を借りるときのルールで変わったことは何ですか。',
+  J1:'紛失報告書はどこに出し、その後、経理部は何をしますか。', J2:'東京工場のハンディターミナルが故障しました。修理はどこに頼み、代わりの機器はどう用意しますか。', J3:'データの消去を委託している業者には、どうやって申し込み、引き取りまで何日かかりますか。', J4:'タブレットを廃棄するときの処分の方法と委託先は何ですか。',
+  K1:'社用車を借りられる期間は何日ですか。', K2:'プロジェクターのランプの交換に、1回いくらかかりますか。', K3:'大阪の拠点の保管場所はどこですか。', K4:'名古屋物流センターの複合機のリース料は、月にいくらですか。',
+  L1:'東京工場で、プロジェクターを夕方に借りて翌朝に返してもいいですか。', L2:'12月に、名古屋物流センターで棚卸しの作業用にハンディターミナルを5日借りられますか。', L3:'拠点の間で備品を移すときの承認者は誰ですか。', L4:'使わなくなったハンディターミナルを、エコ回収サービスの回収に出してよいですか。'
+};
+var STEP_NAMES = ['読み込み', '分割', '索引', '検索', '振り分け'];
+function st(acc, rec, base, mrr, faith, lat, calls, tok) { return { acc: acc, rec: rec, base: base, mrr: mrr, faith: faith, lat: lat, calls: calls, tok: tok }; }
+var TXT = 'txt のみ', PARSED = 'txt＋パース（docx・xlsx・pptx・pdf）';
+var METHODS = [
+  { id: 'flat_500', no: '初版', name: 'Flat RAG（500 字）', base: null, colls: ['flat_500'], parsed: false, md: false,
+    comp: [TXT, '段落優先・500 字', 'ベクトル', '上位 5 件', '—'], desc: '500 字・重なり 50 字で分割し、質問を埋め込んで上位 5 件のチャンクを根拠に答える。初期のパイプライン。',
+    st: st([2,1,0,1,1,0,1,0,0,0,4,1], [50,25,0,25,50,0,25,0,25,0,null,50], 75.0, 0.21, 0.94, 3.4, 1, 3280) },
+  { id: 'flat_200', no: '初版', name: 'Flat RAG（200 字）', base: 'flat_500', colls: ['flat_200'], parsed: false, md: false,
+    comp: [TXT, '段落優先・200 字', 'ベクトル', '上位 5 件', '—'], desc: '200 字・重なり 20 字で分割。一点の事実に強く、文脈を失いやすい。',
+    st: st([2,1,0,1,0,0,1,0,0,0,4,0], [50,25,0,25,25,0,25,0,25,0,null,25], 58.3, 0.15, 0.91, 3.1, 1, 2140) },
+  { id: 'flat_1500', no: '初版', name: 'Flat RAG（1,500 字）', base: 'flat_500', colls: ['flat_1500'], parsed: false, md: false,
+    comp: [TXT, '段落優先・1,500 字', 'ベクトル', '上位 5 件', '—'], desc: '1,500 字・重なり 150 字で分割。文脈を保ちやすいが、根拠が長くトークンが増える。',
+    st: st([2,1,0,1,1,0,0,0,0,0,4,1], [50,25,0,25,50,0,0,0,50,0,null,50], 66.7, 0.20, 0.88, 4.6, 1, 6950) },
+  { id: 'flat_files', no: 'B-01', name: 'Flat RAG・全形式', base: 'flat_500', colls: ['files_500'], parsed: true, md: false,
+    comp: [PARSED, '段落優先・500 字', 'ベクトル', '上位 5 件', '—'], desc: 'txt 以外の文書を Markdown にパースして検索の対象に加える。分割は flat_500 と同じ。',
+    st: st([4,2,1,2,2,2,2,0,1,1,4,1], [100,50,50,50,50,50,50,25,50,25,null,50], 83.3, 0.38, 0.92, 3.6, 1, 3420) },
+  { id: 'flat_md', no: 'B-02', name: '見出しで分割', base: 'flat_files', colls: ['md_500'], parsed: true, md: true,
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル', '上位 5 件', '—'], desc: '見出しごとに節を分けてから 500 字で分割し、チャンクと根拠の先頭に [文書の題名 > 見出しのパス] を付ける。',
+    st: st([4,3,1,3,2,2,2,0,1,1,4,2], [100,75,50,75,50,50,50,25,50,25,null,50], 83.3, 0.44, 0.93, 3.7, 1, 3610) },
+  { id: 'md_filter', no: 'B-03', name: 'メタデータで絞り込み', base: 'flat_md', colls: ['md_500'], parsed: true, md: true,
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋施行日・廃止日', '今の版に絞って上位 5 件', '—'], desc: '文書の施行日・廃止日をメタデータに持たせ、質問の時点（なければ今日）で有効な版だけに絞ってから検索する。',
+    st: st([4,3,3,2,2,2,2,0,1,1,4,3], [100,75,75,75,50,50,50,25,50,25,null,75], 91.7, 0.47, 0.94, 3.7, 1, 3590) },
+  { id: 'hybrid', no: 'B-04', name: 'ハイブリッド検索', base: 'md_filter', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', 'ベクトル 20＋キーワード 20 を RRF で統合→5 件', '—'], desc: 'ベクトル検索とキーワード検索（SQLite3 の FTS5）の上位 20 件ずつを RRF で 1 つの順位にする。B-03 の絞り込みも使う。',
+    st: st([4,3,3,2,2,2,4,0,1,1,4,3], [100,75,75,75,50,50,100,25,50,25,null,75], 91.7, 0.53, 0.94, 4.0, 1, 3650) },
+  { id: 'hybrid_rerank', no: 'B-05', name: '再ランキング', base: 'hybrid', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', 'RRF の 20 件→LLM で採点し直し→5 件', '—'], desc: 'hybrid の上位 20 件を、1 回の LLM の呼び出しで質問との関連の強さを採点し直して 5 件に絞る。',
+    st: st([4,3,3,3,3,2,4,0,1,1,4,3], [100,75,75,75,75,50,100,25,50,25,null,75], 91.7, 0.61, 0.95, 6.8, 2, 7820) },
+  { id: 'parent_child', no: 'B-06', name: 'Parent–Child 検索', base: 'hybrid_rerank', colls: ['pc_child', 'pc_parent'], parsed: true, md: true,
+    comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '子のベクトル＋FTS5／親は文書ストア', '子で検索→LLM で採点→親を最大 4 件', '—'], desc: '小さな子のチャンクで検索して再ランキングし、その親の節をまとめて回答に渡す。',
+    st: st([4,4,3,3,3,2,4,0,1,2,4,3], [100,100,75,75,75,50,100,25,50,50,null,75], 100.0, 0.64, 0.95, 7.9, 2, 11240) },
+  { id: 'auto_merging', no: 'B-07', name: 'Auto-Merging 検索', base: 'flat_md', colls: ['am_leaf'], parsed: true, md: true,
+    comp: [PARSED, '葉 200 字→節→章の 3 階層', '葉のベクトル／節・章は文書ストア', '葉 20 件→ヒットの多い親に統合（6,000 字まで）', '—'], desc: 'ヒットした子の割合が 0.5 以上の親に置き換えながら、章までまとめ上げる。D 広さの違いを改善する。' },
+  { id: 'multi_rep', no: 'B-08', name: '多重表現検索', base: 'parent_child', colls: ['mr_reps'], parsed: true, md: true,
+    comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '要約・想定質問・表の解説のベクトル', '表現 20 件→親を最大 4 件', '—'], desc: '親ごとに要約・想定質問・表の解説を LLM で作って検索に使い、回答には原文を渡す。E 言い換え・F 表の読み取りを改善する。' },
+  { id: 'routed_sql', no: 'B-09', name: '表の質問を SQL へ振り分け', base: 'multi_rep', colls: ['xl_tables'], parsed: true, md: true,
+    comp: [PARSED + '＋Excel の表を SQLite3 に', '親＝節（〜1,500 字）・子＝200 字', '表のテーブル（SQLite3）＋mr_reps', '表は SELECT 文、文書は multi_rep', 'LLM で 表／文書 を判定'], desc: '表を条件で引く質問を、Excel の表を読み込んだ SQLite3 への SQL に振り分ける。H 表の条件検索を改善する。' },
+  { id: 'raptor', no: 'B-10', name: 'RAPTOR', base: 'auto_merging', colls: ['raptor_nodes'], parsed: true, md: true,
+    comp: [PARSED, '葉 200 字→クラスタの要約の木', '全階層のベクトル', '全階層から上位 8 件', '—'], desc: '文書をまたいで要約の木を積み上げ、全階層を一度に検索する。I 横断のまとめを改善する。' },
+  { id: 'graphrag', no: 'B-11', name: 'GraphRAG', base: 'flat_md', colls: ['graph_entities', 'graph_communities'], parsed: true, md: true,
+    comp: [PARSED, '見出しで節', 'エンティティと関係のグラフ＋コミュニティの要約', '局所（2 段の関係）／全体（要約）', 'LLM で 局所／全体 を判定'], desc: 'エンティティと関係のグラフと、コミュニティの要約で答える。J 関係を改善する。' },
+  { id: 'router', no: 'B-12', name: '質問の種類で振り分け', base: 'parent_child', colls: [], parsed: true, md: true,
+    comp: [PARSED, '振り分け先による', '振り分け先による', '振り分け先のパイプライン', 'LLM で種類を判定→routed_sql／raptor／graphrag／parent_child'], desc: '質問の種類を判定し、表の条件検索・横断のまとめ・関係・それ以外を 4 つのパイプラインに振り分ける。' }
+];
+var COLLS = [
+  { id: 'flat_200', kind: 'Chroma', made: true }, { id: 'flat_500', kind: 'Chroma', made: true }, { id: 'flat_1500', kind: 'Chroma', made: true },
+  { id: 'files_500', kind: 'Chroma', made: true }, { id: 'md_500', kind: 'Chroma', made: true }, { id: 'md_500_fts', kind: 'SQLite3 FTS5', made: true },
+  { id: 'pc_child', kind: 'Chroma', made: true }, { id: 'pc_parent', kind: '文書ストア（nodes）', made: true },
+  { id: 'am_leaf', kind: 'Chroma＋文書ストア' }, { id: 'mr_reps', kind: 'Chroma' }, { id: 'xl_tables', kind: 'SQLite3 のテーブル' },
+  { id: 'raptor_nodes', kind: 'Chroma' }, { id: 'graph_entities', kind: 'Chroma＋SQLite3' }, { id: 'graph_communities', kind: 'Chroma' }
+];
+var VEC_COLLS = ['flat_200', 'flat_500', 'flat_1500', 'files_500', 'md_500', 'pc_child'];
+var COLL_DEFS = {
+  flat_200: { load: 'txt', split: 'para', size: 200 }, flat_500: { load: 'txt', split: 'para', size: 500 }, flat_1500: { load: 'txt', split: 'para', size: 1500 },
+  files_500: { load: 'parsed', split: 'para', size: 500 }, md_500: { load: 'parsed', split: 'heading', size: 500, meta: true, fts: 'md_500_fts' },
+  pc_child: { load: 'parsed', split: 'pc', size: 200, meta: true, fts: 'pc' }
+};
+var NEED = { flat_200: { own: true }, flat_500: { own: true }, flat_1500: { own: true }, flat_files: { load: 'parsed', split: 'para' },
+  flat_md: { split: 'heading' }, md_filter: { split: 'heading', meta: true }, hybrid: { split: 'heading', meta: true, fts: true }, hybrid_rerank: { split: 'heading', meta: true, fts: true }, parent_child: { split: 'pc' } };
+function compat(mid, cid) {
+  var n = NEED[mid], d = COLL_DEFS[cid];
+  if (!n || !d) return '対象外';
+  if (n.own) return cid === M(mid).colls[0] ? '' : 'この Flat RAG 専用ではない';
+  if (n.split === 'pc') return d.split === 'pc' ? '' : '親子の分割ではない';
+  if (n.load === 'parsed' && d.load !== 'parsed') return 'txt だけ';
+  if (n.split && d.split !== n.split) return d.load === 'txt' ? 'txt だけ・見出しで分割していない' : '見出しで分割していない';
+  if (n.meta && !d.meta) return '施行日のメタデータがない';
+  if (n.fts && !d.fts) return 'キーワード検索用（FTS5）がない';
+  return '';
+}
+function sizeTxt(n) { return n >= 1000 ? (n / 1000).toFixed(n % 1000 ? 1 : 0).replace('.0', '') + (n === 1500 ? '' : '') : String(n); }
+function fmtSize(n) { return n.toLocaleString(); }
+function adjustSt(st, ratio) {
+  if (ratio === 1) return st;
+  var acc = st.acc.slice(), rec = st.rec.slice();
+  var bump = function (t, d) { acc[t] = Math.max(0, Math.min(4, acc[t] + d)); if (rec[t] !== null) rec[t] = Math.max(0, Math.min(100, rec[t] + d * 25)); };
+  if (ratio > 1) { bump(3, 1); bump(8, 1); bump(6, -1); } else { bump(6, 1); bump(3, -1); }
+  return { acc: acc, rec: rec, base: st.base, mrr: Math.round((st.mrr + (ratio > 1 ? -0.03 : 0.02)) * 100) / 100, faith: st.faith,
+    lat: Math.round((st.lat + (ratio > 1 ? 0.9 : -0.2)) * 10) / 10, calls: st.calls, tok: Math.round(st.tok * (ratio > 1 ? 2.1 : 0.65)) };
+}
+function virt(base, cid) {
+  var d = COLL_DEFS[cid], d0 = COLL_DEFS[base.colls[0]];
+  var comp = base.comp.slice();
+  comp[0] = d.load === 'txt' ? TXT : PARSED;
+  if (d.split === 'para') comp[1] = '段落優先・' + fmtSize(d.size) + ' 字';
+  if (d.split === 'heading') comp[1] = '見出しで節→' + fmtSize(d.size) + ' 字＋見出しのパス';
+  var colls = [cid];
+  if (base.colls.length > 1 && d.fts && d.fts !== 'pc') colls.push(d.fts); else if (base.colls.length > 1) colls = colls.concat(base.colls.slice(1));
+  return Object.assign({}, base, { key: base.id + '@' + cid, coll: cid, name: base.name + '（' + cid + '）', colls: colls, comp: comp,
+    st: base.st ? adjustSt(base.st, d.size / d0.size) : null, parsed: d.load === 'parsed', md: d.split !== 'para' });
+}
+var COLL_AT0 = { flat_200: '2026-10-26 10:06', flat_500: '2026-10-26 10:06', flat_1500: '2026-10-26 10:06', files_500: '2026-10-30 09:12', md_500: '2026-11-02 13:40', md_500_fts: '2026-11-04 09:05', pc_child: '2026-11-07 10:20', pc_parent: '2026-11-07 10:20' };
+// [name, fmt, size(500字単位), flat counts for txt]
+var DOCS0 = [
+  ['お知らせ_2026年度からの貸出規程の改訂.txt', 'txt', 3, [6, 3, 1]], ['お知らせ_ノートPCを持ち出すときの注意.txt', 'txt', 2, [5, 2, 1]],
+  ['お知らせ_購入の承認権限の変更.txt', 'txt', 2, [4, 2, 1]], ['お知らせ_年次棚卸の実施日程.txt', 'txt', 2, [4, 2, 1]],
+  ['よくある問い合わせと回答.txt', 'txt', 9, [21, 9, 3]], ['引継ぎメモ_東京工場.txt', 'txt', 3, [7, 3, 1]],
+  ['引継ぎメモ_名古屋物流センター.txt', 'txt', 3, [8, 3, 1]], ['問い合わせ対応記録_2026年1-3月.txt', 'txt', 5, [11, 5, 2]],
+  ['備品管理規程（第4版）.docx', 'docx', 22], ['備品取得要領.docx', 'docx', 16], ['備品貸出規程（第3版）.docx', 'docx', 20],
+  ['情報機器取扱細則.docx', 'docx', 18], ['テレワーク機器貸与要領.docx', 'docx', 15], ['入社・異動・退職時の貸与と回収の手順.docx', 'docx', 17],
+  ['修理・保守の手順.docx', 'docx', 16], ['棚卸実施要領.docx', 'docx', 14], ['紛失・盗難・破損時の対応要領.docx', 'docx', 15],
+  ['廃棄・売却要領.docx', 'docx', 19], ['備品管理アプリ 利用マニュアル（第3版）.docx', 'docx', 18],
+  ['承認権限表_2026年度.xlsx', 'xlsx', 5], ['承認権限表_2025年度.xlsx', 'xlsx', 5], ['備品区分・耐用年数・更新基準表.xlsx', 'xlsx', 7],
+  ['廃棄方法の区分表.xlsx', 'xlsx', 5], ['保守・リース契約一覧.xlsx', 'xlsx', 6],
+  ['全社説明会_2026年度からの変更点.pptx', 'pptx', 12], ['新任の備品管理担当向け研修資料.pptx', 'pptx', 14], ['情報セキュリティ研修_情報機器の持ち出し.pptx', 'pptx', 11],
+  ['備品貸出規程（第2版）.pdf', 'pdf', 7], ['様式集.pdf', 'pdf', 9], ['データ消去サービス 利用案内.pdf', 'pdf', 4]
+];
+function countIn(d, coll) {
+  var txt = d[1] === 'txt', s = d[2];
+  if (coll === 'flat_200') return txt ? d[3][0] : 0;
+  if (coll === 'flat_500') return txt ? d[3][1] : 0;
+  if (coll === 'flat_1500') return txt ? d[3][2] : 0;
+  if (coll === 'files_500') return s;
+  var md = txt ? s : s + Math.ceil(s * 0.2);
+  if (coll === 'md_500' || coll === 'md_500_fts') return md;
+  if (coll === 'pc_child') return Math.ceil(md * 2.6);
+  if (coll === 'pc_parent') return txt ? 1 : Math.ceil(md * 0.6);
+  if (/_fts$/.test(coll)) return countIn(d, coll.slice(0, -4));
+  var def = COLL_DEFS[coll];
+  if (!def || (def.load === 'txt' && !txt)) return 0;
+  var base = def.split === 'heading' && !txt ? s * 1.2 : s;
+  return Math.max(1, Math.ceil(base * 500 / def.size));
+}
+var PRESETS = [
+  { q: 'ノートPCをなくしたら最初に何をする？', lat: 0.0,
+    answer: '気づいてから1時間以内に、情報システム課に電話します。夜間・休日は、社内ポータルにある緊急連絡先にかけます。連絡を受けた情報システム課が、PCのデータを遠隔で消し、アカウントを止めます。\nその後、その日のうちに拠点の備品管理担当にも連絡し、3営業日以内に「様式第4号 備品紛失・破損報告書」を出します。',
+    answerP: '気づいてから1時間以内に、情報システム課に電話します（紛失・盗難・破損時の対応要領 2.1）。夜間・休日は、社内ポータルにある緊急連絡先にかけます。\nその後、気づいた日のうちに拠点の備品管理担当にも連絡し、3営業日以内に「様式第4号 備品紛失・破損報告書」を出します。',
+    src: [
+      { doc: 'よくある問い合わせと回答.txt', h: 'よくある問い合わせと回答', ex: 'Q15. ノートPCをなくしてしまいました。 A. まず、気づいてから1時間以内に情報システム課に電話してください。夜間・休日は、社内ポータルにある緊急連絡先です。その後、その日のうちに備品管理担当にも連絡し、3営業日以内に「様式第4号 備品紛失・破損報告書」を出してください。', s: 0.83, sp: 0.80 },
+      { doc: '紛失・盗難・破損時の対応要領.docx', p: true, h: '紛失・盗難・破損時の対応要領 > 2. すぐにすること > 2.1 届け出の期限', ex: '| 起きたこと | 連絡先 | 期限 | | 情報機器の紛失・盗難 | 情報システム課（電話） | 気づいてから 1 時間以内（情報機器取扱細則の第12条） | | 備品の紛失・盗難（情報機器を含む） | 拠点の備品管理担当 | 気づいた日のうち |', s: 0, sp: 0.84 },
+      { doc: 'お知らせ_ノートPCを持ち出すときの注意.txt', h: 'お知らせ_ノートPCを持ち出すときの注意', ex: '■ なくしたとき・盗まれたとき 1. 気づいてから1時間以内に、情報システム課に電話してください。夜間・休日は、社内ポータルに載っている緊急連絡先にかけてください。連絡を受けたら、こちらでPCのデータを遠隔で消し、アカウントを止めます。', s: 0.78, sp: 0.77 }
+    ] },
+  { q: '社用車を借りられる期間は？', lat: -0.8, none: true, answer: '情報がありません。',
+    src: [
+      { doc: 'よくある問い合わせと回答.txt', h: 'よくある問い合わせと回答', ex: 'A. ノートPC・デスクトップPC・モニター・Webカメラ・ヘッドセットは14日、プロジェクター・スピーカーフォン・折りたたみ会議テーブルは7日、ラベルプリンター・ハンディターミナルは14日までです。', s: 0.41, sp: 0.40 },
+      { doc: '備品貸出規程（第3版）.docx', p: true, h: '備品貸出規程（第3版） > 第1章 総則 > 第2条（対象）', ex: '（第2条の本文。プロトタイプでは省略）', s: 0, sp: 0.39 },
+      { doc: 'お知らせ_2026年度からの貸出規程の改訂.txt', h: 'お知らせ_2026年度からの貸出規程の改訂', ex: 'PC と周辺機器（モニター、Webカメラ、ヘッドセット）は、これまで最長30日でしたが、4月からは最長14日になります。', s: 0.38, sp: 0.36 }
+    ] },
+  { q: '東京工場で、プロジェクターを夕方に借りて翌朝に返してもいいですか。', lat: 0.4,
+    answer: 'いいえ。プロジェクターは、原則としてその日のうちに返却します。会議室Bの予約と重なるため、翌朝の返却は受けていません。\n東京工場の引継ぎメモにある「翌朝9時までに返してもらえればいい」は前任者の運用で、今は行っていません。',
+    answerP: 'いいえ。備品貸出規程（第3版）の第7条で、プロジェクターは原則として利用した日のうちに返却すると定めています。会議室Bの予約と重なるため、翌朝の返却は受けていません。\n東京工場の引継ぎメモにある「翌朝9時まで」は前任者の運用で、今のルールではありません。',
+    src: [
+      { doc: '問い合わせ対応記録_2026年1-3月.txt', h: '問い合わせ対応記録_2026年1-3月', ex: '[2026-03-18 12:30] 高橋美咲（生産管理部）：会議室Bのプロジェクター、夕方から使って翌朝返すのはダメですか [2026-03-18 12:41] 中村（総務課）：規程では原則その日のうちの返却です。…会議室Bの予約と重なるので、その日のうちに返却をお願いします', s: 0.79, sp: 0.78 },
+      { doc: '備品貸出規程（第3版）.docx', p: true, h: '備品貸出規程（第3版） > 第3章 貸出期間 > 第7条（貸出期間の上限）', ex: '2 プロジェクターは、前項にかかわらず、原則として利用した日のうちに返却する。', s: 0, sp: 0.81 },
+      { doc: '引継ぎメモ_東京工場.txt', h: '引継ぎメモ_東京工場', ex: '・プロジェクターは規程では「原則その日のうちに返却」だけど、夕方の会議が多いので、翌朝9時までに返してもらえればいいことにしていた。会議室Bの朝一の予約と重なったことが何度かあるので、続けるかは中村さんの判断で。', s: 0.74, sp: 0.72 }
+    ] },
+  { q: '東京工場のハンディターミナルも、12月は3日までしか借りられませんか。', lat: 0.1,
+    answer: 'いいえ。12月と3月に最長3日になるのは、名古屋物流センターのハンディターミナルとラベルプリンターだけです。東京工場のものは対象外で、ふだんどおり最長14日まで借りられます。',
+    answerP: 'いいえ。備品貸出規程（第3版）の第8条で、繁忙期（12月と3月）に上限を3日とするのは名古屋物流センターのハンディターミナルとラベルプリンターだけで、東京工場のものには適用しないと定めています。東京工場のものは最長14日まで借りられます。',
+    src: [
+      { doc: '備品貸出規程（第3版）.docx', p: true, h: '備品貸出規程（第3版） > 第3章 貸出期間 > 第8条（繁忙期の例外）', ex: '1 名古屋物流センターのハンディターミナルとラベルプリンターは、繁忙期（12 月と 3 月）に限り、貸出期間の上限を 3 日とする。 2 前項は、東京工場のハンディターミナルとラベルプリンターには適用しない。', s: 0, sp: 0.86 },
+      { doc: 'お知らせ_2026年度からの貸出規程の改訂.txt', h: 'お知らせ_2026年度からの貸出規程の改訂', ex: '4. 名古屋物流センターの繁忙期の例外 名古屋物流センターのハンディターミナルとラベルプリンターは、12月と3月は最長3日になり、延長もできません。東京工場のハンディターミナルとラベルプリンターは対象外です。', s: 0.81, sp: 0.80 },
+      { doc: 'よくある問い合わせと回答.txt', h: 'よくある問い合わせと回答', ex: '…ラベルプリンター・ハンディターミナルは14日までです。プロジェクターは、原則としてその日のうちに返してください。名古屋物流センターのラベルプリンターとハンディターミナルは、12月と3月だけ3日までです。', s: 0.76, sp: 0.74 }
+    ] }
+];
+var RUNS0 = [
+  { no: 1, at: '2026-10-27 10:12', m: 'flat_500', acc: 20.8 }, { no: 2, at: '2026-10-28 09:40', m: 'flat_200' },
+  { no: 3, at: '2026-10-28 14:05', m: 'flat_1500' }, { no: 4, at: '2026-10-29 16:30', m: 'flat_500' },
+  { no: 5, at: '2026-10-30 11:20', m: 'flat_files' }, { no: 6, at: '2026-10-31 15:02', m: 'flat_md' },
+  { no: 7, at: '2026-11-02 16:44', m: 'md_filter' }, { no: 8, at: '2026-11-04 10:31', m: 'hybrid' },
+  { no: 9, at: '2026-11-05 14:15', m: 'hybrid_rerank' }, { no: 10, at: '2026-11-07 11:03', m: 'parent_child' }
+];
+function J(id, kind, target, m, status, done, total, created, start, end, msg) { return { id: id, kind: kind, target: target, m: m, status: status, done: done, total: total, created: created, start: start, end: end, msg: msg || '' }; }
+var JOBS0 = [
+  J(26, '評価', 'parent_child', 'parent_child', '完了', 48, 48, '2026-11-07 11:03:10', '11:03:11', '11:41:52'),
+  J(25, '再計算', 'pc_child', 'pc_child', '完了', 30, 30, '2026-11-07 10:20:02', '10:20:03', '10:24:40'),
+  J(24, '評価', 'hybrid_rerank', 'hybrid_rerank', '完了', 48, 48, '2026-11-05 14:15:30', '14:15:31', '14:49:12'),
+  J(23, '評価', 'hybrid', 'hybrid', '完了', 48, 48, '2026-11-04 10:31:05', '10:31:06', '10:55:30'),
+  J(22, '再計算', 'md_500_fts', 'md_500_fts', '完了', 30, 30, '2026-11-04 09:05:00', '09:05:01', '09:05:48'),
+  J(21, '評価', 'md_filter', 'md_filter', '完了', 48, 48, '2026-11-02 16:44:12', '16:44:13', '17:07:40'),
+  J(20, '再計算', 'md_500', 'md_500', '完了', 30, 30, '2026-11-02 13:40:00', '13:40:01', '13:43:20'),
+  J(19, '再計算', 'md_500', 'md_500', '失敗', 11, 30, '2026-11-02 13:21:40', '13:21:41', '13:22:30', 'LLM の呼び出しに失敗しました（RateLimitError: 429 Too Many Requests）。.env の接続情報を確かめてください。'),
+  J(18, '評価', 'flat_md', 'flat_md', '完了', 48, 48, '2026-10-31 15:02:00', '15:02:01', '15:25:44'),
+  J(17, '再計算', 'md_500', 'md_500', '完了', 30, 30, '2026-10-31 14:20:10', '14:20:11', '14:23:02'),
+  J(16, '評価', 'flat_files', 'flat_files', '完了', 48, 48, '2026-10-30 11:20:20', '11:20:21', '11:43:10'),
+  J(15, '再計算', 'files_500', 'files_500', '完了', 30, 30, '2026-10-30 09:12:00', '09:12:01', '09:15:12')
+];
+var ADOPT0 = [
+  { at: '2026-10-29', m: 'flat_500', reason: '初版の 3 パイプラインで正答率（22.9%）と根拠の取得率が最も高い。応答時間 3.4 秒。' },
+  { at: '2026-10-30', m: 'flat_files', reason: 'txt 以外の根拠を取れるようになり、正答率 22.9%→45.8%。応答時間はほぼ同じ。' },
+  { at: '2026-11-05', m: 'hybrid_rerank', reason: 'G 番号・名前が 50%→100%、MRR 0.61。LLM の呼び出しは 2 回に増えるが、応答時間 6.8 秒で 10 秒以内に収まる。' }
+];
+var MSG01 = '処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。';
+
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function clock() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+function stamp() { return '2026-11-08 ' + clock(); }
+function pct(v) { return v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toFixed(1) + '%'; }
+function M(id) {
+  if (id && id.indexOf('@') > 0) { var p = id.split('@'), b = M(p[0]); return b && COLL_DEFS[p[1]] && p[1] !== b.colls[0] ? virt(b, p[1]) : b; }
+  for (var i = 0; i < METHODS.length; i++) { if (METHODS[i].id === id) { var m = METHODS[i]; if (!m.key) { m.key = m.id; m.coll = m.colls[0]; } return m; } } return null;
+}
+function sum(a) { return a.reduce(function (x, y) { return x + y; }, 0); }
+function recOf(st) { var v = st.rec.filter(function (x) { return x !== null; }); return sum(v) / v.length; }
+function accOf(st) { return sum(st.acc) / 48 * 100; }
+function okSet(st) { var o = {}; ORDER.forEach(function (ids, t) { ids.forEach(function (id, i) { o[id] = i < st.acc[t]; }); }); return o; }
+function diffTxt(d, unit, inv) { if (d === null || isNaN(d)) return { t: '—', c: 'dzero' }; var r = Math.round(d * 10) / 10; if (r === 0) return { t: '±0' + unit, c: 'dzero' }; var good = inv ? r < 0 : r > 0; return { t: (r > 0 ? '+' : '') + r.toFixed(unit === '' ? 2 : 1) + unit, c: good ? 'dpos' : 'dneg' }; }
+function hexish(i) { var s = ''; var x = (i + 7) * 2654435761 % 4294967296; for (var k = 0; k < 8; k++) { s += '0123456789abcdef'.charAt(x % 16); x = Math.floor(x / 16) + k * 7919; } return s; }
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var docs = {};
+    DOCS0.forEach(function (d) { docs[d[0]] = { status: d[0] === 'よくある問い合わせと回答.txt' ? '更新あり' : '使用中', on: true, at: d[1] === 'txt' ? '2026-10-26 10:06' : '2026-10-30 09:12' }; });
+    this.nextJob = 27;
+    this.done = {};
+    this.state = {
+      tab: 'data', dataSub: 'coll', jobKind: '', jobMethod: '', detail: '', sub: 'overview', active: 'hybrid_rerank',
+      question: '', result: null, unknown: false, onlyChanged: true,
+      docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
+      cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
+      conn: 'unchecked', status: '', deleteTarget: '', dbTable: 'sqlite:documents'
+    };
+  }
+  componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
+
+  mismatch() { return !!this.props.mismatch && !this.state.fixed1500; }
+  collMade(id) { var c = COLLS.filter(function (x) { return x.id === id; })[0]; return !!(c && (c.made || this.state.made[id])); }
+  readyOf(m) {
+    if (!m.st) return 'none';
+    if (m.colls.indexOf('flat_1500') >= 0 && this.mismatch()) return 'bad';
+    var self = this;
+    if (m.colls.some(function (c) { return c !== 'pc_parent' && !self.collMade(c); })) return 'nocoll';
+    return 'ok';
+  }
+  blockMsg(m) {
+    var r = this.readyOf(m);
+    if (r === 'none') return 'パイプライン「' + m.name + '」に必要なコレクションが準備できていません（' + (m.colls.join('・') || '振り分け先のパイプライン') + '）。';
+    if (r === 'nocoll') return 'コレクション「' + m.coll + '」がまだ作成されていません。コレクションのタブで作成してください。';
+    if (r === 'bad') return 'コレクション「flat_1500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
+    return '';
+  }
+  latestRun(id) { var r = null; this.state.runs.forEach(function (x) { if (x.m === id) r = x; }); return r; }
+  runAcc(r) { return r.acc !== undefined ? r.acc : accOf(M(r.m).st); }
+
+  addJob(kind, target, m, total, step, onDone) {
+    var id = this.nextJob++;
+    this.done[id] = { step: step, fn: onDone };
+    var job = J(id, kind, target, m, '待ち', 0, total, stamp(), '', '');
+    this.setState({ jobs: [job].concat(this.state.jobs), status: MSG01 });
+    var self = this;
+    if (!this.timer) this.timer = setInterval(function () { self.tick(); }, 700);
+  }
+  tick() {
+    var jobs = this.state.jobs.map(function (j) { return Object.assign({}, j); });
+    var run = null, i, patch = {};
+    for (i = 0; i < jobs.length; i++) { if (jobs[i].status === '実行中') run = jobs[i]; }
+    if (!run) {
+      for (i = jobs.length - 1; i >= 0; i--) { if (jobs[i].status === '待ち') { run = jobs[i]; break; } }
+      if (!run) { clearInterval(this.timer); this.timer = null; return; }
+      run.status = '実行中'; run.start = clock();
+    } else {
+      var meta = this.done[run.id] || { step: 1 };
+      run.done = Math.min(run.total, run.done + meta.step);
+      if (run.done >= run.total) { run.status = '完了'; run.end = clock(); if (meta.fn) patch = meta.fn.call(this) || {}; }
+    }
+    patch.jobs = jobs;
+    this.setState(patch);
+  }
+  ingestDocs(names) {
+    var self = this;
+    this.addJob('投入', names.length === 1 ? names[0] : '未利用・更新ありの文書（' + names.length + ' 件）', '', names.length * 7, 1, function () {
+      var docs = Object.assign({}, self.state.docs);
+      names.forEach(function (n) { docs[n] = { status: '使用中', on: true, at: stamp().slice(0, 16) }; });
+      return { docs: docs, status: '投入が完了しました（' + names.length + ' 件 × すべてのコレクション）。' };
+    });
+  }
+  rebuild(id) {
+    var self = this, isNew = !this.collMade(id);
+    this.addJob(isNew ? '作成' : '再計算', id, id, 30, 1, function () {
+      var at = Object.assign({}, self.state.collAt); at[id] = stamp().slice(0, 16);
+      var made = Object.assign({}, self.state.made); made[id] = true;
+      var p = { collAt: at, made: made };
+      if (id === 'flat_1500') p.fixed1500 = true;
+      var df = COLL_DEFS[id];
+      if (df && df.fts && df.fts !== 'pc') { made[df.fts] = true; at[df.fts] = at[id]; }
+      return p;
+    });
+  }
+  doAsk(mid) {
+    var m = M(mid), q = (this.state.question || '').trim();
+    if (!q) { this.setState({ status: '質問を入力してください。' }); return; }
+    var p = PRESETS.filter(function (x) { return x.q === q; })[0];
+    if (!p) { this.setState({ result: null, unknown: true }); return; }
+    var srcs = p.src.filter(function (s) { return !s.p || m.parsed; }).map(function (s) { return { s: m.parsed ? s.sp : s.s, x: s }; });
+    srcs.sort(function (a, b) { return b.s - a.s; });
+    var calls = m.st.calls;
+    this.setState({
+      unknown: false,
+      result: {
+        answer: m.parsed && p.answerP ? p.answerP : p.answer, isNone: !!p.none,
+        lat: Math.max(1.5, m.st.lat + p.lat).toFixed(1), calls: calls,
+        note: m.md ? '見出しのパスは、チャンクと根拠の先頭に付けた [文書の題名 > 見出しのパス] です（txt は見出しがないため題名だけ）。' : 'このパイプラインのチャンクには見出しを付けないため、見出しのパスは空です（B-02 で付きます）。',
+        sources: srcs.map(function (o, i) { return { rank: i + 1, doc: o.x.doc, heading: m.md ? o.x.h : '—', excerpt: o.x.ex, score: o.s.toFixed(2) }; })
+      }
+    });
+  }
+  doEval(mid) {
+    var self = this, m = M(mid);
+    var err = this.blockMsg(m);
+    if (err) { this.setState({ status: err }); return; }
+    this.addJob('評価', mid, mid, 48, 4, function () {
+      var no = self.state.runs.length + 1;
+      var acc = Math.round((accOf(m.st) + (no % 2 ? 2.1 : -2.1)) * 10) / 10;
+      return { runs: self.state.runs.concat([{ no: no, at: stamp().slice(0, 16), m: mid, acc: acc }]), status: '評価が完了しました（実行 #' + no + '・' + m.name + '）。' };
+    });
+  }
+
+  renderVals() {
+    var self = this, s = this.state, mm = this.mismatch();
+    var openM = function (key) { return function () {
+      var parts = String(key).split('@'), pk = Object.assign({}, self.state.pick);
+      if (parts[1]) pk[parts[0]] = parts[1];
+      self.setState({ tab: 'method', detail: parts[0], pick: pk, view: false, sub: 'eval', result: null, unknown: false, question: '' }); }; };
+    var effOf = function (m) { var c = s.pick[m.id]; return c && c !== m.colls[0] ? M(m.id + '@' + c) : m; };
+    var tabs = [['data', 'データ'], ['method', 'パイプライン'], ['compare', 'パイプラインの比較'], ['jobs', '処理ステータス'], ['db', 'データ管理（開発者向け）'], ['coll', 'コレクション']]
+      .map(function (t) { return { label: t[1], cls: s.tab === t[0] ? 'tab tab-on' : 'tab', pick: function () { self.setState({ tab: t[0], view: false }); } }; });
+    var pickActive = function (m) { return function () { self.setState({ active: m.key, status: 'パイプラインを「' + m.name + '」に切り替えました。' }); }; };
+
+    // ---- docs & collections
+    var collCount = {};
+    COLLS.forEach(function (c) { collCount[c.id] = 0; });
+    var counts = { '使用中': 0, '更新あり': 0, '未利用': 0 };
+    var docRows = DOCS0.map(function (d) {
+      var x = s.docs[d[0]];
+      counts[x.status]++;
+      if (x.on) COLLS.forEach(function (c) { if (self.collMade(c.id)) collCount[c.id] += countIn(d, c.id); });
+      return {
+        name: d[0], fmt: d[1], status: x.status,
+        badgeCls: { '使用中': 'badge b-ok', '更新あり': 'badge b-warn', '未利用': 'badge b-info' }[x.status],
+        parse: d[1] === 'txt' ? '不要' : '変換済み', parseCls: d[1] === 'txt' ? 'badge b-mute' : 'badge b-ok',
+        count: x.on ? (countIn(d, s.docColl) || '—（対象外）') : '—', at: x.at || '—', cannotDelete: x.status === '未利用',
+        reingestLabel: d[0] + ' を再投入', deleteLabel: d[0] + ' を削除',
+        reingest: function () { self.ingestDocs([d[0]]); },
+        askDelete: function () { self.setState({ deleteTarget: d[0] }); }
+      };
+    });
+    var docSummary = [{ label: '文書', value: DOCS0.length }, { label: '使用中', value: counts['使用中'] }, { label: '更新あり', value: counts['更新あり'] }, { label: '未利用', value: counts['未利用'] }];
+    var chunkCols = [];
+    VEC_COLLS.forEach(function (c) { if (!self.collMade(c)) return; chunkCols.push(c); var f = COLL_DEFS[c] && COLL_DEFS[c].fts; if (f && f !== 'pc' && self.collMade(f)) chunkCols.push(f); if (c === 'pc_child' && self.collMade('pc_parent')) chunkCols.push('pc_parent'); });
+    var collOptions = VEC_COLLS.map(function (id) { return { id: id }; });
+    var usedBy = function (cid) { return METHODS.filter(function (m) { return effOf(m).colls.indexOf(cid) >= 0; }).map(function (m) { return m.id; }); };
+
+    // ---- method helpers
+    var stOf = function (m) {
+      if (!m || !m.st) return null;
+      var r = self.latestRun(m.key);
+      return { acc: r ? self.runAcc(r) : null, base: m.st.base, rec: recOf(m.st), mrr: m.st.mrr, faith: m.st.faith, lat: m.st.lat, calls: m.st.calls, tok: m.st.tok, hasRun: !!r };
+    };
+    var buildCmp = function (A, B) {
+      var sA = stOf(A), sB = stOf(B);
+      var rows = TYPE_NAMES.map(function (n, t) {
+        var a = A.st.acc[t] * 25, bb = B.st.acc[t] * 25, d = diffTxt(bb - a, 'pt');
+        return { label: n, labelStyle: '', a: a + '%', b: bb + '%', bCls: 'num' + (bb > a ? ' cell-mid' : ''), d: d.t, dCls: d.c };
+      });
+      var dA = diffTxt(sB.acc - sA.acc, 'pt'), dR = diffTxt(sB.rec - sA.rec, 'pt');
+      rows.push({ label: '全体（正答率）', labelStyle: 'font-weight: 700; border-top: 2px solid #E1E1DC', a: pct(sA.acc), b: pct(sB.acc), bCls: 'num', d: dA.t, dCls: dA.c });
+      rows.push({ label: '全体（根拠の取得率）', labelStyle: 'font-weight: 700', a: pct(sA.rec), b: pct(sB.rec), bCls: 'num', d: dR.t, dCls: dR.c });
+      var oA = okSet(A.st), oB = okSet(B.st), up = [], down = [];
+      Object.keys(QTEXT).forEach(function (id) { if (!oA[id] && oB[id]) up.push(id); if (oA[id] && !oB[id]) down.push(id); });
+      var dl = diffTxt(sB.lat - sA.lat, ' 秒', true), dc = diffTxt(sB.calls - sA.calls, ' 回', true), dtk = sB.tok - sA.tok;
+      return { rows: rows, up: up, down: down, upCount: up.length, downCount: down.length, ops: [
+        { label: '応答時間', v: sB.lat.toFixed(1) + ' 秒', d: dl.t, dCls: dl.c },
+        { label: 'LLM 呼び出し', v: sB.calls.toFixed(1) + ' 回', d: dc.t, dCls: dc.c },
+        { label: 'トークン数', v: sB.tok.toLocaleString(), d: (dtk > 0 ? '+' : '') + dtk.toLocaleString(), dCls: dtk > 0 ? 'dneg' : dtk < 0 ? 'dpos' : 'dzero' }
+      ] };
+    };
+    var chainOf = function (m) { var c = [], x = m; while (x) { c.unshift(x.id); x = x.base ? M(x.base) : null; } return c; };
+    var baseOf = function (e) { if (!e.base) return null; var b0 = M(e.base); return e.coll !== M(e.id).colls[0] && !compat(b0.id, e.coll) ? M(b0.id + '@' + e.coll) : b0; };
+    var methodRows = METHODS.map(function (m0) {
+      var m = effOf(m0), b = baseOf(m), r = self.readyOf(m), sm = stOf(m);
+      var opts = NEED[m0.id] && !NEED[m0.id].own ? VEC_COLLS.map(function (c) { var why = compat(m0.id, c) || (self.collMade(c) ? '' : '未作成'); return { id: c, disabled: !!why, label: c + (why ? '（' + why + '）' : '') }; }) : [];
+      return {
+        no: m.no, id: m.id, name: m0.name, baseId: m.base || '—', isActive: s.active === m.key,
+        coll: m.coll || '—', canSel: opts.length > 0, noSel: opts.length === 0, collOpts: opts, collSel: m.coll,
+        onColl: function (e) { var pk = Object.assign({}, self.state.pick); pk[m0.id] = e.target.value; self.setState({ pick: pk }); },
+        comp: [0, 1, 2, 4, 3].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
+        readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装' : r === 'nocoll' ? 'コレクション未作成' : 'モデル不一致', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : r === 'nocoll' ? 'badge b-warn' : 'badge b-err',
+        acc: sm && sm.hasRun ? pct(sm.acc) : (m.st ? '未評価' : '—'), rec: sm && sm.hasRun ? pct(sm.rec) : '—', lat: sm && sm.hasRun ? sm.lat.toFixed(1) + ' 秒' : '—',
+        rowCls: s.active === m.key ? 'row-on' : (r === 'none' ? 'row-mute' : ''), open: openM(m.id), openLabel: m.name + ' を開く',
+        expanded: s.detail === m.id, expandedStr: s.detail === m.id ? 'true' : 'false', iconPath: s.detail === m.id ? 'M1 5h8' : 'M1 5h8M5 1v8', toggleLabel: m.name + (s.detail === m.id ? ' の明細を閉じる' : ' の明細を開く'),
+        toggle: s.detail === m.id ? function () { self.setState({ detail: '' }); } : openM(m.id)
+      };
+    });
+
+    // ---- detail
+    var dm = { stages: [], chain: [], colls: [], kpis: [], typeRows: [], qRows: [], runs: [], jobs: [], cmp: { rows: [] } };
+    var dMethod = s.detail ? effOf(M(s.detail)) : null;
+    if (dMethod) {
+      var m = dMethod, b = baseOf(m), r = this.readyOf(m), sm = stOf(m), sb = stOf(b);
+      var kp = function (label, v, bv, fmt, unit, inv) { var d = diffTxt(v !== null && bv !== null && bv !== undefined ? v - bv : null, unit, inv); return { label: label, v: v === null ? '—' : fmt(v), d: b ? (sb && sb.hasRun ? '前提との差 ' + d.t : '前提が未評価') : '前提のパイプラインなし', dCls: b && sb && sb.hasRun ? d.c : 'dzero' }; };
+      var f1 = function (v) { return pct(v); };
+      var kpis = sm ? [
+        kp('正答率（全体）', sm.acc, sb && sb.acc, f1, 'pt'), kp('正答率（基礎 12 問）', sm.base, sb && sb.base, f1, 'pt'),
+        kp('根拠の取得率', sm.rec, sb && sb.rec, f1, 'pt'), kp('根拠の順位（MRR）', sm.mrr, sb && sb.mrr, function (v) { return v.toFixed(2); }, ''),
+        kp('忠実性', sm.faith, sb && sb.faith, function (v) { return v.toFixed(2); }, ''), kp('平均の応答時間', sm.lat, sb && sb.lat, function (v) { return v.toFixed(1) + ' 秒'; }, ' 秒', true),
+        kp('平均の LLM 呼び出し', sm.calls, sb && sb.calls, function (v) { return v.toFixed(1) + ' 回'; }, ' 回', true), kp('平均のトークン数', sm.tok, sb && sb.tok, function (v) { return v.toLocaleString(); }, '', true)
+      ] : [];
+      kpis.forEach(function (k) { if (k.label === '平均のトークン数' && sb) { var dd = sm.tok - sb.tok; k.d = '前提との差 ' + (dd > 0 ? '+' : '') + dd.toLocaleString(); k.dCls = dd > 0 ? 'dneg' : dd < 0 ? 'dpos' : 'dzero'; } if ((k.label === '根拠の順位（MRR）' || k.label === '忠実性') && sb) { var d2 = Math.round((parseFloat(k.v) - (k.label === '忠実性' ? sb.faith : sb.mrr)) * 100) / 100; k.d = '前提との差 ' + (d2 > 0 ? '+' : d2 === 0 ? '±' : '') + d2.toFixed(2); k.dCls = d2 > 0 ? 'dpos' : d2 < 0 ? 'dneg' : 'dzero'; } });
+      var cellA = function (st, t) { return st.acc[t] * 25 + '% / ' + (st.rec[t] === null ? '—' : st.rec[t] + '%'); };
+      var typeRows = [];
+      if (m.st) {
+        TYPE_NAMES.forEach(function (n, t) {
+          var a = m.st.acc[t] * 25, bb = b && b.st ? b.st.acc[t] * 25 : null, d = diffTxt(bb === null ? null : a - bb, 'pt');
+          typeRows.push({ label: n, labelStyle: '', a: cellA(m.st, t), aCls: 'num' + (a >= 75 ? ' cell-hi' : a >= 25 ? ' cell-mid' : ''), b: b && b.st ? cellA(b.st, t) : '—', d: d.t, dCls: d.c });
+        });
+        var dAll = diffTxt(sb && sb.acc !== null ? sm.acc - sb.acc : null, 'pt');
+        typeRows.push({ label: '全体（48 問）', labelStyle: 'font-weight: 700; border-top: 2px solid #E1E1DC', a: pct(sm.acc) + ' / ' + pct(sm.rec), aCls: 'num', b: sb ? pct(sb.acc) + ' / ' + pct(sb.rec) : '—', d: dAll.t, dCls: dAll.c });
+      }
+      var okA = m.st ? okSet(m.st) : {}, okB = b && b.st ? okSet(b.st) : null;
+      var qRows = [];
+      if (m.st) ORDER.forEach(function (ids, t) {
+        ids.slice().sort().forEach(function (id) {
+          var a = okA[id], bv = okB ? okB[id] : null, changed = okB && a !== bv;
+          if (s.onlyChanged && okB && !changed) return;
+          var reason;
+          if (a) reason = '回答の要点をすべて満たす。';
+          else if (!m.parsed && BASIC.indexOf(id) < 0) reason = '正解の根拠が txt 以外の文書にあり、このパイプラインでは検索の対象外。';
+          else if (t === 7) reason = '表から条件に合う行を集める質問。B-09（routed_sql）で対応する。';
+          else if (t === 8) reason = '複数の文書をまたぐまとめ。B-10（raptor）で対応する。';
+          else if (t === 9) reason = '関係をたどる質問。B-11（graphrag）で対応する。';
+          else if (t === 5) reason = '表の行を比べる・計算する質問。B-08・B-09 で対応する。';
+          else reason = '回答の要点の一部を満たさない。';
+          qRows.push({ id: id, type: TYPE_NAMES[t], q: QTEXT[id], okLabel: a ? '正答' : '誤答', okCls: a ? 'badge b-ok' : 'badge b-err',
+            bLabel: okB ? (bv ? '正答' : '誤答') : '—', bCls: okB ? (bv ? 'badge b-ok' : 'badge b-err') : 'badge b-mute',
+            chg: !okB ? '—' : changed ? (a ? '改善' : '悪化') : '変化なし', chgCls: !okB ? 'dzero' : changed ? (a ? 'badge b-ok' : 'badge b-err') : 'dzero', reason: reason });
+        });
+      });
+      var runs = s.runs.filter(function (x) { return x.m === m.key; }).slice().reverse().map(function (x) {
+        return { no: x.no, at: x.at, acc: pct(self.runAcc(x)), base: pct(m.st.base), rec: pct(recOf(m.st)), mrr: m.st.mrr.toFixed(2), faith: m.st.faith.toFixed(2) };
+      });
+      var related = m.colls.concat([m.key]);
+      var jobs = s.jobs.filter(function (j) { return related.indexOf(j.m) >= 0; }).map(function (j) { return self.jobRow(j); });
+      var chainIds = chainOf(m);
+      dm = {
+        id: m.id, no: m.no, name: m.name, desc: m.desc, baseId: m.base || '—', impl: !!m.st, notImpl: !m.st,
+        key: m.key, coll: m.coll,
+        readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装（バックログ）' : r === 'nocoll' ? 'コレクション未作成' : 'モデル不一致', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : r === 'nocoll' ? 'badge b-warn' : 'badge b-err',
+        isActive: s.active === m.key, canPick: s.active !== m.key && r === 'ok', blocked: s.active !== m.key && r !== 'ok', reason: this.blockMsg(m), pick: pickActive(m),
+        stages: m.comp.map(function (v, i) { var ch = !!(b && b.comp[i] !== v); return { step: 'STEP ' + (i + 1), label: STEP_NAMES[i], v: v, changed: ch, cls: ch ? 'stage stage-chg' : 'stage' }; }),
+        chain: chainIds.map(function (id, i) { return { id: id, notLast: i < chainIds.length - 1, open: openM(id) }; }),
+        colls: m.colls.map(function (cid) {
+          var c = COLLS.filter(function (x) { return x.id === cid; })[0] || { kind: '' }, made = self.collMade(cid), bad = cid === 'flat_1500' && mm;
+          return { id: cid, kind: c.kind, readyLabel: bad ? 'モデル不一致' : made ? '準備済み' : '未作成', readyCls: bad ? 'badge b-err' : made ? 'badge b-ok' : 'badge b-mute',
+            count: made ? collCount[cid].toLocaleString() : '—', at: made ? s.collAt[cid] : '—',
+            sharedWith: usedBy(cid).filter(function (x) { return x !== m.id; }).join('、') || '—',
+            btnLabel: made ? '再計算' : '作成', cannotRebuild: !made && !m.st, rebuild: function () { self.rebuild(cid); } };
+        }),
+        kpis: kpis, typeRows: typeRows, qRows: qRows, runs: runs, noRuns: !runs.length, jobs: jobs, noJobs: !jobs.length
+      };
+      if (!m.colls.length) dm.colls = [{ id: '（なし）', kind: '振り分け先のパイプラインのコレクションを使う', readyLabel: '—', readyCls: 'badge b-mute', count: '—', at: '—', sharedWith: 'routed_sql、raptor、graphrag、parent_child', btnLabel: '作成', cannotRebuild: true, rebuild: function () {} }];
+      var hasCmp = !!(b && b.st && sm && sm.hasRun && sb && sb.hasRun);
+      dm.hasCmp = hasCmp; dm.noCmp = !hasCmp; dm.cmp = hasCmp ? buildCmp(b, m) : { rows: [] };
+      dm.cmp.rows = dm.cmp.rows.filter(function (r) { return r.label !== '全体（正答率）'; });
+      var ancIds = chainIds.slice(0, Math.max(0, chainIds.length - 2));
+      dm.anc = ancIds.map(function (id) { return { id: id, open: openM(id) }; }); dm.hasAnc = ancIds.length > 0;
+      if (dm.kpis.length) { var d0 = hasCmp ? diffTxt(sm.acc - sb.acc, 'pt') : null; dm.kpis[0] = { label: '正答率（全体）の前提との差', v: d0 ? d0.t : '—', d: hasCmp ? '前提 ' + pct(sb.acc) : !sm.hasRun ? 'まだ評価していません' : b ? '前提（' + b.name + '）が未評価' : '前提のパイプラインなし', dCls: 'dzero' }; }
+      dm.accText = sm && sm.hasRun ? pct(sm.acc) : '—';
+      var dd = hasCmp ? diffTxt(sm.acc - sb.acc, 'pt') : null;
+      dm.accD = dd ? '前提（' + b.key + '）との差 ' + dd.t : (sm && sm.hasRun ? (b ? '前提が未評価' : '前提のパイプラインなし') : 'まだ評価していません');
+      dm.accDCls = dd ? dd.c : 'dzero';
+    }
+    var subTabs = [['eval', '評価'], ['ask', '質問する']].map(function (t) {
+      return { label: t[1], cls: s.sub === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ sub: t[0] }); } };
+    });
+
+    // ---- compare
+    var evKeys = [];
+    s.runs.forEach(function (r) { if (evKeys.indexOf(r.m) < 0) evKeys.push(r.m); });
+    var evaluated = evKeys.map(function (k) { return M(k); }).filter(function (m) { return m && m.st; });
+    var allRows = evaluated.map(function (m) {
+      var x = stOf(m);
+      return { no: m.no, name: m.name, isActive: s.active === m.key, cls: s.active === m.key ? 'row-on' : '', open: openM(m.key),
+        acc: pct(x.acc), accCls: 'num' + (x.acc >= 60 ? ' cell-hi' : x.acc >= 40 ? ' cell-mid' : ''), base: pct(x.base), rec: pct(x.rec),
+        mrr: x.mrr.toFixed(2), faith: x.faith.toFixed(2), lat: x.lat.toFixed(1) + ' 秒', calls: x.calls.toFixed(1) + ' 回', tok: x.tok.toLocaleString() };
+    });
+    var maxAcc = Math.max.apply(null, evaluated.map(function (m) { return stOf(m).acc; }));
+    var evBars = evaluated.map(function (m) { var a = stOf(m).acc, act = s.active === m.key;
+      return { no: m.no, name: m.name, v: pct(a), h: a, isActive: act, showVal: act || a === maxAcc, color: act ? '#1F4FBF' : '#8FB0E8', tip: m.no + ' ' + m.name + '：正答率 ' + pct(a) }; });
+    var evaluatedOptions = evaluated.map(function (m) { return { id: m.key, label: m.no + ' ' + m.name }; });
+    var B = M(s.cmpB) || evaluated[evaluated.length - 1], cmp = { rows: [], up: [], down: [], ops: [] };
+    var PAL = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300'];
+    var cSel = (s.cmpSel || []).filter(function (x) { return evaluated.some(function (m) { return m.key === x.key; }); });
+    var usedSlots = cSel.map(function (x) { return x.slot; });
+    var cmpChoices = evaluated.map(function (m) {
+      var hit = cSel.filter(function (x) { return x.key === m.key; })[0];
+      return { label: m.no + ' ' + m.name, on: !!hit, disabled: !hit && cSel.length >= 6, color: hit ? PAL[hit.slot] : '#D3D4CE', cls: hit ? '' : '',
+        toggle: function () {
+          var cur = (self.state.cmpSel || []).slice();
+          if (hit) { if (cur.length > 1) cur = cur.filter(function (x) { return x.key !== m.key; }); }
+          else if (cur.length < 6) { var slot = 0; while (cur.some(function (x) { return x.slot === slot; })) slot++; cur.push({ key: m.key, slot: slot }); }
+          self.setState({ cmpSel: cur });
+        } };
+    });
+    var selM = cSel.map(function (x) { return { m: M(x.key), st: stOf(M(x.key)), color: PAL[x.slot] }; });
+    var cmpCols = selM.map(function (x) { return { name: x.m.no + ' ' + x.m.name, color: x.color }; });
+    var bestRow = function (vals, higher) { var ok = vals.filter(function (v) { return v !== null; }); if (ok.length < 2) return null; return higher ? Math.max.apply(null, ok) : Math.min.apply(null, ok); };
+    var cmpTable = TYPE_NAMES.map(function (n, t) {
+      var vals = selM.map(function (x) { return x.m.st.acc[t] * 25; }), best = bestRow(vals, true);
+      return { label: n, labelStyle: '', cells: selM.map(function (x, i) { var rv = x.m.st.rec[t]; return { v: vals[i] + '% / ' + (rv === null ? '—' : rv + '%'), cls: 'num' + (best !== null && vals[i] === best && vals.some(function (v) { return v !== best; }) ? ' cell-hi' : '') }; }) };
+    });
+    var addRow = function (label, get, fmt, higher, style) {
+      var vals = selM.map(function (x) { return get(x.st); }), best = bestRow(vals, higher);
+      cmpTable.push({ label: label, labelStyle: style || 'font-weight: 700', cells: vals.map(function (v) { return { v: v === null ? '—' : fmt(v), cls: 'num' + (best !== null && v === best && vals.some(function (w) { return w !== best; }) ? ' cell-hi' : '') }; }) });
+    };
+    addRow('全体（正答率）', function (x) { return x.acc; }, pct, true, 'font-weight: 700; border-top: 2px solid #E1E1DC');
+    addRow('基礎 12 問（正答率）', function (x) { return x.base; }, pct, true);
+    addRow('根拠の取得率', function (x) { return Math.round(x.rec * 10) / 10; }, pct, true);
+    addRow('根拠の順位（MRR）', function (x) { return x.mrr; }, function (v) { return v.toFixed(2); }, true);
+    addRow('平均の応答時間', function (x) { return x.lat; }, function (v) { return v.toFixed(1) + ' 秒'; }, false);
+    addRow('平均の LLM 呼び出し', function (x) { return x.calls; }, function (v) { return v.toFixed(1) + ' 回'; }, false);
+    addRow('平均のトークン数', function (x) { return x.tok; }, function (v) { return v.toLocaleString(); }, false);
+    var cmpChart = TYPE_NAMES.map(function (n, t) {
+      return { letter: n.split(' ')[0], name: n.split(' ')[1], bars: selM.map(function (x) { var v = x.m.st.acc[t] * 25; return { h: v, color: x.color, op: v ? 1 : 0.35, tip: x.m.name + '・' + n + '：' + v + '%' }; }) };
+    });
+    var cmpBarW = Math.max(4, Math.min(16, Math.floor(72 / Math.max(1, selM.length))));
+    var n = s.runs.length, W = 1200;
+    var pts = s.runs.map(function (r, i) { return { x: Math.round((i + 0.5) / n * W), a: Math.round((200 - self.runAcc(r) * 2.25) * 10) / 10, r: Math.round((200 - recOf(M(r.m).st) * 2.25) * 10) / 10 }; });
+    var line = function (k) { return pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x + ' ' + p[k]; }).join(' '); };
+    var dots = function (k) { return pts.map(function (p) { return 'M' + p.x + ' ' + p[k] + ' h0'; }).join(' '); };
+    var adoptLog = s.adoptLog.slice().reverse().map(function (l) { return { at: l.at, name: M(l.m).no + ' ' + M(l.m).name, reason: l.reason }; });
+
+    // ---- jobs / collections
+    var runningJob = null;
+    s.jobs.forEach(function (j) { if (j.status === '実行中') runningJob = j; });
+    var collRows = COLLS.map(function (c) {
+      var id = c.id, made = self.collMade(id), bad = id === 'flat_1500' && mm, users = usedBy(id);
+      var anyImpl = users.some(function (u) { return !!M(u).st; });
+      return { id: id, kind: c.kind, methods: users.join('、') || '—', count: made ? collCount[id].toLocaleString() + (id === 'pc_parent' ? '（親の節）' : '') : '—', bad: bad,
+        readyLabel: bad ? 'モデル不一致' : made ? '準備済み' : anyImpl ? '未作成' : '未作成（パイプラインが未実装）',
+        readyCls: bad ? 'badge b-err' : made ? 'badge b-ok' : 'badge b-mute', rowCls: made ? '' : 'row-mute',
+        at: made ? s.collAt[id] : '—', btnLabel: made ? '再計算' : '作成', cannot: !made && !anyImpl && !COLL_DEFS[id] && !/_fts$/.test(id),
+        rebuildLabel: id + ' を' + (made ? '再計算' : '作成'), rebuild: function () { self.rebuild(id); },
+        canView: made, view: function () { self.setState({ tab: 'db', dbTable: id === 'md_500_fts' ? 'sqlite:md_500_fts' : id === 'pc_parent' ? 'sqlite:nodes' : 'chroma:' + id }); } };
+    });
+    var jobRel = s.jobMethod ? M(s.jobMethod).colls.concat([s.jobMethod]) : null;
+    var jobsShown = s.jobs.filter(function (j) { return (!s.jobKind || j.kind === s.jobKind) && (!jobRel || jobRel.indexOf(j.m) >= 0); });
+    var chunkTotal = 0; ['flat_200', 'flat_500', 'flat_1500', 'files_500', 'md_500', 'pc_child'].forEach(function (c) { chunkTotal += collCount[c]; });
+    var nodeKinds = [{ kind: 'chunk', count: chunkTotal.toLocaleString() }, { kind: 'parent', count: collCount.pc_parent.toLocaleString() }];
+
+    // ---- db
+    var cut = function (t) { return t.length > 200 ? t.slice(0, 200) + '…' : t; };
+    var mk = function (cols, rows) { return { cols: cols, data: rows.map(function (r) { return { cells: r.map(function (v) { return { v: String(v) }; }) }; }) }; };
+    var tables = {
+      documents: function () { return mk(['doc_id', 'doc_type', 'title', 'sha256', 'status', 'ingested_at'], DOCS0.map(function (d, i) { var x = s.docs[d[0]]; return ['corpus/' + d[0], d[1], d[0].replace(/\.[a-z]+$/, ''), hexish(i) + '…', x.status, x.at ? x.at + ':00' : '']; })); },
+      nodes: function () {
+        return mk(['node_id', 'index_id', 'doc_id', 'kind', 'text', 'start', 'end', 'heading_path', 'parent_id'], [
+          ['flat_500-00015', 'flat_500', 'corpus/よくある問い合わせと回答.txt', 'chunk', cut('Q15. ノートPCをなくしてしまいました。A. まず、気づいてから1時間以内に情報システム課に電話してください。'), 3388, 3880, '', ''],
+          ['md_500-00412', 'md_500', 'corpus/備品貸出規程（第3版）.docx', 'chunk', cut('[備品貸出規程（第3版） > 第3章 貸出期間 > 第8条（繁忙期の例外）] 1 名古屋物流センターのハンディターミナルとラベルプリンターは、繁忙期（12 月と 3 月）に限り、貸出期間の上限を 3 日とする。'), 5120, 5398, '第3章 貸出期間 > 第8条（繁忙期の例外）', ''],
+          ['pc_parent-00120', 'pc_parent', 'corpus/紛失・盗難・破損時の対応要領.docx', 'parent', cut('## 2. すぐにすること ### 2.1 届け出の期限 | 起きたこと | 連絡先 | 期限 | …'), 310, 1488, '2. すぐにすること > 2.1 届け出の期限', ''],
+          ['pc_child-00341', 'pc_child', 'corpus/紛失・盗難・破損時の対応要領.docx', 'chunk', cut('[紛失・盗難・破損時の対応要領 > 2. すぐにすること > 2.1 届け出の期限] | 情報機器の紛失・盗難 | 情報システム課（電話） | 気づいてから 1 時間以内 |'), 402, 598, '2. すぐにすること > 2.1 届け出の期限', 'pc_parent-00120']
+        ]);
+      },
+      indexes: function () { return mk(['index_id', 'embedding_provider', 'embedding_model', 'dimensions', 'built_at'], VEC_COLLS.filter(function (id) { return self.collMade(id); }).map(function (id) { var bad = id === 'flat_1500' && mm; return [id, 'openai', bad ? 'text-embedding-3-large' : 'text-embedding-3-small', bad ? 3072 : 1536, s.collAt[id] + ':00']; })); },
+      settings: function () { return mk(['key', 'value'], [['active_pipeline', s.active]]); },
+      jobs: function () { return mk(['job_id', 'kind', 'target', 'status', 'done', 'total', 'message', 'created_at'], s.jobs.map(function (j) { return [j.id, j.kind, j.target, j.status, j.done, j.total, j.msg, j.created]; })); },
+      eval_runs: function () { return mk(['run_id', 'pipeline_id', 'status', 'started_at', 'summary_json'], s.runs.slice().reverse().map(function (r) { var st2 = M(r.m).st; return [r.no, r.m, '完了', r.at + ':00', '{"correct": ' + (self.runAcc(r) / 100).toFixed(3) + ', "recall": ' + (recOf(st2) / 100).toFixed(3) + ', "mrr": ' + st2.mrr + '}']; })); },
+      eval_results: function () { var last = s.runs[s.runs.length - 1], o = okSet(M(last.m).st); return mk(['run_id', 'question_id', 'category', 'correct', 'llm_calls'], Object.keys(QTEXT).slice(0, 24).map(function (id) { var t = 'ABCDEFGHIJKL'.indexOf(id[0]); return [last.no, id, TYPE_NAMES[t], o[id] ? 1 : 0, M(last.m).st.calls]; })); }
+    };
+    var madeVec = VEC_COLLS.filter(function (id) { return self.collMade(id); });
+    var rowsOf = { documents: 30, nodes: chunkTotal + collCount.pc_parent, indexes: madeVec.length, settings: 1, jobs: s.jobs.length, eval_runs: s.runs.length, eval_results: s.runs.length * 48, md_500_fts: collCount.md_500_fts };
+    tables.md_500_fts = function () {
+      return mk(['rowid', 'node_id', 'text'], [
+        [1, 'md_500-00001', cut('[お知らせ_2026年度からの貸出規程の改訂] 2026年度からの貸出規程の改訂について 総務課 4月1日から、備品貸出規程が第3版に変わります。')],
+        [2, 'md_500-00002', cut('[お知らせ_2026年度からの貸出規程の改訂] 4. 名古屋物流センターの繁忙期の例外 名古屋物流センターのハンディターミナルとラベルプリンターは、12月と3月は最長3日になり、延長もできません。')],
+        [412, 'md_500-00412', cut('[備品貸出規程（第3版） > 第3章 貸出期間 > 第8条（繁忙期の例外）] 1 名古屋物流センターのハンディターミナルとラベルプリンターは、繁忙期（12 月と 3 月）に限り、貸出期間の上限を 3 日とする。')]
+      ]);
+    };
+    var SIZE = { flat_200: 200, flat_500: 500, flat_1500: 1500, files_500: 500, md_500: 500, pc_child: 200 };
+    var chromaRows = function (cid) {
+      var rows = [], n = 0, step = SIZE[cid] - Math.round(SIZE[cid] / 10);
+      DOCS0.forEach(function (d) {
+        if (!s.docs[d[0]].on) return;
+        var c = countIn(d, cid);
+        for (var i = 0; i < c && rows.length < 8; i++) {
+          n++;
+          var r = [cid + '-' + ('0000' + n).slice(-5), 'corpus/' + d[0], d[1], i * step, i * step + SIZE[cid]];
+          if (cid === 'md_500') r.push('');
+          if (cid === 'pc_child') r.push('pc_parent-' + ('0000' + (Math.floor(n / 3) + 1)).slice(-5));
+          rows.push(r);
+        }
+      });
+      var cols = ['id', 'doc_id', 'doc_type', 'start', 'end'];
+      if (cid === 'md_500') cols.push('effective_to');
+      if (cid === 'pc_child') cols.push('parent_id');
+      return mk(cols, rows);
+    };
+    var fileCorpus = function () { return mk(['ファイル', '形式'], DOCS0.map(function (d) { return ['corpus/' + d[0], d[1]]; })); };
+    var fileEval = function () { var rows = []; ORDER.forEach(function (ids, t) { ids.slice().sort().forEach(function (id) { rows.push([id, TYPE_NAMES[t], BASIC.indexOf(id) >= 0 ? 'はい' : 'いいえ', QTEXT[id]]); }); }); return mk(['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問'], rows); };
+    var fileConv = function () { return mk(['ファイル', '元の文書', '作成日時'], DOCS0.filter(function (d) { return d[1] !== 'txt'; }).map(function (d) { return ['converted/' + d[0] + '.md', 'corpus/' + d[0], '2026-10-30 09:10']; })); };
+    var envRows = function () { return mk(['キー', '値'], [['EMBEDDING_PROVIDER', 'openai'], ['EMBEDDING_MODEL', 'text-embedding-3-small'], ['OPENAI_API_KEY', '••••••••（画面には出さない）'], ['LLM_MODEL', '[設定値]']]); };
+    var IT = function (key, store, kind, name, rows, desc, fn, meta) { return { key: key, store: store, kind: kind, name: name, rows: rows, desc: desc, fn: fn, meta: meta || [] }; };
+    var NA = function (key, store, kind, name, when) { return { key: key, store: store, kind: kind, name: name, rows: '未作成', desc: when + ' で作る。', fn: null, meta: [], disabled: true }; };
+    var tree = [
+      { store: 'ファイル', path: 'data/', groups: [
+        { label: '配られた文書', items: [IT('file:corpus', 'ファイル', '配られた文書', 'corpus/', '30', '規程・要領・表・お知らせなどのもとの文書。アプリからは書き換えない（BR-06）。', fileCorpus)] },
+        { label: '評価の質問セット', items: [IT('file:eval', 'ファイル', '評価の質問セット', 'eval/golden_set.csv', '48', '評価に使う 48 問。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。', fileEval)] },
+        { label: 'パースした文書', items: [IT('file:converted', 'ファイル', 'パースした文書', 'converted/', '22', 'txt 以外の文書をパースした Markdown（B-01）。アプリが作る。', fileConv)] }
+      ] },
+      { store: 'SQLite3', path: 'data/rag.db', groups: [
+        { label: '文書', items: [IT('sqlite:documents', 'SQLite3', '文書', 'documents', '30', '文書の台帳。形式・ハッシュ・状態・投入日時。', tables.documents)] },
+        { label: '文書ストア', items: [IT('sqlite:nodes', 'SQLite3', '文書ストア', 'nodes', rowsOf.nodes.toLocaleString(), 'すべての保存先のチャンクの本文と位置（start/end・見出しのパス・親）。Chroma は本文を持たず、ここから引く。kind は chunk／parent。', tables.nodes)] },
+        { label: '保存先の記録', items: [IT('sqlite:indexes', 'SQLite3', '保存先の記録', 'indexes', String(rowsOf.indexes), 'Chroma のコレクションごとの、作ったときの埋め込みのモデル・次元数・作成日時（BR-02）。', tables.indexes)] },
+        { label: '処理', items: [IT('sqlite:jobs', 'SQLite3', '処理', 'jobs', String(rowsOf.jobs), '投入・作成・再計算・評価の状態と進み具合（BR-04）。', tables.jobs)] },
+        { label: '評価', items: [IT('sqlite:eval_runs', 'SQLite3', '評価', 'eval_runs', String(rowsOf.eval_runs), '評価の実行と、その集計（BR-05）。', tables.eval_runs), IT('sqlite:eval_results', 'SQLite3', '評価', 'eval_results', rowsOf.eval_results.toLocaleString(), '質問ごとの結果。ここでは最新の実行の一部の列だけを表示。', tables.eval_results)] },
+        { label: '設定', items: [IT('sqlite:settings', 'SQLite3', '設定', 'settings', '1', '使用中のパイプライン。', tables.settings)] },
+        { label: '検索用', items: [IT('sqlite:md_500_fts', 'SQLite3', '検索用', 'md_500_fts', rowsOf.md_500_fts.toLocaleString(), 'md_500 と同じチャンクのキーワード検索用の表（FTS5・trigram、B-04）。', tables.md_500_fts),
+          NA('sqlite:xl', 'SQLite3', '検索用', 'xl_* / xl_tables', 'B-09'), NA('sqlite:graph', 'SQLite3', '検索用', 'graph_entities / graph_relations', 'B-11')] }
+      ] },
+      { store: 'Chroma', path: 'data/vectordb/', groups: [
+        { label: '保存先（コレクション）', items: VEC_COLLS.map(function (cid) {
+          var bad = cid === 'flat_1500' && mm;
+          if (!self.collMade(cid)) return NA('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, '');
+          return IT('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, collCount[cid].toLocaleString(), 'ID（= nodes.node_id）・ベクトル・メタデータ。ベクトルは表示しない。本文は nodes に。', function () { return chromaRows(cid); },
+            [{ k: 'embedding_provider', v: 'openai' }, { k: 'embedding_model', v: bad ? 'text-embedding-3-large' : 'text-embedding-3-small' }, { k: 'dimensions', v: bad ? '3072' : '1536' }, { k: 'hnsw:space', v: 'cosine' }]);
+        }).concat(['am_leaf', 'mr_reps', 'raptor_nodes', 'graph_entities', 'graph_communities'].map(function (cid) {
+          var who = { am_leaf: 'B-07', mr_reps: 'B-08', raptor_nodes: 'B-10', graph_entities: 'B-11', graph_communities: 'B-11' }[cid];
+          return NA('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, who);
+        })) }
+      ] },
+      { store: '環境変数', path: '.env', groups: [
+        { label: '接続の設定', items: [IT('env', '環境変数', '接続の設定', '.env', '4', '埋め込みと LLM の接続情報。API キーは画面にもログにも出さない（8.2.）。', envRows)] }
+      ] }
+    ];
+    var sel = null;
+    var storeTree = tree.map(function (g) {
+      return { store: g.store, path: g.path, groups: g.groups.map(function (k) {
+        return { label: k.label, items: k.items.map(function (t) {
+          if (t.key === s.dbTable) sel = t;
+          return { name: t.name, rows: t.rows, disabled: !!t.disabled, cls: t.key === s.dbTable ? 'dbbtn dbbtn-on' : 'dbbtn', pick: function () { self.setState({ dbTable: t.key }); } };
+        }) };
+      }) };
+    });
+    if (!sel || !sel.fn) sel = tree[1].groups[0].items[0];
+    var dbSel = Object.assign({ store: sel.store, kind: sel.kind, name: sel.name, rows: sel.rows, desc: sel.desc, meta: sel.meta, hasMeta: sel.meta.length > 0 }, sel.fn());
+    var res = s.result;
+    return {
+      tabs: tabs,
+      isData: s.tab === 'data', isMethodList: s.tab === 'method' && !(s.view && dMethod && dMethod.st), isMethodView: s.tab === 'method' && !!(s.view && dMethod && dMethod.st),
+      viewLabel: s.sub === 'ask' ? '質問する' : '評価',
+      openEvalView: function () { self.setState({ view: true, sub: 'eval' }); },
+      openAskView: function () { self.setState({ view: true, sub: 'ask', result: null, unknown: false, question: '' }); },
+      closeView: function () { self.setState({ view: false }); },
+      isCompare: s.tab === 'compare', isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
+      activeName: M(s.active).name,
+      connLabel: s.conn === 'ok' ? 'OK' : s.conn === 'checking' ? '確認中…' : '未確認',
+      connCls: s.conn === 'ok' ? 'badge b-ok' : s.conn === 'checking' ? 'badge b-info' : 'badge b-mute',
+      checkConn: function () { self.setState({ conn: 'checking' }); setTimeout(function () { self.setState({ conn: 'ok', status: '埋め込みと LLM の接続を確かめました（どちらも OK）。' }); }, 1200); },
+      runningJob: !!runningJob, runningLabel: runningJob ? '処理中: ' + runningJob.kind + ' ' + runningJob.target + ' ' + runningJob.done + '/' + runningJob.total : '',
+      mismatchOn: mm,
+      docSummary: docSummary, docRows: docRows, collOptions: collOptions, docColl: s.docColl,
+      onDocColl: function (e) { self.setState({ docColl: e.target.value }); },
+      ingestPending: function () {
+        var names = DOCS0.filter(function (d) { var x = self.state.docs[d[0]].status; return x === '未利用' || x === '更新あり'; }).map(function (d) { return d[0]; });
+        if (!names.length) { self.setState({ status: '投入する文書はありません（未利用・更新ありの文書がありません）。' }); return; }
+        if (self.mismatch()) { self.setState({ status: self.blockMsg(M('flat_1500')) }); return; }
+        self.ingestDocs(names);
+      },
+      showDelete: !!s.deleteTarget, deleteTarget: s.deleteTarget,
+      cancelDelete: function () { self.setState({ deleteTarget: '' }); },
+      confirmDelete: function () { var nm = self.state.deleteTarget, docs = Object.assign({}, self.state.docs); docs[nm] = { status: '未利用', on: false, at: '' }; self.setState({ docs: docs, deleteTarget: '', status: '「' + nm + '」を、すべてのコレクションから削除しました。' }); },
+      methodRows: methodRows,
+      backToList: function () { self.setState({ detail: '' }); },
+      dm: dm, subTabs: subTabs,
+      subOverview: false, subAsk: s.sub === 'ask' && !!(dMethod && dMethod.st), subEval: s.sub === 'eval' && !!(dMethod && dMethod.st), subJobs: s.sub === 'jobs',
+      question: s.question, onQuestion: function (e) { self.setState({ question: e.target.value }); },
+      ask: function () { self.doAsk(dMethod ? dMethod.key : s.detail); },
+      presets: PRESETS.map(function (p) { return { q: p.q, pick: function () { var k = dMethod ? dMethod.key : s.detail; self.setState({ question: p.q }, function () { self.doAsk(k); }); } }; }),
+      noAnswer: !res && !s.unknown, hasAnswer: !!res, unknownQ: s.unknown, result: res || { sources: [] },
+      runEval: function () { self.doEval(dMethod ? dMethod.key : s.detail); },
+      onlyChanged: s.onlyChanged, toggleChanged: function () { self.setState({ onlyChanged: !self.state.onlyChanged }); },
+      allRows: allRows, evaluatedOptions: evaluatedOptions, cmpA: s.cmpA, cmpB: s.cmpB,
+      onCmpA: function (e) { self.setState({ cmpA: e.target.value }); }, onCmpB: function (e) { self.setState({ cmpB: e.target.value }); },
+      cmp: cmp, cmpBName: B ? B.name : '',
+      cmpChoices: cmpChoices, cmpSelCount: cSel.length, cmpCols: cmpCols, cmpTable: cmpTable, cmpChart: cmpChart, cmpBarW: cmpBarW,
+      evBars: evBars, evCols: 'repeat(' + Math.max(1, evBars.length) + ', minmax(0, 1fr))',
+      evIsTable: s.evView !== 'chart', evIsChart: s.evView === 'chart',
+      evViews: [['table', '表'], ['chart', 'グラフ']].map(function (t) { return { label: t[1], cls: (s.evView === 'chart' ? 'chart' : 'table') === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ evView: t[0] }); } }; }),
+      cmpIsTable: s.cmpView !== 'chart', cmpIsChart: s.cmpView === 'chart',
+      cmpViews: [['table', '表'], ['chart', 'グラフ']].map(function (t) { return { label: t[1], cls: (s.cmpView === 'chart' ? 'chart' : 'table') === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ cmpView: t[0] }); } }; }),
+      chart: { accLine: line('a'), recLine: line('r'), accDots: dots('a'), recDots: dots('r') },
+      chartCols: 'repeat(' + n + ', minmax(0, 1fr))', runsAsc: s.runs.map(function (r) { return { no: r.no, m: r.m }; }),
+      adoptReason: s.adoptReason, onAdoptReason: function (e) { self.setState({ adoptReason: e.target.value }); },
+      cannotAdopt: s.active === s.cmpB || !s.adoptReason.trim(),
+      adoptHint: s.active === s.cmpB ? 'このパイプラインはすでに使用中です。' : !s.adoptReason.trim() ? '採る理由を書くと採用できます。' : '採用すると、使用中のパイプラインが切り替わり、記録に残ります。',
+      adopt: function () { var bm = M(self.state.cmpB); self.setState({ active: bm.id, adoptReason: '', adoptLog: self.state.adoptLog.concat([{ at: '2026-11-08', m: bm.id, reason: self.state.adoptReason.trim() }]), status: 'パイプラインを「' + bm.name + '」に切り替えました。' }); },
+      adoptLog: adoptLog,
+      jobRows: jobsShown.map(function (j) { return self.jobRow(j); }), jobCount: jobsShown.length, collRows: collRows, nodeKinds: nodeKinds,
+      jobKind: s.jobKind, jobMethod: s.jobMethod,
+      jobKindOptions: [['', 'すべて'], ['投入', '投入'], ['作成', '作成'], ['再計算', '再計算'], ['評価', '評価']].map(function (o) { return { v: o[0], label: o[1] }; }),
+      jobMethodOptions: [{ v: '', label: 'すべて' }].concat(METHODS.filter(function (m) { return !!m.st; }).map(function (m) { return { v: m.id, label: m.no + ' ' + m.name }; })),
+      onJobKind: function (e) { self.setState({ jobKind: e.target.value }); },
+      onJobMethod: function (e) { self.setState({ jobMethod: e.target.value }); },
+      chunkCols: chunkCols, chunkTotals: chunkCols.map(function (c) { return collCount[c].toLocaleString(); }),
+      chunkRows: DOCS0.map(function (d) {
+        var on = s.docs[d[0]].on;
+        return { name: d[0], fmt: d[1], cells: chunkCols.map(function (c) { var n = on ? countIn(d, c) : 0; return { v: n ? n : '—', cls: n ? 'num' : 'num dzero' }; }) };
+      }),
+      dataChunks: s.dataSub === 'chunks', isColl: s.tab === 'coll',
+      dataSubs: [['coll', '一覧'], ['chunks', 'チャンク数']].map(function (t) { return { label: t[1], cls: s.dataSub === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ dataSub: t[0] }); } }; }),
+      dataDocs: true, dataColl: s.dataSub === 'coll',
+      headOpen: !s.headClosed, headClosed: !!s.headClosed, headExpanded: s.headClosed ? 'false' : 'true',
+      headToggleLabel: s.headClosed ? 'ヘッダーを展開する' : 'ヘッダーを折りたたむ', headToggleText: s.headClosed ? '展開' : '折りたたむ',
+      chevRot: s.headClosed ? 180 : 0,
+      toggleHead: function () { self.setState({ headClosed: !self.state.headClosed }); },
+      openColl: function () { self.setState({ tab: 'coll', dataSub: 'coll' }); },
+      openEvalSub: function () { self.setState({ sub: 'eval' }); },
+      openJobsFor: function () { self.setState({ tab: 'jobs', jobMethod: dMethod ? dMethod.key : self.state.detail, jobKind: '' }); },
+      openCompareFor: function () { if (dMethod && dMethod.base) { var bb = baseOf(dMethod); var cs = [{ key: bb.key, slot: 0 }]; if (self.latestRun(dMethod.key)) cs.push({ key: dMethod.key, slot: 1 }); self.setState({ tab: 'compare', cmpSel: cs }); } },
+      newColl: (function () {
+        var n = s.newColl, heading = n.split === 'heading';
+        var name = heading ? 'md_' + n.size : (n.load === 'txt' ? 'flat_' : 'files_') + n.size;
+        var err = heading && n.load === 'txt' ? '見出しで分割するには、txt 以外の文書（パースした Markdown）を読み込む必要があります。' : COLL_DEFS[name] ? '「' + name + '」はすでにあります。' : '';
+        var set = function (k, v) { return function (e) { var x = Object.assign({}, self.state.newColl); x[k] = v !== undefined ? v : (k === 'size' ? parseInt(e.target.value, 10) : e.target.value); self.setState({ newColl: x }); }; };
+        return { name: name + (heading && n.fts ? '（＋' + name + '_fts）' : ''), err: err, hasErr: !!err, cannot: !!err, heading: heading, notHeading: !heading,
+          load: n.load, split: n.split, size: String(n.size), meta: !!n.meta, fts: !!n.fts,
+          onLoad: set('load'), onSplit: set('split'), onSize: set('size'),
+          onMeta: function () { var x = Object.assign({}, self.state.newColl); x.meta = !x.meta; self.setState({ newColl: x }); },
+          onFts: function () { var x = Object.assign({}, self.state.newColl); x.fts = !x.fts; self.setState({ newColl: x }); },
+          add: function () {
+            if (err) return;
+            var def = { load: n.load, split: n.split, size: n.size, meta: heading && !!n.meta };
+            if (heading && n.fts) def.fts = name + '_fts';
+            COLL_DEFS[name] = def; COLLS.splice(COLLS.length - 6, 0, { id: name, kind: 'Chroma' }); VEC_COLLS.push(name);
+            if (def.fts) COLLS.splice(COLLS.length - 6, 0, { id: def.fts, kind: 'SQLite3 FTS5' });
+            self.rebuild(name);
+          } };
+      })(),
+      storeTree: storeTree, dbSel: dbSel,
+      openStore: function (key) { return function () { self.setState({ tab: 'db', dbTable: key }); }; },
+      statusLine: s.status || '　'
+    };
+  }
+  jobRow(j) {
+    return Object.assign({}, j, { badgeCls: { '待ち': 'badge b-mute', '実行中': 'badge b-info', '完了': 'badge b-ok', '失敗': 'badge b-err' }[j.status], barCls: j.status === '失敗' ? 'bar bar-err' : 'bar', pct: Math.round(j.done / j.total * 100), start: j.start || '—', end: j.end || '—' });
+  }
+}
+</script>
+</body>
+</html>

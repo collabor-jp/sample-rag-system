@@ -1,0 +1,673 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { type APIRequestContext, expect, test } from '@playwright/test';
+import type {
+  AskResult, ChunkCountView, CollectionListView, ComparisonView, EvaluationView, JobView, PipelineDetailView, PipelineRowView,
+  StatusView, StoreContentView, StoreTreeView,
+} from '../shared/types';
+import { FAKE_SECRET, MAIN, ROOT } from './env';
+import { buildAll, chunkCount, documents, hashDir, job, sleep, Stack, waitIdle } from './helpers';
+
+// 1 つの一時のデータを、上から順に使う（処理は 1 件ずつのため並べて動かさない）
+test.describe.configure({ mode: 'default' });
+
+const BASE = 'http://127.0.0.1:3001';
+let api: APIRequestContext;
+let corpusHashes: Record<string, string>;
+let evalHash: string;
+
+const ask = async (pipelineId: string, question: string, collectionId?: string) =>
+  api.post(`/api/pipelines/${pipelineId}/ask`, { data: { question, ...(collectionId ? { collectionId } : {}) } });
+const askOk = async (pipelineId: string, question: string, collectionId?: string): Promise<AskResult> => {
+  const r = await ask(pipelineId, question, collectionId);
+  expect(r.status(), await r.text()).toBe(200);
+  return r.json();
+};
+const errorOf = async (r: Awaited<ReturnType<APIRequestContext['get']>>) => ((await r.json()) as { error: string }).error;
+const evaluate = async (pipelineId: string, collectionId?: string): Promise<number> => {
+  const r = await api.post(`/api/pipelines/${pipelineId}/evaluations`, { data: collectionId ? { collectionId } : {} });
+  expect(r.status(), await r.text()).toBe(202);
+  const { jobId } = await r.json();
+  await waitIdle(api);
+  expect((await job(api, jobId)).status).toBe('完了');
+  return jobId;
+};
+
+test.beforeAll(async ({ playwright }) => {
+  api = await playwright.request.newContext({ baseURL: BASE });
+  corpusHashes = hashDir(MAIN.corpus);
+  evalHash = hashDir(path.dirname(MAIN.evalPath))['golden_set.csv'];
+});
+test.afterAll(async () => { await api.dispose(); });
+
+test('準備：文書を投入する（コレクションはまだ作らない）', async () => {
+  const r = await api.post('/api/documents/ingest');
+  expect(r.status()).toBe(202);
+  await waitIdle(api);
+  const d = await documents(api);
+  expect(d.summary.inUse).toBe(30);
+});
+
+test('AC-10 必要なコレクションが未作成のパイプラインでは、質問・評価・使用中への切り替えが 422 と MSG-E22 で断られる', async () => {
+  const msg = 'コレクション「am_leaf」がまだ作成されていません。コレクションのタブで作成してください。';
+  let r = await ask('auto_merging', '棚卸しの流れは？');
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe(msg);
+  r = await api.post('/api/pipelines/auto_merging/evaluations', { data: {} });
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe(msg);
+  r = await api.put('/api/settings/active-pipeline', { data: { pipelineId: 'auto_merging', collectionId: 'am_leaf' } });
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe(msg);
+});
+
+test('AC-50（前半）振り分け先の準備ができていないとき、router の準備は「コレクション未作成」', async () => {
+  const rows = (await (await api.get('/api/pipelines')).json()) as PipelineRowView[];
+  expect(rows.find((x) => x.pipelineId === 'router')?.readiness).toBe('コレクション未作成');
+});
+
+test('準備：すべてのコレクションを作る', async () => {
+  await buildAll(api);
+  const list = (await (await api.get('/api/collections')).json()) as CollectionListView;
+  expect(list.collections.filter((c) => c.readiness !== '準備済み').map((c) => c.collectionId)).toEqual([]);
+});
+
+test('AC-03 質問の応答に根拠が 1 件以上あり、各根拠に順位・文書・見出しのパス・抜粋（200 字まで）・スコアがある', async () => {
+  const a = await askOk('flat_500', 'ノートPCをなくしたら最初に何をする？');
+  expect(a.sources.length).toBeGreaterThan(0);
+  a.sources.forEach((s, i) => {
+    expect(s.rank).toBe(i + 1);
+    expect(s.docName).not.toBe('');
+    expect(typeof s.headingPath).toBe('string');
+    expect(s.excerpt.length).toBeGreaterThan(0);
+    expect(s.excerpt.replace(/…$/, '').length).toBeLessThanOrEqual(200);
+    expect(typeof s.score).toBe('number');
+  });
+});
+
+test('AC-38 flat_500 には txt の 8 文書だけが入り、根拠が 5 件で見出しのパスが「—」', async () => {
+  const v = (await (await api.get('/api/collections/chunk-counts')).json()) as ChunkCountView;
+  const i = v.columns.indexOf('flat_500');
+  const withChunks = v.rows.filter((r) => (r.counts[i] ?? 0) > 0);
+  expect(withChunks.length).toBe(8);
+  expect(withChunks.every((r) => r.docType === 'txt')).toBe(true);
+  const a = await askOk('flat_500', '共用のノートPCはいつまでに申請しますか。');
+  expect(a.sources.length).toBe(5);
+  expect(a.sources.every((s) => s.headingPath === '—')).toBe(true);
+});
+
+test('AC-39 files_500 に 30 文書のチャンクが入る', async () => {
+  const v = (await (await api.get('/api/collections/chunk-counts')).json()) as ChunkCountView;
+  const i = v.columns.indexOf('files_500');
+  expect(v.rows.filter((r) => (r.counts[i] ?? 0) > 0).length).toBe(30);
+});
+
+test('AC-40 md_500 のチャンクの先頭に [文書の題名 > 見出しのパス] が付き、根拠の「見出しのパス」に出る。txt は題名だけ', async () => {
+  const a = await askOk('flat_md', '備品貸出規程の繁忙期の例外は？');
+  // 根拠の見出しのパスは「題名」か「題名 > 見出し…」
+  for (const src of a.sources) expect(src.headingPath.startsWith(src.docName.replace(/\.[a-z]+$/, '')), src.headingPath).toBe(true);
+  const txt = a.sources.find((x) => x.docName.endsWith('.txt'));
+  if (txt) expect(txt.headingPath).toBe(txt.docName.replace(/\.txt$/, ''));
+  const nodes = (await (await api.get(`/api/stores/SQLite3/nodes`)).json()) as StoreContentView;
+  expect(nodes.columns).toContain('text');
+  const db = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
+    const rows = d.prepare("select n.text, d.doc_type, d.title from nodes n join documents d on d.doc_id = n.doc_id where n.collection_id = 'md_500'").all();
+    const bad = rows.filter(r => !r.text.startsWith('[' + r.title + (r.doc_type === 'txt' ? ']' : '')));
+    const txtBad = rows.filter(r => r.doc_type === 'txt' && !r.text.startsWith('[' + r.title + ']'));
+    const docx = d.prepare("select count(*) c, sum(n.heading_path like '%>%' or n.heading_path <> '') h from nodes n join documents d on d.doc_id = n.doc_id where n.collection_id = 'md_500' and d.doc_type = 'docx'").get();
+    const deep = d.prepare("select count(*) c from nodes n join documents d on d.doc_id = n.doc_id where n.collection_id = 'md_500' and d.doc_type = 'docx' and n.text like '%' || d.title || ' > %'").get();
+    console.log(JSON.stringify({ n: rows.length, bad: bad.length, txtBad: txtBad.length, docx: docx.c, withHeading: docx.h, deep: deep.c }));
+  `], { encoding: 'utf8' });
+  const res = JSON.parse(db.stdout.trim().split('\n').pop() as string);
+  expect(res.n).toBeGreaterThan(0);
+  expect(res.bad).toBe(0);
+  expect(res.txtBad).toBe(0);
+  // Word のチャンクの大半に見出しのパスが付く
+  expect(res.withHeading / res.docx).toBeGreaterThan(0.8);
+  expect(res.deep / res.docx).toBeGreaterThan(0.8);
+});
+
+test('AC-08 第 2 版と第 3 版がともに使用中のとき、md_filter で今日の時点の質問をすると、根拠に第 2 版が出ない', async () => {
+  const d = await documents(api);
+  expect(d.documents.find((x) => x.name === '備品貸出規程（第2版）.pdf')?.status).toBe('使用中');
+  expect(d.documents.find((x) => x.name === '備品貸出規程（第3版）.docx')?.status).toBe('使用中');
+  for (const q of ['ノートPCの貸出期間の上限は何日ですか。', '共用備品の貸出期間は、何回まで延長できますか。', '備品貸出規程の貸出期間の上限は？']) {
+    const a = await askOk('md_filter', q);
+    expect(a.sources.some((s) => s.docName === '備品貸出規程（第2版）.pdf')).toBe(false);
+  }
+});
+
+test('AC-41 時点を含む質問では、その時点で有効な備品貸出規程（第 2 版）だけが根拠に出る', async () => {
+  const a = await askOk('md_filter', '2025年10月時点の、ノートPCの貸出期間の上限は？');
+  const kitei = a.sources.filter((s) => s.docName.startsWith('備品貸出規程'));
+  expect(kitei.length).toBeGreaterThan(0);
+  expect(kitei.every((s) => s.docName === '備品貸出規程（第2版）.pdf')).toBe(true);
+});
+
+test('AC-42 管理番号「NG-LG-0017」を含む質問で、その番号を含むチャンクが根拠の 5 件に入る（hybrid）', async () => {
+  const a = await askOk('hybrid', '備品に貼ってある管理番号が NG-LG-0017 でした。どこの何の備品ですか。');
+  expect(a.sources.length).toBe(5);
+  expect(a.sources.some((s) => s.excerpt.includes('NG-LG-0017'))).toBe(true);
+});
+
+test('AC-43 hybrid_rerank は LLM の呼び出しが 2 回で、根拠が採点の順に 5 件並ぶ', async () => {
+  const a = await askOk('hybrid_rerank', '貸出期間の延長ができないのは、どんなときですか。');
+  expect(a.llmCalls).toBe(2);
+  expect(a.sources.length).toBe(5);
+  const scores = a.sources.map((s) => s.score);
+  expect([...scores].sort((x, y) => y - x)).toEqual(scores);
+});
+
+test('AC-44 parent_child の根拠は親の節で、同じ親は 1 回だけ、最大 4 件', async () => {
+  const a = await askOk('parent_child', '情報機器を社外に持ち出すとき、持ち出しの申請を省いてよいのはどんなときですか。');
+  expect(a.sources.length).toBeGreaterThan(0);
+  expect(a.sources.length).toBeLessThanOrEqual(4);
+  const keys = a.sources.map((s) => `${s.docName}|${s.headingPath}|${s.excerpt}`);
+  expect(new Set(keys).size).toBe(keys.length);
+});
+
+test('AC-45 auto_merging は、半分以上ヒットした節の葉を節（章）にまとめ、根拠の合計が 6,000 字を超えない', async () => {
+  const a = await askOk('auto_merging', '棚卸しは、準備から報告まで、どのような流れで行いますか。');
+  expect(a.sources.length).toBeGreaterThan(0);
+  // 根拠に節以上（見出しのパスを持つ親）が含まれ、元の葉 20 件より少なくなっている
+  expect(a.sources.length).toBeLessThan(20);
+  const full = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
+    console.log(JSON.stringify(d.prepare("select kind, count(*) c from nodes where collection_id in ('am_leaf','am_nodes') group by kind").all()));
+  `], { encoding: 'utf8' });
+  const kinds = JSON.parse(full.stdout.trim().split('\n').pop() as string) as { kind: string; c: number }[];
+  expect(kinds.map((k) => k.kind).sort()).toEqual(expect.arrayContaining(['chapter', 'leaf', 'section']));
+  expect(a.tokens).toBeGreaterThan(0);
+  // 回答に渡した根拠（抜粋は 200 字に切っている）の件数と長さの上限
+  expect(a.sources.reduce((n, s) => n + s.excerpt.length, 0)).toBeLessThanOrEqual(6000);
+});
+
+test('AC-46 mr_reps に要約と想定質問（表のある親には表の解説）が入り、根拠は原文の親が出る', async () => {
+  const q = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
+    console.log(JSON.stringify(d.prepare("select rep_kind k, count(*) c from nodes where collection_id = 'mr_reps' group by rep_kind").all()));
+  `], { encoding: 'utf8' });
+  const kinds = Object.fromEntries((JSON.parse(q.stdout.trim().split('\n').pop() as string) as { k: string; c: number }[]).map((x) => [x.k, x.c]));
+  expect(kinds.summary).toBeGreaterThan(0);
+  expect(kinds.question).toBeGreaterThan(0);
+  expect(kinds.table).toBeGreaterThan(0);
+  const a = await askOk('multi_rep', '家で使うヘッドセットを、ずっと借りっぱなしにできますか。');
+  expect(a.sources.length).toBeGreaterThan(0);
+  expect(a.sources.every((s) => s.docName.match(/\.(txt|docx|xlsx|pptx|pdf)$/))).toBe(true);
+  expect(a.sources.some((s) => /とは？$/.test(s.excerpt))).toBe(false);
+});
+
+test('AC-47 表のテーブルの行数が Excel と一致し、表の質問は SELECT 文と結果の行が根拠に出る', async () => {
+  const xl = (await (await api.get('/api/stores/SQLite3/xl_tables')).json()) as StoreContentView;
+  const sheetCol = xl.columns.indexOf('sheet_name');
+  const countCol = xl.columns.indexOf('row_count');
+  const row = xl.data.find((r) => r[sheetCol] === '更新基準');
+  expect(row, JSON.stringify(xl.data.map((r) => r[sheetCol]))).toBeTruthy();
+  expect(Number(row?.[countCol])).toBe(19);
+  const a = await askOk('routed_sql', 'データの消去が要る備品をすべて挙げてください。');
+  expect(a.route).toContain('表');
+  expect(a.sources.some((s) => /SELECT/i.test(s.excerpt))).toBe(true);
+});
+
+test('AC-48 raptor_nodes に葉と要約の階層が入り、根拠に階層が出る', async () => {
+  const q = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
+    console.log(JSON.stringify(d.prepare("select max(level) m, sum(kind = 'summary') s, sum(kind = 'leaf') l from nodes where collection_id = 'raptor_nodes'").get()));
+  `], { encoding: 'utf8' });
+  const r = JSON.parse(q.stdout.trim().split('\n').pop() as string);
+  expect(r.m).toBeGreaterThan(0);
+  expect(r.s).toBeGreaterThan(0);
+  expect(r.l).toBeGreaterThan(0);
+  const a = await askOk('raptor', 'ノートPCを購入してから廃棄するまでに必要な手続きを、順に挙げてください。');
+  expect(a.sources.length).toBeGreaterThan(0);
+  expect(a.sources.length).toBeLessThanOrEqual(8);
+  expect(a.sources.every((s) => s.headingPath.length > 0)).toBe(true);
+});
+
+test('AC-49 エンティティ・関係・コミュニティの要約が作られ、判定と根拠が出る', async () => {
+  for (const t of ['graph_entities', 'graph_relations', 'graph_communities']) {
+    const v = (await (await api.get(`/api/stores/SQLite3/${t}`)).json()) as StoreContentView;
+    expect(v.rows, t).toBeGreaterThan(0);
+  }
+  const local = await askOk('graphrag', '紛失報告書はどこに出し、その後、経理部は何をしますか。');
+  expect(local.route).toContain('局所');
+  expect(local.sources.length).toBeGreaterThan(0);
+  const global = await askOk('graphrag', '備品管理の全体の流れをまとめてください。');
+  expect(global.route).toContain('全体');
+  expect(global.sources.length).toBeGreaterThan(0);
+});
+
+test('AC-50（後半）router は回答に振り分け先のパイプラインを出す', async () => {
+  const rows = (await (await api.get('/api/pipelines')).json()) as PipelineRowView[];
+  expect(rows.find((x) => x.pipelineId === 'router')?.readiness).toBe('準備済み');
+  const a = await askOk('router', 'データの消去が要る備品をすべて挙げてください。');
+  expect(a.route).toContain('routed_sql');
+  const b = await askOk('router', '会社のノートPCをなくしたとき、最初に何をしますか。');
+  expect(b.route).toContain('parent_child');
+});
+
+test('AC-13 md_filter の選択肢で flat_500 は理由付きで選べず、API で指定しても 422 と MSG-E24', async () => {
+  const rows = (await (await api.get('/api/pipelines')).json()) as PipelineRowView[];
+  const opt = rows.find((x) => x.pipelineId === 'md_filter')?.collectionOptions.find((o) => o.collectionId === 'flat_500');
+  expect(opt?.disabled).toBe(true);
+  expect(opt?.label).toBe('flat_500（txt だけ・見出しで分割していない）');
+  const r = await ask('md_filter', '貸出期間は？', 'flat_500');
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe('コレクション「flat_500」は、このパイプラインでは使えません（txt だけ・見出しで分割していない）。');
+});
+
+test('AC-14 md_500 と同じ設定では「「md_500」はすでにあります。」で断られる', async () => {
+  const r = await api.post('/api/collections', { data: { load: 'converted', split: 'heading', size: 500, meta: true, fts: true } });
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe('「md_500」はすでにあります。');
+});
+
+test('AC-15 txt のみ・見出しで節では MSG-E31 で断られる', async () => {
+  const r = await api.post('/api/collections', { data: { load: 'txt', split: 'heading', size: 1000, meta: false, fts: false } });
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe('見出しで分割するには、txt 以外の文書を読み込む必要があります。');
+});
+
+test('AC-20 大きさ 300 字・空の質問・1,001 字の質問は 400 で断られる', async () => {
+  expect((await api.post('/api/collections', { data: { load: 'converted', split: 'para', size: 300, meta: false, fts: false } })).status()).toBe(400);
+  expect((await api.get('/api/collections/preview?load=converted&split=para&size=300&meta=false&fts=false')).status()).toBe(400);
+  let r = await ask('flat_500', '   ');
+  expect(r.status()).toBe(400);
+  expect(await errorOf(r)).toBe('質問を入力してください。');
+  r = await ask('flat_500', 'あ'.repeat(1001));
+  expect(r.status()).toBe(400);
+  expect(await errorOf(r)).toBe('質問は 1,000 字までで入力してください。');
+  expect((await ask('flat_500', 'あ'.repeat(1000))).status()).toBe(200);
+});
+
+test('AC-21 存在しないパイプライン・コレクション・文書・処理の指定は 404 と MSG-E06', async () => {
+  const msg = '対象のデータが見つかりません。画面を再読み込みしてください。';
+  for (const r of [
+    await ask('no_such', '質問'),
+    await api.post('/api/collections/no_such/rebuild'),
+    await api.delete(`/api/documents/${encodeURIComponent('corpus/ない.txt')}`),
+    await api.get('/api/jobs?pipelineId=no_such'),
+    await api.get('/api/pipelines/no_such'),
+  ]) {
+    expect(r.status()).toBe(404);
+    expect(await errorOf(r)).toBe(msg);
+  }
+});
+
+test('AC-12 backend/src のうち、評価の処理（eval.ts）だけが golden_set.csv を読む', async () => {
+  const hits: string[] = [];
+  const walk = (dir: string) => {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (fs.statSync(p).isDirectory()) walk(p);
+      else if (/\.ts$/.test(f) && fs.readFileSync(p, 'utf8').includes('golden_set')) hits.push(path.relative(path.join(ROOT, 'backend/src'), p));
+    }
+  };
+  walk(path.join(ROOT, 'backend/src'));
+  expect(hits).toEqual(['eval.ts']);
+});
+
+test('AC-16 データ管理の API は取得だけで、API キーの値が応答に含まれない', async () => {
+  const tree = (await (await api.get('/api/stores')).json()) as StoreTreeView;
+  expect(tree.stores.map((s) => s.store)).toEqual(['ファイル', 'SQLite3', 'Chroma', '環境変数']);
+  const env = await (await api.get(`/api/stores/${encodeURIComponent('環境変数')}/.env`)).text();
+  expect(env).not.toContain(FAKE_SECRET);
+  expect(env).not.toContain('DO-NOT-LEAK');
+  expect(env).toContain('ANTHROPIC_API_KEY');
+  for (const m of ['post', 'put', 'delete'] as const) {
+    expect((await api[m]('/api/stores/SQLite3/documents')).status()).toBe(404);
+  }
+  const all = JSON.stringify(await (await api.get('/api/status')).json()) + JSON.stringify(tree);
+  expect(all).not.toContain('DO-NOT-LEAK');
+});
+
+test('AC-24 未利用・更新ありの文書がないとき、投入は MSG-E11 で断られ、処理を受け付けない', async () => {
+  const before = ((await (await api.get('/api/jobs')).json()) as JobView[]).length;
+  const r = await api.post('/api/documents/ingest');
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe('投入する文書はありません（未利用・更新ありの文書がありません）。');
+  expect(((await (await api.get('/api/jobs')).json()) as JobView[]).length).toBe(before);
+});
+
+test('AC-23 未利用・更新ありの文書だけが作成済みのすべてのコレクションに入り「使用中」になる。使用中の文書のチャンクは変わらない', async () => {
+  const target = '引継ぎメモ_東京工場.txt';
+  const other = 'よくある問い合わせと回答.txt';
+  const beforeT = await chunkCount(api, 'md_500', target);
+  const beforeO = await chunkCount(api, 'md_500', other);
+  const otherIds = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
+    console.log(JSON.stringify(d.prepare("select node_id from nodes where doc_id = ? order by node_id").all('corpus/${other}').map(r => r.node_id).filter(id => !/^(raptor_nodes|graph_)/.test(id))));
+  `], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
+  expect((await api.delete(`/api/documents/${encodeURIComponent(`corpus/${target}`)}`)).status()).toBe(200);
+  expect(await chunkCount(api, 'md_500', target)).toBeNull();
+  expect((await api.post('/api/documents/ingest')).status()).toBe(202);
+  await waitIdle(api);
+  const d = await documents(api);
+  expect(d.documents.find((x) => x.name === target)?.status).toBe('使用中');
+  const v = (await (await api.get('/api/collections/chunk-counts')).json()) as ChunkCountView;
+  const row = v.rows.find((r) => r.name === target);
+  // txt の文書は、作成済みのすべてのコレクション（文書をまたぐもの以外）に入る
+  for (const c of ['flat_200', 'flat_500', 'flat_1500', 'files_500', 'md_500', 'pc_child']) expect(row?.counts[v.columns.indexOf(c)] ?? 0, c).toBeGreaterThan(0);
+  expect(await chunkCount(api, 'md_500', target)).toBe(beforeT);
+  expect(await chunkCount(api, 'md_500', other)).toBe(beforeO);
+  const otherIdsAfter = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
+    console.log(JSON.stringify(d.prepare("select node_id from nodes where doc_id = ? order by node_id").all('corpus/${other}').map(r => r.node_id).filter(id => !/^(raptor_nodes|graph_)/.test(id))));
+  `], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
+  // 文書をまたぐコレクション（raptor_nodes・graph_*）は作り直すので比べない（docs/design-architecture.md 3.3 ⑭）
+  expect(otherIdsAfter).toBe(otherIds);
+});
+
+test('AC-27 投入した文書の中身を変えると「更新あり」になり、入れ直すと「使用中」に戻る／AC-07 同じ文書を 2 回投入してもチャンク数が同じ', async () => {
+  const name = 'お知らせ_年次棚卸の実施日程.txt';
+  const file = path.join(MAIN.corpus, name);
+  const original = fs.readFileSync(file);
+  const counts = async () => Object.fromEntries(await Promise.all(['flat_500', 'md_500', 'pc_child', 'files_500'].map(async (c) => [c, await chunkCount(api, c, name)])));
+  const before = await counts();
+  try {
+    fs.writeFileSync(file, Buffer.concat([original, Buffer.from('\n追記：テストで書き足した行。\n')]));
+    expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('更新あり');
+    expect((await api.post('/api/documents/ingest')).status()).toBe(202);
+    await waitIdle(api);
+    expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('使用中');
+  } finally {
+    fs.writeFileSync(file, original);
+  }
+  // 元の中身に戻すと「更新あり」になり、入れ直しても（2 回目の投入）チャンクが重ならない
+  expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('更新あり');
+  expect((await api.post('/api/documents/ingest')).status()).toBe(202);
+  await waitIdle(api);
+  expect(await counts()).toEqual(before);
+});
+
+test('AC-25 txt 以外の 22 文書の Markdown ができ、見出し・表・シート名・発表者のノートが残り、PDF のページ番号が混ざらない', async () => {
+  const files = fs.readdirSync(MAIN.converted).filter((f) => f.endsWith('.md'));
+  expect(files.length).toBe(22);
+  const read = (n: string) => fs.readFileSync(path.join(MAIN.converted, `${n}.md`), 'utf8');
+  const docx = read('備品貸出規程（第3版）.docx');
+  expect(docx).toMatch(/^#{1,4} .*第3章/m);
+  expect(docx).toMatch(/^#{1,4} .*第8条/m);
+  expect(read('紛失・盗難・破損時の対応要領.docx')).toMatch(/^\|.*\|$/m);
+  const xlsx = read('備品区分・耐用年数・更新基準表.xlsx');
+  expect(xlsx).toMatch(/^## 更新基準/m);
+  expect(xlsx).toMatch(/^\|.*\|$/m);
+  const pptx = read('新任の備品管理担当向け研修資料.pptx');
+  expect(pptx).toMatch(/^## スライド 1/m);
+  expect(pptx).toMatch(/^> ノート:/m);
+  for (const pdf of ['備品貸出規程（第2版）.pdf', '様式集.pdf', 'データ消去サービス 利用案内.pdf']) {
+    const t = read(pdf);
+    expect(t.length, pdf).toBeGreaterThan(200);
+    // ページ番号だけの行（「1」「- 1 -」「1 / 7」「1 ページ」）が残っていない
+    expect(t.split('\n').filter((l) => /^\s*(-\s*)?\d{1,3}(\s*-)?\s*(\/\s*\d{1,3})?\s*(ページ)?\s*$/.test(l)).length, pdf).toBe(0);
+  }
+});
+
+test('AC-05 評価が完了すると質問ごとの結果が 48 行記録され、もう一度評価しても前の実行が残る', async () => {
+  await evaluate('flat_500');
+  const v1 = (await (await api.get('/api/pipelines/flat_500/evaluation')).json()) as EvaluationView;
+  expect(v1.questions.length).toBe(48);
+  const n1 = v1.runs.length;
+  await evaluate('flat_500');
+  const v2 = (await (await api.get('/api/pipelines/flat_500/evaluation')).json()) as EvaluationView;
+  expect(v2.runs.length).toBe(n1 + 1);
+  expect(v2.runs[1].runId).toBe(v1.runs[0].runId);
+  const results = (await (await api.get('/api/stores/SQLite3/eval_results')).json()) as StoreContentView;
+  expect(results.rows).toBe(48 * v2.runs.length);
+  for (const m of ['delete'] as const) expect((await api[m](`/api/pipelines/flat_500/evaluations`)).status()).toBe(404);
+});
+
+test('AC-18 処理の番号と評価の実行の番号は、既存の最大値 + 1 になる', async () => {
+  const jobs = (await (await api.get('/api/jobs')).json()) as JobView[];
+  const maxJob = Math.max(...jobs.map((j) => j.jobId));
+  const r = await api.post('/api/pipelines/flat_200/evaluations', { data: {} });
+  expect((await r.json()).jobId).toBe(maxJob + 1);
+  const r2 = await api.post('/api/collections/flat_200/rebuild');
+  expect((await r2.json()).jobId).toBe(maxJob + 2);
+  await waitIdle(api);
+  const runs = (await (await api.get('/api/stores/SQLite3/eval_runs')).json()) as StoreContentView;
+  const ids = runs.data.map((r) => Number(r[runs.columns.indexOf('run_id')])).sort((a, b) => a - b);
+  ids.forEach((id, i) => expect(id).toBe(i + 1));
+});
+
+test('AC-04 続けて受け付けた処理は、実行中が常に 1 件だけで、受付の順に実行される', async () => {
+  const ids: number[] = [];
+  ids.push((await (await api.post('/api/collections/flat_1500/rebuild')).json()).jobId);
+  ids.push((await (await api.post('/api/pipelines/flat_500/evaluations', { data: {} })).json()).jobId);
+  ids.push((await (await api.post('/api/collections/flat_200/rebuild')).json()).jobId);
+  let sawWaiting = false;
+  for (;;) {
+    const jobs = ((await (await api.get('/api/jobs')).json()) as JobView[]).filter((j) => ids.includes(j.jobId));
+    expect(jobs.filter((j) => j.status === '実行中').length).toBeLessThanOrEqual(1);
+    if (jobs.some((j) => j.status === '待ち')) sawWaiting = true;
+    if (jobs.every((j) => j.status === '完了' || j.status === '失敗')) {
+      const byStart = [...jobs].sort((a, b) => (a.startedAt as string).localeCompare(b.startedAt as string) || a.jobId - b.jobId);
+      expect(byStart.map((j) => j.jobId)).toEqual(ids);
+      for (let i = 1; i < byStart.length; i++) expect((byStart[i - 1].finishedAt as string) <= (byStart[i].startedAt as string)).toBe(true);
+      break;
+    }
+    await sleep(100);
+  }
+  expect(sawWaiting).toBe(true);
+});
+
+test('AC-19 完了・失敗した処理の受付・開始・終了の日時が、この順に並ぶ', async () => {
+  const jobs = (await (await api.get('/api/jobs')).json()) as JobView[];
+  const done = jobs.filter((j) => j.status === '完了' || j.status === '失敗');
+  expect(done.length).toBeGreaterThan(5);
+  for (const j of done) {
+    expect(j.createdAt <= (j.startedAt as string), `${j.jobId}`).toBe(true);
+    expect((j.startedAt as string) <= (j.finishedAt as string), `${j.jobId}`).toBe(true);
+  }
+});
+
+test('AC-17 評価の実行中に質問すると回答が返り、文書の削除は 422 と MSG-E07 で断られる', async () => {
+  const { jobId } = await (await api.post('/api/pipelines/flat_md/evaluations', { data: {} })).json();
+  for (let i = 0; i < 100 && (await job(api, jobId)).status !== '実行中'; i++) await sleep(50);
+  expect((await job(api, jobId)).status).toBe('実行中');
+  const a = await askOk('flat_500', '社用車を借りられる期間は？');
+  expect(a.answer.length).toBeGreaterThan(0);
+  const r = await api.delete(`/api/documents/${encodeURIComponent('corpus/引継ぎメモ_東京工場.txt')}`);
+  expect(r.status()).toBe(422);
+  expect(await errorOf(r)).toBe('処理の実行中・待ちがあるあいだは、文書を削除できません。処理ステータスのタブで終わるのを待ってください。');
+  await waitIdle(api);
+});
+
+test('AC-11 md_filter を md_1000 で評価すると、flat_md を md_1000 で使った結果と比べ、未評価なら「前提が未評価」', async () => {
+  const r = await api.post('/api/collections', { data: { load: 'converted', split: 'heading', size: 1000, meta: true, fts: true } });
+  expect(r.status(), await r.text()).toBe(202);
+  await waitIdle(api);
+  await evaluate('md_filter', 'md_1000');
+  const v = (await (await api.get('/api/pipelines/md_filter/evaluation?collectionId=md_1000')).json()) as EvaluationView;
+  expect(v.baseKey).toEqual({ pipelineId: 'flat_md', collectionId: 'md_1000' });
+  expect(v.baseState).toBe('未評価');
+  expect(v.kpis.slice(1).every((k) => k.note === '前提が未評価' && k.delta === null)).toBe(true);
+  await evaluate('flat_md', 'md_1000');
+  const v2 = (await (await api.get('/api/pipelines/md_filter/evaluation?collectionId=md_1000')).json()) as EvaluationView;
+  expect(v2.baseState).toBe('評価済み');
+  expect(v2.kpis[1].delta?.text).toMatch(/^前提との差 /);
+  // 既定のコレクション（md_500）の flat_md の結果とは比べない
+  const flatMdDefault = (await (await api.get('/api/pipelines/flat_md/evaluation')).json()) as EvaluationView;
+  expect(flatMdDefault.collectionId).toBe('md_500');
+});
+
+test('AC-63 チャンク約 2,000 件・評価の実行 50 回のデータで、一覧の表示と処理の受付がそれぞれ 1 秒以内', async () => {
+  // 評価の実行を 50 回分に増やす（大量のデータはテストの中で作る。docs/implementation.md 5.5）
+  const add = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)});
+    const n = d.prepare('select count(*) c from eval_runs').get().c;
+    const src = d.prepare("select * from eval_runs where status = '完了' order by run_id desc limit 1").get();
+    const results = d.prepare('select * from eval_results where run_id = ?').all(src.run_id);
+    const jobMax = () => d.prepare('select max(job_id) m from jobs').get().m;
+    d.transaction(() => {
+      for (let i = n; i < 50; i++) {
+        const jid = jobMax() + 1;
+        d.prepare("insert into jobs (job_id, kind, target, pipeline_id, collection_id, status, done, total, message, created_at, started_at, finished_at) values (?, '評価', ?, ?, ?, '完了', 48, 48, '', ?, ?, ?)").run(jid, src.pipeline_id, src.pipeline_id, src.collection_id, src.started_at, src.started_at, src.finished_at);
+        const rid = d.prepare('select max(run_id) m from eval_runs').get().m + 1;
+        d.prepare('insert into eval_runs select ? as run_id, pipeline_id, collection_id, ? as job_id, status, corpus_digest, llm_model, started_at, finished_at, accuracy, basic_accuracy, recall, mrr, faithfulness, avg_latency_sec, avg_llm_calls, avg_tokens from eval_runs where run_id = ?').run(rid, jid, src.run_id);
+        const ins = d.prepare('insert into eval_results select ? as run_id, question_id, category, is_basic, correct, reason, recall, reciprocal_rank, faithfulness, latency_sec, llm_calls, tokens, answer, sources_json from eval_results where run_id = ? and question_id = ?');
+        for (const r of results) ins.run(rid, src.run_id, r.question_id);
+      }
+    })();
+    console.log(JSON.stringify({ runs: d.prepare('select count(*) c from eval_runs').get().c, chunks: d.prepare("select count(*) c from nodes").get().c }));
+  `], { encoding: 'utf8' });
+  expect(add.status, add.stderr).toBe(0);
+  const info = JSON.parse(add.stdout.trim().split('\n').pop() as string);
+  expect(info.runs).toBeGreaterThanOrEqual(50);
+  expect(info.chunks).toBeGreaterThanOrEqual(2000);
+  const timed = async (f: () => Promise<{ status(): number }>, okStatus: number) => {
+    const t = Date.now();
+    const r = await f();
+    const ms = Date.now() - t;
+    expect(r.status()).toBe(okStatus);
+    return ms;
+  };
+  const gets = ['/api/status', '/api/documents', '/api/pipelines', '/api/pipelines/flat_500', '/api/pipelines/flat_500/evaluation', '/api/comparison', '/api/jobs', '/api/collections', '/api/collections/chunk-counts', '/api/stores', '/api/stores/SQLite3/nodes'];
+  for (const g of gets) expect(await timed(() => api.get(g), 200), g).toBeLessThan(1000);
+  expect(await timed(() => api.post('/api/pipelines/flat_500/evaluations', { data: {} }), 202)).toBeLessThan(1000);
+  expect(await timed(() => api.post('/api/collections/flat_200/rebuild'), 202)).toBeLessThan(1000);
+  await waitIdle(api);
+});
+
+test('AC-06 投入・削除・評価の前後で、文書と評価の質問セットの内容が変わらない', async () => {
+  expect(hashDir(MAIN.corpus)).toEqual(corpusHashes);
+  expect(hashDir(path.dirname(MAIN.evalPath))['golden_set.csv']).toBe(evalHash);
+  // data/ 本体とも一致する
+  expect(hashDir(path.join(ROOT, 'data', 'corpus'))).toEqual(corpusHashes);
+});
+
+test('AC-65 バックエンドと Chroma は 127.0.0.1 でだけ待ち受けている', async () => {
+  const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => (i as os.NetworkInterfaceInfo).address);
+  test.skip(ips.length === 0, '127.0.0.1 以外の IPv4 アドレスがないため確かめられない');
+  expect((await fetch('http://127.0.0.1:3001/api/status')).ok).toBe(true);
+  for (const ip of ips) {
+    for (const port of [3001, 8001]) {
+      const ok = await fetch(`http://${ip}:${port}/`, { signal: AbortSignal.timeout(3000) }).then(() => true, () => false);
+      expect(ok, `${ip}:${port}`).toBe(false);
+    }
+  }
+});
+
+test('AC-66 投入・質問・評価を行っても、ログに質問の文・根拠の抜粋・API キーが出ない', async () => {
+  const log = fs.readFileSync(MAIN.log, 'utf8');
+  expect(log.length).toBeGreaterThan(0);
+  expect(log).toContain('/api/pipelines/flat_500/ask');
+  for (const s of ['ノートPCをなくしたら最初に何をする', '社用車を借りられる期間', 'NG-LG-0017', FAKE_SECRET, 'DO-NOT-LEAK', '高橋美咲', '情報システム課に電話']) {
+    expect(log, s).not.toContain(s);
+  }
+});
+
+test.describe('別の構成で起動するもの', () => {
+  test('AC-02 モデル不一致のコレクションは、質問・評価・切り替え・投入が 422 と MSG-E12 で断られる／AC-53 再計算で解消する', async () => {
+    const s = await new Stack('mismatch-api', 3201, 8201).start({ EMBEDDING_MODEL: 'text-embedding-3-large' });
+    try {
+      expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
+      await waitIdle(s.api);
+      expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      await s.restartBackend();
+      expect((await s.api.post('/api/collections/flat_200/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      expect((await s.api.put('/api/settings/active-pipeline', { data: { pipelineId: 'flat_200', collectionId: 'flat_200' } })).status()).toBe(200);
+      const msg = 'コレクション「flat_500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
+      const st = (await (await s.api.get('/api/status')).json()) as StatusView;
+      expect(st.mismatches.map((m) => m.message)).toEqual([msg]);
+      const rows = (await (await s.api.get('/api/pipelines')).json()) as PipelineRowView[];
+      expect(rows.find((r) => r.pipelineId === 'flat_500')?.readiness).toBe('モデル不一致');
+      const detail = (await (await s.api.get('/api/pipelines/flat_500')).json()) as PipelineDetailView;
+      expect(detail.blockedReason).toBe(msg);
+      fs.writeFileSync(path.join(s.dir, 'corpus', '新しいお知らせ.txt'), '新しいお知らせ\n総務課\n\nテストで足した文書です。\n');
+      for (const r of [
+        await s.api.post('/api/pipelines/flat_500/ask', { data: { question: '貸出期間は？' } }),
+        await s.api.post('/api/pipelines/flat_500/evaluations', { data: {} }),
+        await s.api.put('/api/settings/active-pipeline', { data: { pipelineId: 'flat_500', collectionId: 'flat_500' } }),
+        await s.api.post('/api/documents/ingest'),
+      ]) {
+        expect(r.status()).toBe(422);
+        expect(await errorOf(r)).toBe(msg);
+      }
+      // AC-53 再計算で作り直すと、保存件数と作成日時が更新され、準備済みになる
+      const before = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((c) => c.collectionId === 'flat_500');
+      const builtAtFull = async () => { const t = (await (await s.api.get('/api/stores/SQLite3/collections')).json()) as StoreContentView; return t.data.find((r) => r[t.columns.indexOf('collection_id')] === 'flat_500')?.[t.columns.indexOf('built_at')]; };
+      const fullBefore = await builtAtFull();
+      expect(before?.readiness).toBe('モデル不一致');
+      expect(before?.recordedModel).toBe('text-embedding-3-large');
+      await sleep(1100);
+      expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      const after = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((c) => c.collectionId === 'flat_500');
+      expect(after?.readiness).toBe('準備済み');
+      expect(await builtAtFull()).not.toBe(fullBefore);
+      expect(after?.count).toBeGreaterThan(0);
+      expect(((await (await s.api.get('/api/status')).json()) as StatusView).mismatches).toEqual([]);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test('AC-56 LLM の呼び出しが失敗した処理は「失敗」になり、エラーに MSG-E41 の文が出る／AC-64 投入の途中で失敗すると、投入の前のままになる', async () => {
+    const s = await new Stack('fail-api', 3202, 8202).start();
+    try {
+      expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
+      await waitIdle(s.api);
+      for (const c of ['flat_500', 'files_500']) expect((await s.api.post(`/api/collections/${c}/rebuild`)).status()).toBe(202);
+      await waitIdle(s.api);
+      const del = ['引継ぎメモ_東京工場.txt', '引継ぎメモ_名古屋物流センター.txt'];
+      for (const n of del) expect((await s.api.delete(`/api/documents/${encodeURIComponent(`corpus/${n}`)}`)).status()).toBe(200);
+      const countsBefore = await (await s.api.get('/api/collections/chunk-counts')).json();
+      const collBefore = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.map((c) => [c.collectionId, c.count]);
+
+      // 3 回目までの呼び出しは通し、その後を失敗させる（2 文書 × 2 コレクションの途中で失敗する）
+      await s.restartBackend({ FAKE_FAIL_AFTER: '3' });
+      const { jobId } = await (await s.api.post('/api/documents/ingest')).json();
+      await waitIdle(s.api);
+      const j = await job(s.api, jobId);
+      expect(j.status).toBe('失敗');
+      expect(j.message).toBe('埋め込みの呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
+      const d = await documents(s.api);
+      for (const n of del) expect(d.documents.find((x) => x.name === n)?.status).toBe('未利用');
+      expect(await (await s.api.get('/api/collections/chunk-counts')).json()).toEqual(countsBefore);
+      expect(((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.map((c) => [c.collectionId, c.count])).toEqual(collBefore);
+
+      // 埋め込み 1 回（質問）は通り、次の LLM の呼び出し（回答）で失敗する
+      await s.restartBackend({ FAKE_FAIL_AFTER: '1' });
+      const ev = await (await s.api.post('/api/pipelines/flat_500/evaluations', { data: {} })).json();
+      await waitIdle(s.api);
+      const e = await job(s.api, ev.jobId);
+      expect(e.status).toBe('失敗');
+      expect(e.message).toBe('LLM の呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
+      const jobsView = (await (await s.api.get(`/api/jobs?kind=${encodeURIComponent('評価')}`)).json()) as JobView[];
+      expect(jobsView.map((x) => x.jobId)).toEqual([ev.jobId]);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test('AC-72 npm run setup に標準入力で 2 つのキーを渡すと .env に書かれ、出力にキーの値が出ない', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eir-setup-'));
+    const envPath = path.join(dir, '.env');
+    const keyA = 'sk-ant-setup-SECRET-1111';
+    const keyO = 'sk-openai-setup-SECRET-2222';
+    const r = spawnSync('npm', ['run', '--silent', 'setup'], { cwd: ROOT, input: `${keyA}\n${keyO}\n`, encoding: 'utf8', env: { ...process.env, ENV_PATH: envPath, SETUP_SKIP_CHECK: '1' } });
+    expect(r.status, r.stderr).toBe(0);
+    const env = fs.readFileSync(envPath, 'utf8');
+    expect(env).toMatch(new RegExp(`^ANTHROPIC_API_KEY=${keyA}$`, 'm'));
+    expect(env).toMatch(new RegExp(`^OPENAI_API_KEY=${keyO}$`, 'm'));
+    expect(r.stdout + r.stderr).not.toContain('SECRET');
+    // 2 回目に Enter だけを渡すと、前の値をそのまま使う
+    const r2 = spawnSync('npm', ['run', '--silent', 'setup'], { cwd: ROOT, input: '\n\n', encoding: 'utf8', env: { ...process.env, ENV_PATH: envPath, SETUP_SKIP_CHECK: '1' } });
+    expect(r2.status).toBe(0);
+    expect(fs.readFileSync(envPath, 'utf8')).toContain(`ANTHROPIC_API_KEY=${keyA}`);
+    expect(r2.stdout + r2.stderr).not.toContain('SECRET');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

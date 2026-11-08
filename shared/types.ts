@@ -1,0 +1,130 @@
+// 画面と API の共通の型。正本は docs/design-data-model.md「4.3. 型定義」。型だけを置く。
+// ===== 保存するデータの 1 件に対応する型（キーは 4.2. の「キー」） =====
+export type DocType = 'txt' | 'docx' | 'xlsx' | 'pptx' | 'pdf';
+export type DocumentStatus = '使用中' | '更新あり' | '未利用';
+export type JobKind = '投入' | '作成' | '再計算' | '評価';
+export type JobStatus = '待ち' | '実行中' | '完了' | '失敗';
+export type LoadMode = 'txt' | 'converted';
+export type SplitMode = 'para' | 'heading' | 'pc' | 'tree' | 'raptor' | 'graph' | 'table' | 'none';
+export type ChunkSize = 200 | 500 | 1000 | 1500;
+export type CollectionKind = 'chroma' | 'fts5' | 'docstore' | 'chroma_docstore' | 'sqlite_tables' | 'chroma_sqlite';
+export type NodeKind = 'chunk' | 'parent' | 'leaf' | 'section' | 'chapter' | 'summary' | 'representation' | 'community';
+export type Readiness = '準備済み' | 'コレクション未作成' | 'モデル不一致';
+export type QuestionCategory =
+  | 'A 手順' | 'B 条件・例外' | 'C 版・時点' | 'D 広さの違い' | 'E 言い換え' | 'F 表の読み取り'
+  | 'G 番号・名前' | 'H 表の条件検索' | 'I 横断のまとめ' | 'J 関係' | 'K 未記載' | 'L 食い違い';
+
+export interface DocumentRecord {
+  docId: string; docType: DocType; title: string; sha256: string | null; ingestedAt: string | null;
+  convertedPath: string | null; effectiveFrom: string | null; effectiveTo: string | null;
+}
+export interface CollectionRecord {
+  collectionId: string; kind: CollectionKind; loadMode: LoadMode; splitMode: SplitMode; chunkSize: ChunkSize | null;
+  hasMeta: boolean; ftsCollectionId: string | null; baseCollectionId: string | null; isBuiltin: boolean;
+  embeddingProvider: string | null; embeddingModel: string | null; dimensions: number | null; builtAt: string | null; createdAt: string;
+}
+export interface NodeRecord {
+  nodeId: string; collectionId: string; docId: string | null; kind: NodeKind; text: string;
+  startPos: number | null; endPos: number | null; headingPath: string; parentId: string | null; level: number;
+  effectiveFrom: string | null; effectiveTo: string | null; repKind: 'summary' | 'question' | 'table' | null;
+}
+export type LlmModel = 'claude-haiku-5-5' | 'claude-sonnet-5-5' | 'claude-opus-5-5';
+export interface SettingRecord { key: 'active_pipeline' | 'llm_model'; value: string }
+export interface JobRecord {
+  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; status: JobStatus;
+  done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
+}
+export interface EvalRunRecord {
+  runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
+  startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
+  mrr: number | null; faithfulness: number | null; avgLatencySec: number | null; avgLlmCalls: number | null; avgTokens: number | null;
+}
+export interface EvalResultRecord {
+  runId: number; questionId: string; category: QuestionCategory; isBasic: boolean; correct: boolean; reason: string;
+  recall: number | null; reciprocalRank: number | null; faithfulness: number; latencySec: number; llmCalls: number; tokens: number;
+  answer: string; sourcesJson: string;
+}
+export interface XlTableRecord { tableName: string; docId: string; sheetName: string; columnsJson: string; rowCount: number }
+export interface GraphEntityRecord { entityId: number; name: string; type: '文書' | '手続き' | '様式' | '部署' | '業者' | '備品'; description: string; communityId: number | null }
+export interface GraphRelationRecord { relationId: number; sourceId: number; targetId: number; relation: string; nodeId: string | null }
+export interface GraphCommunityRecord { communityId: number; level: number; summary: string }
+
+// ===== 画面に返す型（名称と計算で求める値を足したもの。〇〇View） =====
+export interface PipelineKey { pipelineId: string; collectionId: string }
+export interface ActivePipelineView extends PipelineKey { name: string }
+export interface MismatchView { collectionId: string; recordedModel: string; recordedDimensions: number; message: string }
+export interface StatusView {
+  llmModel: LlmModel; llmModels: LlmModel[];
+  activePipeline: ActivePipelineView; embeddingProvider: string; embeddingModel: string; embeddingDimensions: number;
+  mismatches: MismatchView[]; runningJob: JobView | null; hasPendingJobs: boolean;
+}
+export interface ConnectionCheckResult { embedding: 'OK' | '失敗'; llm: 'OK' | '失敗'; error: string | null }
+export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
+export interface DocumentListView { summary: { total: number; inUse: number; updated: number; unused: number }; documents: DocumentView[] }
+export interface StageCell { value: string; changed: boolean }
+export interface CollectionOption { collectionId: string; label: string; disabled: boolean; reason: string | null }
+export interface PipelineRowView extends PipelineKey {
+  no: string; name: string; isActive: boolean; canSelectCollection: boolean; collectionOptions: CollectionOption[];
+  load: StageCell; split: StageCell; index: StageCell; route: StageCell; search: StageCell;
+  baseId: string | null; readiness: Readiness; accuracy: number | null;
+}
+export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' | 'モデル不一致' }
+export interface PipelineDetailView extends PipelineRowView {
+  description: string; ancestors: string[]; neededCollections: NeededCollectionView[]; canUse: boolean; blockedReason: string | null;
+}
+export interface SourceView { rank: number; docId: string | null; docName: string; headingPath: string; excerpt: string; score: number }
+export interface AskResult extends PipelineKey {
+  answer: string; isNoInfo: boolean; route: string | null; sources: SourceView[];
+  latencySec: number; llmCalls: number; tokens: number; headingNote: string;
+}
+export interface Delta { text: string; tone: 'good' | 'bad' | 'none' }
+export interface KpiView { label: string; value: string; delta: Delta | null; note: string }
+export interface TypeCompareRow { category: QuestionCategory | '全体（根拠の取得率）'; base: string; current: string; currentHigher: boolean; delta: Delta }
+export interface RunView { runId: number; at: string; llmModel: LlmModel; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
+export interface QuestionResultView {
+  questionId: string; category: QuestionCategory; question: string; correct: boolean; baseCorrect: boolean | null;
+  change: '改善' | '悪化' | '変化なし' | '—'; reason: string;
+}
+export interface EvaluationView extends PipelineKey {
+  name: string; baseKey: PipelineKey | null; baseState: 'なし' | '未評価' | '評価済み';
+  kpis: KpiView[]; typeCompare: TypeCompareRow[]; runs: RunView[]; questions: QuestionResultView[];
+}
+export interface ComparisonRow extends PipelineKey {
+  no: string; name: string; isActive: boolean; accuracy: number; basicAccuracy: number; recall: number; mrr: number;
+  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel;
+}
+export interface CompareCell { value: string; best: boolean }
+export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[] }
+export interface ComparisonView {
+  all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number })[];
+  table: CompareTableRow[]; chart: { category: QuestionCategory; values: number[] }[];
+}
+export interface JobView extends JobRecord { progressPct: number }
+export interface CollectionView {
+  collectionId: string; kindLabel: string; usedBy: string[]; count: number | null; countNote: string;
+  readiness: '準備済み' | '未作成' | 'モデル不一致'; recordedModel: string | null; recordedDimensions: number | null;
+  builtAt: string | null; canView: boolean;
+}
+export interface CollectionListView {
+  embedding: { provider: string; model: string; dimensions: number }; collections: CollectionView[];
+  nodeKinds: { kind: NodeKind; count: number }[];
+}
+export interface CollectionPreview { name: string; ftsName: string | null; error: string | null }
+export interface ChunkCountView { columns: string[]; totals: number[]; rows: { docId: string; name: string; docType: DocType; counts: (number | null)[] }[] }
+export interface StoreItemView { store: string; kind: string; name: string; rows: number | null; disabled: boolean }
+export interface StoreTreeView { stores: { store: string; path: string; groups: { label: string; items: StoreItemView[] }[] }[] }
+export interface StoreContentView {
+  store: string; kind: string; name: string; rows: number; description: string;
+  meta: { key: string; value: string }[]; columns: string[]; data: string[][];
+}
+
+// ===== 画面から送る型（〇〇Input） =====
+export interface AskInput { question: string; collectionId?: string }
+export interface EvaluationInput { collectionId?: string }
+export interface ActivePipelineInput { pipelineId: string; collectionId: string }
+export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean }
+
+// ===== 共通（処理の受付・エラーの本文 ApiErrorBody など） =====
+export interface JobAccepted { jobId: number; collectionId?: string }
+export interface ApiErrorBody { error: string; details?: string[] }
+export interface LlmModelInput { llmModel: LlmModel }

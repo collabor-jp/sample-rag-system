@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import type { ChunkCountView, ChunkSize, CollectionInput, CollectionListView, CollectionPreview, CollectionView, JobAccepted, LoadMode } from '../../../shared/types';
+import { api, qs } from '../api';
+import { Pill, Segment, readyCls } from '../components/ui';
+import type { Ctx } from '../ctx';
+import { dt } from '../format';
+
+/** コレクションを SC-05 のどの項目で開くか（docs/design-features.md SC-05 のツリー） */
+function storeOf(c: CollectionView): { store: string; name: string } {
+  if (c.kindLabel.includes('FTS5')) return { store: 'SQLite3', name: c.collectionId };
+  if (c.kindLabel.startsWith('文書ストア')) return { store: 'SQLite3', name: 'nodes' };
+  if (c.kindLabel.startsWith('SQLite3 のテーブル')) return { store: 'SQLite3', name: 'xl_tables' };
+  return { store: 'Chroma', name: c.collectionId };
+}
+
+/** SC-06 コレクション（Main.dc.html 173〜256 行） */
+export function CollectionScreen({ ctx }: { ctx: Ctx }) {
+  const [sub, setSub] = useState<'coll' | 'chunks'>('coll');
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Segment label="コレクション" items={[['coll', '一覧'], ['chunks', 'チャンク数']]} value={sub} onChange={setSub} testId="coll-seg" />
+      {sub === 'coll' ? <CollList ctx={ctx} /> : <ChunkCounts ctx={ctx} />}
+    </section>
+  );
+}
+
+function CollList({ ctx }: { ctx: Ctx }) {
+  const [list, setList] = useState<CollectionListView | null>(null);
+  const [form, setForm] = useState<CollectionInput>({ load: 'converted', split: 'heading', size: 1500, meta: true, fts: true });
+  const [preview, setPreview] = useState<CollectionPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => { try { setList(await api.get<CollectionListView>('/api/collections')); } catch (e) { ctx.err(e); } };
+  useEffect(() => { void load(); }, [ctx.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const heading = form.split === 'heading';
+    api.get<CollectionPreview>(`/api/collections/preview${qs({ load: form.load, split: form.split, size: form.size, meta: heading && form.meta, fts: heading && form.fts })}`)
+      .then(setPreview).catch(ctx.err);
+  }, [form, list]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const accepted = () => { ctx.ok('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。'); ctx.refreshStatus(); };
+  const create = async () => {
+    setBusy(true);
+    const heading = form.split === 'heading';
+    try { await api.post<JobAccepted>('/api/collections', { ...form, meta: heading && form.meta, fts: heading && form.fts }); accepted(); await load(); }
+    catch (e) { ctx.err(e); } finally { setBusy(false); }
+  };
+  const rebuild = async (id: string) => {
+    setBusy(true);
+    try { await api.post<JobAccepted>(`/api/collections/${encodeURIComponent(id)}/rebuild`); accepted(); }
+    catch (e) { ctx.err(e); } finally { setBusy(false); }
+  };
+
+  const heading = form.split === 'heading';
+  const e = list?.embedding;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '12px 24px' }}>
+        <div style={{ marginRight: 'auto' }}>
+          <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>コレクション</h2>
+          <p style={{ margin: 0, fontSize: 13, color: '#55585F', lineHeight: 1.6 }}>文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。</p>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 }}>
+          <span className="lbl">埋め込みの設定（.env）</span>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
+        </div>
+      </div>
+      <div className="card" style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'flex-end' }}>
+        <h3 style={{ margin: 0, fontSize: 15, flex: '1 0 100%' }}>コレクションを追加</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="nc-load">読み込み</label>
+          <select id="nc-load" className="field" style={{ minHeight: 40 }} value={form.load} onChange={(ev) => setForm({ ...form, load: ev.target.value as LoadMode })} data-testid="coll-add-load">
+            <option value="txt">txt のみ</option><option value="converted">txt＋Markdown 変換</option></select></div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="nc-split">分割</label>
+          <select id="nc-split" className="field" style={{ minHeight: 40 }} value={form.split} onChange={(ev) => setForm({ ...form, split: ev.target.value as 'para' | 'heading' })} data-testid="coll-add-split">
+            <option value="para">段落優先</option><option value="heading">見出しで節＋見出しのパス</option></select></div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="nc-size">大きさ</label>
+          <select id="nc-size" className="field" style={{ minHeight: 40 }} value={form.size} onChange={(ev) => setForm({ ...form, size: Number(ev.target.value) as ChunkSize })} data-testid="coll-add-size">
+            <option value={200}>200 字</option><option value={500}>500 字</option><option value={1000}>1,000 字</option><option value={1500}>1,500 字</option></select></div>
+        {heading && (
+          <>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, minHeight: 40, cursor: 'pointer' }}><input type="checkbox" checked={form.meta} onChange={() => setForm({ ...form, meta: !form.meta })} style={{ width: 18, height: 18 }} data-testid="coll-add-meta" />施行日のメタデータ</label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, minHeight: 40, cursor: 'pointer' }}><input type="checkbox" checked={form.fts} onChange={() => setForm({ ...form, fts: !form.fts })} style={{ width: 18, height: 18 }} data-testid="coll-add-fts" />キーワード検索用（FTS5）</label>
+          </>
+        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginLeft: 'auto', alignItems: 'flex-end' }}>
+          <span style={{ fontSize: 12, color: '#55585F' }}>名前 <strong className="mono" style={{ color: '#1B1C1E' }} data-testid="coll-add-name">{preview ? `${preview.name}${preview.ftsName ? `（＋${preview.ftsName}）` : ''}` : '—'}</strong></span>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !preview || !!preview.error} onClick={() => { void create(); }} data-testid="coll-create">作成する</button>
+        </div>
+        {preview?.error && <p style={{ margin: 0, flex: '1 0 100%', fontSize: 12, color: '#8E1C16' }} data-testid="coll-add-error">{preview.error}</p>}
+      </div>
+      <p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+      <div className="card tblbox">
+        <table className="tbl">
+          <thead><tr><th>コレクション</th><th>種類</th><th>使うパイプライン</th><th className="num">保存件数</th><th>準備</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
+          <tbody>
+            {(list?.collections ?? []).map((c) => {
+              const made = c.builtAt !== null;
+              return (
+                <tr key={c.collectionId} className={made ? '' : 'row-mute'} data-testid={`coll-row-${c.collectionId}`} data-ready={c.readiness}>
+                  <td className="mono"><strong>{c.collectionId}</strong></td>
+                  <td style={{ color: '#55585F' }}>{c.kindLabel}</td>
+                  <td className="mono" style={{ color: '#55585F', whiteSpace: 'normal', maxWidth: 260 }}>{c.usedBy.join('、') || '—'}</td>
+                  <td className="num" style={{ fontWeight: 700 }} data-testid="coll-count">{c.count === null ? '—' : `${c.count.toLocaleString('ja-JP')}${c.countNote}`}</td>
+                  <td><Pill cls={readyCls(c.readiness)}>{c.readiness}</Pill>
+                    {c.readiness === 'モデル不一致' && <><br /><span className="mono" style={{ display: 'inline-block', marginTop: 6, color: '#8E1C16' }}>記録: {c.recordedModel} · {c.recordedDimensions} 次元</span></>}</td>
+                  <td className="mono">{dt(c.builtAt)}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>中身を見る</button>}
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void rebuild(c.collectionId); }}
+                      aria-label={`${c.collectionId} を${made ? '再計算' : '作成'}`} data-testid={`coll-rebuild-${c.collectionId}`}>{made ? '再計算' : '作成'}</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="card" style={{ padding: '16px 20px', display: 'flex', flexWrap: 'wrap', gap: '8px 32px', alignItems: 'baseline' }}>
+        <div style={{ marginRight: 'auto' }}><h3 style={{ margin: '0 0 4px', fontSize: 15 }}>文書ストアの件数</h3><p style={{ margin: 0, fontSize: 12, color: '#55585F' }}>SQLite3 の nodes テーブル、種類ごとの件数。chunk は、ベクトルのコレクションの保存件数を足した値と一致します。</p></div>
+        {(list?.nodeKinds ?? []).map((k) => <div key={k.kind} style={{ display: 'flex', gap: 10, alignItems: 'baseline' }} data-testid={`node-kind-${k.kind}`}><span className="mono">{k.kind}</span><span className="num" style={{ fontSize: 22, fontWeight: 700 }}>{k.count.toLocaleString('ja-JP')}</span></div>)}
+      </div>
+    </div>
+  );
+}
+
+function ChunkCounts({ ctx }: { ctx: Ctx }) {
+  const [cc, setCc] = useState<ChunkCountView | null>(null);
+  useEffect(() => { api.get<ChunkCountView>('/api/collections/chunk-counts').then(setCc).catch(ctx.err); }, [ctx.tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div>
+        <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>チャンク数</h2>
+        <p style={{ margin: 0, fontSize: 13, color: '#55585F', lineHeight: 1.6 }}>文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。</p>
+      </div>
+      <div className="card tblbox">
+        <table className="tbl" data-testid="chunk-table">
+          <thead><tr><th>文書</th><th>形式</th>{(cc?.columns ?? []).map((c) => <th key={c} className="num mono">{c}</th>)}</tr></thead>
+          <tbody>
+            <tr data-testid="chunk-total"><td style={{ fontWeight: 700 }}>合計</td><td />{(cc?.totals ?? []).map((v, i) => <td key={i} className="num" style={{ fontWeight: 700, background: '#FAFAF8' }}>{v.toLocaleString('ja-JP')}</td>)}</tr>
+            {(cc?.rows ?? []).map((r) => (
+              <tr key={r.docId} data-testid="chunk-row" data-doc={r.name}>
+                <td style={{ fontWeight: 500, minWidth: 260 }}>{r.name}</td><td><span className="mono">{r.docType}</span></td>
+                {r.counts.map((v, i) => <td key={i} className={v ? 'num' : 'num dzero'}>{v ? v.toLocaleString('ja-JP') : '—'}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

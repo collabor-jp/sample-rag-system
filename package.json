@@ -1,0 +1,14 @@
+{
+  "name": "equipment_inventory_rag",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "chroma": "chroma run --host 127.0.0.1 --port 8000 --path data/vectordb",
+    "test": "playwright test",
+    "setup": "backend/node_modules/.bin/tsx backend/src/setup.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "chromadb": "3.5.0"
+  }
+}

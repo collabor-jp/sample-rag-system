@@ -1,0 +1,500 @@
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import type { CollectionListView, ComparisonView, EvaluationView, JobView, StatusView } from '../shared/types';
+import { buildAll, documents, sleep, Stack, waitIdle } from './helpers';
+
+// 画面のテストは 1 つの一時のデータを、上から順に使う
+test.describe.configure({ mode: 'default' });
+
+let api: APIRequestContext;
+const footer = (page: Page) => page.getByTestId('footer-message');
+const tab = (page: Page, k: string) => page.getByTestId(`tab-${k}`).click();
+
+async function evaluateApi(pipelineId: string, collectionId?: string) {
+  const r = await api.post(`/api/pipelines/${pipelineId}/evaluations`, { data: collectionId ? { collectionId } : {} });
+  expect(r.status(), await r.text()).toBe(202);
+  await waitIdle(api);
+}
+
+test.beforeAll(async ({ playwright }) => {
+  api = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:3001' });
+  // ui.spec だけを動かしたときにも、文書とコレクションがそろっているようにする
+  const d = await documents(api);
+  if (d.summary.inUse + d.summary.updated < 30) {
+    await api.post('/api/documents/ingest');
+    await waitIdle(api);
+  }
+  await buildAll(api);
+  // 比べるパイプラインを 7 つ以上にする（AC-37）
+  const cmp = (await (await api.get('/api/comparison')).json()) as ComparisonView;
+  const have = new Set(cmp.all.map((r) => `${r.pipelineId}:${r.collectionId}`));
+  for (const [p, c] of [['flat_500', 'flat_500'], ['flat_200', 'flat_200'], ['flat_1500', 'flat_1500'], ['flat_files', 'files_500'], ['flat_md', 'md_500'], ['md_filter', 'md_500'], ['parent_child', 'pc_child']]) {
+    if (!have.has(`${p}:${c}`)) await evaluateApi(p);
+  }
+});
+test.afterAll(async () => { await api.dispose(); });
+
+test('AC-22 data/corpus の 30 文書が一覧に出て、件数のカードの合計が「文書」と一致する', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('tab-data')).toHaveClass(/tab-on/);
+  await expect(page.getByTestId('doc-row')).toHaveCount(30);
+  const n = async (l: string) => Number(await page.getByTestId(`summary-${l}`).innerText());
+  expect(await n('文書')).toBe(30);
+  expect((await n('使用中')) + (await n('更新あり')) + (await n('未利用'))).toBe(30);
+  const first = page.getByTestId('doc-row').first();
+  await expect(first).toContainText('txt');
+  await expect(first).toContainText('不要');
+});
+
+test('AC-26 ［削除する］でチャンクが消えて「未利用」になり、［キャンセル］では何も変わらず、未利用の［削除］は押せない／AC-61 投入の受付と完了のメッセージがフッターに 1 件だけ出る', async ({ page }) => {
+  const name = 'お知らせ_購入の承認権限の変更.txt';
+  await page.goto('/');
+  const row = page.locator(`[data-testid="doc-row"][data-doc="${name}"]`);
+  await expect(row).toContainText('使用中');
+  await row.getByTestId('doc-delete').click();
+  await expect(page.getByRole('dialog')).toContainText(`「${name}」のチャンクを、すべてのコレクションから削除します。data/corpus/ のファイルは消えません。`);
+  await page.getByTestId('cancel-delete').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row).toContainText('使用中');
+  await row.getByTestId('doc-delete').click();
+  await page.getByTestId('confirm-delete').click();
+  await expect(footer(page)).toHaveText(`「${name}」を、すべてのコレクションから削除しました。`);
+  await expect(footer(page)).toHaveAttribute('data-kind', 'ok');
+  await expect(row).toContainText('未利用');
+  await expect(row.getByTestId('doc-delete')).toBeDisabled();
+  const cc = await (await api.get('/api/collections/chunk-counts')).json() as { rows: { name: string; counts: (number | null)[] }[] };
+  expect(cc.rows.find((r) => r.name === name)?.counts.every((c) => !c)).toBe(true);
+  // AC-61：投入を受け付けると MSG-01、完了すると MSG-11
+  await page.getByTestId('ingest-button').click();
+  await expect(footer(page)).toHaveText('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+  await expect(footer(page)).toHaveText('投入が完了しました（1 件 × すべてのコレクション）。', { timeout: 120_000 });
+  await expect(row).toContainText('使用中');
+  await expect(footer(page)).toHaveCount(1);
+});
+
+test('AC-52 コレクションを追加すると名前が「md_1500（＋md_1500_fts）」と出て、作成の完了後に md_filter で選べる', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'coll');
+  await page.getByTestId('coll-add-load').selectOption('converted');
+  await page.getByTestId('coll-add-split').selectOption('heading');
+  await page.getByTestId('coll-add-size').selectOption('1500');
+  await expect(page.getByTestId('coll-add-meta')).toBeChecked();
+  await expect(page.getByTestId('coll-add-fts')).toBeChecked();
+  await expect(page.getByTestId('coll-add-name')).toHaveText('md_1500（＋md_1500_fts）');
+  await page.getByTestId('coll-create').click();
+  await expect(footer(page)).toHaveText('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+  await expect(footer(page)).toHaveText('コレクション「md_1500」の作成が完了しました。', { timeout: 120_000 });
+  await tab(page, 'method');
+  const opt = page.getByTestId('collection-select-md_filter').locator('option[value="md_1500"]');
+  await expect(opt).toBeEnabled();
+  // 同じ設定はもう作れない（画面の表示）
+  await tab(page, 'coll');
+  await page.getByTestId('coll-add-size').selectOption('1500');
+  await expect(page.getByTestId('coll-add-error')).toHaveText('「md_1500」はすでにあります。');
+  await expect(page.getByTestId('coll-create')).toBeDisabled();
+});
+
+test('AC-28 15 行が出て、前提と違うセルに色が付き、準備と正答率が出る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  const rows = page.locator('[data-testid^="pipeline-row-"]');
+  await expect(rows).toHaveCount(15);
+  const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')?.replace('pipeline-row-', '')));
+  expect(ids).toEqual(['flat_500', 'flat_200', 'flat_1500', 'flat_files', 'flat_md', 'md_filter', 'hybrid', 'hybrid_rerank', 'parent_child', 'auto_merging', 'multi_rep', 'routed_sql', 'raptor', 'graphrag', 'router']);
+  await expect(page.locator('thead')).toContainText('蓄積のしかた');
+  await expect(page.locator('thead')).toContainText('回答のしかた');
+  for (const h of ['番号', 'パイプライン名', 'コレクション', '読み込み', '分割', '索引', '振り分け', '検索', '前提のパイプライン', '準備', '正答率']) await expect(page.locator('thead')).toContainText(h);
+  // flat_200 は分割だけが前提（flat_500）と違う
+  await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveCount(1);
+  await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveText(/^段落優先・200 字/);
+  await expect(page.getByTestId('pipeline-row-flat_500').locator('.comp-chg')).toHaveCount(0);
+  for (const id of ids) {
+    await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-ready')).toHaveText(/^(準備済み|コレクション未作成|モデル不一致)$/);
+    await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-accuracy')).toHaveText(/^(\d+\.\d%|未評価)$/);
+  }
+  await expect(page.getByTestId('pipeline-row-flat_500').getByTestId('pipeline-accuracy')).toHaveText(/^\d+\.\d%$/);
+});
+
+test('AC-29 パイプライン名で明細が開閉し、準備ができていないと理由が出る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  await page.getByTestId('pipeline-toggle-md_filter').click();
+  const detail = page.getByTestId('pipeline-detail');
+  await expect(detail).toHaveCount(1);
+  await expect(detail).toContainText('文書の施行日・廃止日');
+  await expect(detail).toContainText('前提までの積み上げ');
+  await expect(detail).toContainText('必要なコレクション');
+  for (const b of ['open-eval', 'open-ask', 'open-jobs', 'open-coll']) await expect(detail.getByTestId(b)).toBeVisible();
+  await page.getByTestId('pipeline-toggle-md_filter').click();
+  await expect(page.getByTestId('pipeline-detail')).toHaveCount(0);
+  // 未作成のコレクションを選んだ組み合わせは理由が出る：md_filter に未作成のコレクションはないので、モデル不一致は別の構成（AC-70）で確かめる
+  await page.getByTestId('pipeline-toggle-router').click();
+  await expect(page.getByTestId('pipeline-detail')).toContainText('振り分け先のパイプラインのコレクションを使う');
+});
+
+test('AC-30 md_filter で md_1500 を選ぶと分割の列と正答率がその組み合わせになる', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  const row = page.getByTestId('pipeline-row-md_filter');
+  await page.getByTestId('collection-select-md_filter').selectOption('md_1500');
+  await expect(row).toContainText('見出しで節→1,500 字＋見出しのパス');
+  await expect(row.getByTestId('pipeline-accuracy')).toHaveText('未評価');
+  await expect(page.getByTestId('collection-select-md_filter').locator('option[value="flat_500"]')).toBeDisabled();
+  await expect(page.getByTestId('collection-select-md_filter').locator('option[value="flat_500"]')).toHaveText('flat_500（txt だけ・見出しで分割していない）');
+});
+
+test('AC-31 ［このパイプラインを使う］でヘッダーと印が切り替わり MSG-21 が出る。再起動しても残る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  await page.getByTestId('pipeline-toggle-flat_200').click();
+  await page.getByTestId('use-pipeline').click();
+  await expect(footer(page)).toHaveText('パイプラインを「Flat RAG（200 字）」に切り替えました。');
+  await expect(page.getByTestId('header-active')).toHaveText('Flat RAG（200 字）');
+  await expect(page.getByTestId('pipeline-row-flat_200')).toHaveAttribute('data-active', '1');
+  await expect(page.getByTestId('pipeline-row-flat_200')).toHaveClass(/row-on/);
+  // 使用中に戻す
+  await page.getByTestId('pipeline-toggle-flat_500').click();
+  await page.getByTestId('use-pipeline').click();
+  await expect(page.getByTestId('header-active')).toHaveText('Flat RAG（500 字）');
+  // 再起動しても残る（別の構成のバックエンドで確かめる）
+  const s = await new Stack('restart-ui', 3204, 8204).start();
+  try {
+    await s.api.post('/api/documents/ingest');
+    await waitIdle(s.api);
+    for (const c of ['flat_200', 'flat_500']) await s.api.post(`/api/collections/${c}/rebuild`);
+    await waitIdle(s.api);
+    expect((await s.api.put('/api/settings/active-pipeline', { data: { pipelineId: 'flat_200', collectionId: 'flat_200' } })).status()).toBe(200);
+    expect((await s.api.put('/api/settings/llm-model', { data: { llmModel: 'claude-sonnet-5-5' } })).status()).toBe(200);
+    await s.restartBackend();
+    const st = (await (await s.api.get('/api/status')).json()) as StatusView;
+    expect(st.activePipeline.pipelineId).toBe('flat_200');
+    expect(st.llmModel).toBe('claude-sonnet-5-5');
+  } finally {
+    await s.stop();
+  }
+});
+
+test('AC-32 質問すると回答・根拠の表・応答時間・呼び出し回数が出る。空なら MSG-E01', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  await page.getByTestId('pipeline-toggle-flat_md').click();
+  await page.getByTestId('open-ask').click();
+  await expect(page.getByTestId('pipeline-view')).toBeVisible();
+  await page.getByTestId('ask-button').click();
+  await expect(page.getByTestId('ask-input-error')).toHaveText('質問を入力してください。');
+  await page.getByTestId('ask-input').fill('東京工場のハンディターミナルも、12月は3日までしか借りられませんか。');
+  await page.getByTestId('ask-button').click();
+  await expect(page.getByTestId('answer')).not.toBeEmpty();
+  await expect(page.getByTestId('source-row').first()).toBeVisible();
+  expect(await page.getByTestId('source-row').count()).toBeGreaterThan(0);
+  await expect(page.getByTestId('answer-latency')).toHaveText(/^\d+\.\d 秒$/);
+  await expect(page.getByTestId('answer-calls')).toHaveText(/^\d+ 回$/);
+  await expect(page.locator('thead').filter({ hasText: '抜粋（200 字）' })).toHaveCount(1);
+});
+
+test('AC-33 「質問の例」を押すとその質問が欄に入り、回答が出る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  await page.getByTestId('pipeline-toggle-flat_500').click();
+  await page.getByTestId('open-ask').click();
+  const preset = page.getByTestId('ask-preset').filter({ hasText: '社用車を借りられる期間は？' });
+  await preset.click();
+  await expect(page.getByTestId('ask-input')).toHaveValue('社用車を借りられる期間は？');
+  await expect(page.getByTestId('answer')).not.toBeEmpty();
+  await expect(page.getByTestId('ask-preset')).toHaveCount(4);
+});
+
+test('AC-34 ［このパイプラインを評価する］で受け付けられ、完了すると実行が足されて MSG-22 が出る／AC-60 実行中はヘッダーに「処理中: 評価 … n/48」', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  await page.getByTestId('pipeline-toggle-flat_200').click();
+  await page.getByTestId('open-eval').click();
+  const before = ((await (await api.get('/api/pipelines/flat_200/evaluation')).json()) as EvaluationView).runs.length;
+  await expect(page.getByTestId('run-row')).toHaveCount(before);
+  await page.getByTestId('run-eval').click();
+  await expect(footer(page)).toHaveText('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+  await expect(page.getByTestId('running-job').first()).toHaveText(/処理中: 評価 flat_200 \d+\/48/);
+  await expect(footer(page)).toHaveText(/^評価が完了しました（実行 #\d+・Flat RAG（200 字））。$/, { timeout: 120_000 });
+  await expect(page.getByTestId('running-job')).toHaveCount(0);
+  await expect(page.getByTestId('run-row')).toHaveCount(before + 1);
+});
+
+test('AC-35 指標 8 つ・前提との比較・実行の一覧・質問ごとの結果が出て、前提がないと「前提のパイプラインなし」、未評価だと「前提が未評価」', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  await page.getByTestId('pipeline-toggle-flat_200').click();
+  await page.getByTestId('open-eval').click();
+  await expect(page.getByTestId('kpi')).toHaveCount(8);
+  await expect(page.getByTestId('type-compare')).toBeVisible();
+  await expect(page.getByTestId('type-compare')).toContainText('L 食い違い');
+  expect(await page.getByTestId('run-row').count()).toBeGreaterThan(0);
+  await expect(page.getByTestId('only-changed')).toBeChecked();
+  await page.getByTestId('only-changed').uncheck();
+  await expect(page.getByTestId('question-row')).toHaveCount(48);
+  // 前提がないパイプライン
+  await page.getByTestId('breadcrumb-pipelines').click();
+  await page.getByTestId('pipeline-toggle-flat_500').click();
+  await page.getByTestId('open-eval').click();
+  await expect(page.getByTestId('kpi').nth(1)).toContainText('前提のパイプラインなし');
+  await expect(page.getByTestId('no-compare')).toBeVisible();
+  // 前提が未評価：raptor の前提 auto_merging は、このテストでは評価しない
+  const base = (await (await api.get('/api/pipelines/auto_merging/evaluation')).json()) as EvaluationView;
+  expect(base.runs.length).toBe(0);
+  const v = (await (await api.get('/api/pipelines/raptor/evaluation')).json()) as EvaluationView;
+  if (!v.runs.length) await evaluateApi('raptor');
+  await page.getByTestId('breadcrumb-pipelines').click();
+  await page.getByTestId('pipeline-toggle-raptor').click();
+  await page.getByTestId('open-eval').click();
+  await expect(page.getByTestId('kpi').nth(1)).toContainText('前提が未評価');
+});
+
+test('AC-36 評価した組み合わせが表に出て、グラフで使用中の棒が濃い色になる', async ({ page }) => {
+  const cmp = (await (await api.get('/api/comparison')).json()) as ComparisonView;
+  await page.goto('/');
+  await tab(page, 'compare');
+  await expect(page.getByTestId('compare-all-row')).toHaveCount(cmp.all.length);
+  await expect(page.getByTestId('compare-all-row').first().getByTestId('compare-accuracy')).toHaveText(/^\d+\.\d%$/);
+  await page.getByTestId('ev-view-chart').click();
+  await expect(page.getByTestId('ev-chart')).toBeVisible();
+  await expect(page.getByTestId('ev-bar')).toHaveCount(cmp.all.length);
+  const active = page.locator('[data-testid="ev-bar"][data-active="1"]');
+  await expect(active).toHaveCount(1);
+  expect(await active.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(31, 79, 191)');
+  const other = page.locator('[data-testid="ev-bar"][data-active="0"]').first();
+  expect(await other.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(143, 176, 232)');
+});
+
+test('AC-37 6 つ選ぶと 7 つ目は選べず、各行のいちばん良い値に色が付き、1 つだけのときは外せない', async ({ page }) => {
+  const cmp = (await (await api.get('/api/comparison')).json()) as ComparisonView;
+  expect(cmp.all.length).toBeGreaterThanOrEqual(7);
+  await page.goto('/');
+  await tab(page, 'compare');
+  const choices = page.locator('[data-testid^="compare-choice-"]');
+  // いったん 1 つにする
+  for (let i = 0; i < 10; i++) {
+    const checked = choices.and(page.locator(':checked'));
+    const n0 = await checked.count();
+    if (n0 <= 1) break;
+    // 選択はバックエンドの応答で決まるので、押した後に件数が変わるのを待つ
+    await checked.last().click();
+    await expect(page.getByTestId('cmp-count')).toHaveText(String(n0 - 1));
+  }
+  await expect(page.getByTestId('cmp-count')).toHaveText('1');
+  await expect(choices.and(page.locator(':checked'))).toBeDisabled();
+  const n = await choices.count();
+  for (let i = 0; i < n && Number(await page.getByTestId('cmp-count').innerText()) < 6; i++) {
+    const c = choices.nth(i);
+    if (!(await c.isChecked())) {
+      const n0 = Number(await page.getByTestId('cmp-count').innerText());
+      await c.click();
+      await expect(page.getByTestId('cmp-count')).toHaveText(String(n0 + 1));
+    }
+  }
+  await expect(page.getByTestId('cmp-count')).toHaveText('6');
+  const unchecked = choices.and(page.locator(':not(:checked)'));
+  expect(await unchecked.count()).toBeGreaterThan(0);
+  for (let i = 0; i < (await unchecked.count()); i++) await expect(unchecked.nth(i)).toBeDisabled();
+  await expect(page.locator('[data-testid="compare-table-row"]').first().locator('th, td').nth(0)).toBeVisible();
+  const best = page.locator('[data-testid="compare-cell"][data-best="1"]');
+  expect(await best.count()).toBeGreaterThan(0);
+  await expect(best.first()).toHaveClass(/cell-hi/);
+  // 応答時間の行は、少ないほど良い値に色が付く
+  const lat = page.locator('[data-testid="compare-table-row"][data-label="平均の応答時間"] [data-testid="compare-cell"]');
+  const vals = (await lat.allInnerTexts()).map((t) => parseFloat(t));
+  const bestIdx = await lat.evaluateAll((els) => els.map((e) => e.getAttribute('data-best')));
+  if (new Set(vals).size > 1) bestIdx.forEach((b, i) => expect(b === '1').toBe(vals[i] === Math.min(...vals)));
+  await page.getByTestId('cmp-view-chart').click();
+  await expect(page.getByTestId('cmp-chart')).toBeVisible();
+});
+
+test('AC-51 コレクションの一覧と、文書ストアの chunk の件数がベクトルのコレクションの合計と一致する', async ({ page }) => {
+  const list = (await (await api.get('/api/collections')).json()) as CollectionListView;
+  await page.goto('/');
+  await tab(page, 'coll');
+  for (const id of ['flat_200', 'flat_500', 'md_500', 'md_500_fts', 'pc_parent', 'am_leaf', 'xl_tables', 'graph_entities']) await expect(page.getByTestId(`coll-row-${id}`)).toBeVisible();
+  await expect(page.locator('thead').first()).toContainText('コレクション');
+  await expect(page.locator('thead').first()).not.toContainText('保存先');
+  const chunkSum = list.collections.filter((c) => c.kindLabel === 'Chroma' && /^(flat_|files_|md_|pc_child)/.test(c.collectionId)).reduce((n, c) => n + (c.count ?? 0), 0);
+  const shown = Number((await page.getByTestId('node-kind-chunk').innerText()).replace(/[^\d]/g, ''));
+  expect(shown).toBe(chunkSum);
+  await expect(page.getByText('OpenAI / text-embedding-3-small · 1536 次元')).toBeVisible();
+});
+
+test('AC-54 チャンク数の合計の行が一覧の保存件数と一致し、flat_500 の列で txt 以外は「—」', async ({ page }) => {
+  const list = (await (await api.get('/api/collections')).json()) as CollectionListView;
+  await page.goto('/');
+  await tab(page, 'coll');
+  await page.getByTestId('coll-seg-chunks').click();
+  await expect(page.getByTestId('chunk-row').first()).toBeVisible();
+  const heads = await page.getByTestId('chunk-table').locator('thead th').allInnerTexts();
+  const totals = await page.getByTestId('chunk-total').locator('td').allInnerTexts();
+  for (const id of ['flat_500', 'md_500', 'pc_child']) {
+    const i = heads.indexOf(id);
+    expect(i).toBeGreaterThan(1);
+    expect(Number(totals[i].replace(/,/g, ''))).toBe(list.collections.find((c) => c.collectionId === id)?.count);
+  }
+  const i500 = heads.indexOf('flat_500');
+  const docxRow = page.locator('[data-testid="chunk-row"][data-doc="備品管理規程（第4版）.docx"] td');
+  await expect(docxRow.nth(i500)).toHaveText('—');
+});
+
+test('AC-55 種類で絞ると評価の処理だけが出て、実行中の進み具合が自動で増える', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'jobs');
+  await page.getByTestId('job-kind-filter').selectOption('評価');
+  await expect(page.getByTestId('jobs-row').first()).toBeVisible();
+  const kinds = await page.getByTestId('jobs-row').evaluateAll((els) => els.map((e) => e.getAttribute('data-kind')));
+  expect(new Set(kinds)).toEqual(new Set(['評価']));
+  await page.getByTestId('job-kind-filter').selectOption('');
+  // 処理をいくつも続けて受け付け、画面を操作せずに一覧（状態と進み具合）が変わっていくのを見る
+  let jobId = 0;
+  const all = ((await (await api.get('/api/collections')).json()) as CollectionListView).collections.map((c) => c.collectionId);
+  for (const c of all) jobId = (await (await api.post(`/api/collections/${c}/rebuild`)).json()).jobId;
+  const rows = page.locator('[data-testid="jobs-row"]');
+  const snap = async () => (await rows.evaluateAll((els) => els.slice(0, 8).map((e) => `${e.getAttribute('data-status')}:${e.querySelector('[data-testid="job-progress"]')?.textContent ?? ''}`))).join('|');
+  const seen = new Set<string>();
+  for (let i = 0; i < 800; i++) {
+    const v = await snap();
+    seen.add(v);
+    if (!/待ち|実行中/.test(v) && seen.size > 1) break;
+    await sleep(150);
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(3);
+  expect([...seen].some((v) => v.includes('実行中'))).toBe(true);
+  await waitIdle(api);
+  const j = ((await (await api.get('/api/jobs')).json()) as JobView[]).find((x) => x.jobId === jobId);
+  expect(j?.status).toBe('完了');
+});
+
+test('AC-57 4 つのストアと、その下のテーブル・コレクションが件数付きで出る／AC-58 md_500 の中身は先頭 100 行まで、ベクトルなし、200 字で切る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'db');
+  for (const s of ['ファイル', 'SQLite3', 'Chroma', '環境変数']) await expect(page.locator('nav').getByText(s, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('store-item-SQLite3/documents')).toContainText('30');
+  await expect(page.getByTestId('store-item-Chroma/md_500')).toBeVisible();
+  // SQLite3 › nodes の本文は 200 字で切る
+  await page.getByTestId('store-item-SQLite3/nodes').click();
+  await expect(page.getByTestId('store-name')).toHaveText('nodes');
+  expect(await page.getByTestId('store-row').count()).toBeLessThanOrEqual(100);
+  const cells = await page.getByTestId('store-table').locator('td').allInnerTexts();
+  expect(cells.some((c) => c.endsWith('…') && c.length === 201)).toBe(true);
+  expect(cells.every((c) => c.length <= 201)).toBe(true);
+  // コレクションの一覧の［中身を見る］から開く
+  await tab(page, 'coll');
+  await page.getByTestId('coll-view-md_500').click();
+  await expect(page.getByTestId('tab-db')).toHaveClass(/tab-on/);
+  await expect(page.getByTestId('store-name')).toHaveText('md_500');
+  const heads = await page.getByTestId('store-table').locator('th').allInnerTexts();
+  expect(heads[0]).toBe('id');
+  expect(heads.some((h) => /embedding|vector/i.test(h))).toBe(false);
+  expect(await page.getByTestId('store-row').count()).toBeLessThanOrEqual(100);
+  await expect(page.getByText('text-embedding-3-small').first()).toBeVisible();
+  // .env は伏せ字
+  await page.getByTestId('store-item-環境変数/.env').click();
+  await expect(page.getByTestId('store-table')).not.toContainText('DO-NOT-LEAK');
+});
+
+test('AC-59 ［接続を確かめる］で OK になり MSG-02、［折りたたむ］で 1 段になる', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('conn-embedding')).toHaveText('未確認');
+  await page.getByTestId('conn-check').click();
+  await expect(page.getByTestId('conn-embedding')).toHaveText('OK');
+  await expect(page.getByTestId('conn-llm')).toHaveText('OK');
+  await expect(footer(page)).toHaveText('埋め込みと LLM の接続を確かめました（どちらも OK）。');
+  await page.getByTestId('head-toggle').click();
+  await expect(page.getByTestId('conn-check')).toHaveCount(0);
+  await expect(page.getByTestId('tab-data')).toBeVisible();
+  await expect(page.getByTestId('head-toggle')).toContainText('展開');
+  await page.getByTestId('head-toggle').click();
+  await expect(page.getByTestId('conn-check')).toBeVisible();
+});
+
+test('AC-71 ヘッダーで claude-sonnet-5-5 を選ぶと MSG-23 が出て、それ以降の評価がそのモデルで行われる', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('header-llm-model')).toHaveValue('claude-haiku-5-5');
+  await page.getByTestId('header-llm-model').selectOption('claude-sonnet-5-5');
+  await expect(footer(page)).toHaveText('LLM のモデルを「claude-sonnet-5-5」に切り替えました。');
+  try {
+    await tab(page, 'method');
+    await page.getByTestId('pipeline-toggle-flat_1500').click();
+    await page.getByTestId('open-eval').click();
+    await page.getByTestId('run-eval').click();
+    await expect(footer(page)).toHaveText(/^評価が完了しました/, { timeout: 120_000 });
+    await expect(page.getByTestId('run-row').first().getByTestId('run-model')).toHaveText('claude-sonnet-5-5');
+    const cmp = (await (await api.get('/api/comparison')).json()) as ComparisonView;
+    expect(cmp.all.find((r) => r.pipelineId === 'flat_1500')?.llmModel).toBe('claude-sonnet-5-5');
+  } finally {
+    await page.getByTestId('header-llm-model').selectOption('claude-haiku-5-5');
+    await expect(footer(page)).toHaveText('LLM のモデルを「claude-haiku-5-5」に切り替えました。');
+  }
+});
+
+test('AC-62 幅 1280px で、各画面の一覧・入力欄が横にはみ出さない', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  for (const k of ['data', 'method', 'compare', 'jobs', 'db', 'coll']) {
+    await tab(page, k);
+    await sleep(400);
+    const w = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(w, k).toBeLessThanOrEqual(1280);
+  }
+  await tab(page, 'method');
+  await page.getByTestId('pipeline-toggle-hybrid').click();
+  await page.getByTestId('open-ask').click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test('AC-68 日時は YYYY-MM-DD HH:MM、割合は「22.9%」、件数は「2,140」、応答時間は「3.4 秒」の形', async ({ page }) => {
+  await page.goto('/');
+  const at = await page.locator('[data-testid="doc-row"] td').nth(4).innerText();
+  expect(at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  await tab(page, 'compare');
+  const row = page.getByTestId('compare-all-row').first();
+  await expect(row.getByTestId('compare-accuracy')).toHaveText(/^\d{1,3}\.\d%$/);
+  await expect(row).toContainText(/\d+\.\d 秒/);
+  await tab(page, 'coll');
+  const counts = await page.getByTestId('coll-count').allInnerTexts();
+  await expect(page.getByTestId('node-kind-chunk')).toContainText(/\d{1,3}(,\d{3})+/);
+  expect(counts.every((c) => c === '—' || /^\d{1,3}(,\d{3})*(（親の節）)?$/.test(c))).toBe(true);
+});
+
+test.describe('別の構成の画面', () => {
+  test('AC-70 モデル不一致のとき、どのタブでも赤い帯が出て MSG-E12 の文が入る／AC-51・AC-57 の未作成とモデル不一致の表示／AC-59 接続できないときは「失敗」', async ({ browser }) => {
+    const s = await new Stack('mismatch-ui', 3205, 8205, 5275).start({ EMBEDDING_MODEL: 'text-embedding-3-large' });
+    try {
+      await s.api.post('/api/documents/ingest');
+      await waitIdle(s.api);
+      await s.api.post('/api/collections/flat_500/rebuild');
+      await waitIdle(s.api);
+      // 2 回目の呼び出しで失敗させる（接続の確認：埋め込みは通り、LLM が失敗する）
+      await s.restartBackend({ FAKE_FAIL_AFTER: '1' });
+      const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
+      await page.goto('/');
+      const msg = 'コレクション「flat_500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
+      for (const k of ['data', 'method', 'compare', 'jobs', 'db', 'coll']) {
+        await tab(page, k);
+        await expect(page.getByTestId('mismatch-banner')).toHaveText(msg);
+      }
+      expect(await page.getByTestId('mismatch-banner').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(251, 229, 227)');
+      // コレクションの一覧：記録のモデルが出て、未作成は灰色
+      await expect(page.getByTestId('coll-row-flat_500')).toContainText('モデル不一致');
+      await expect(page.getByTestId('coll-row-flat_500')).toContainText('記録: text-embedding-3-large · 3072 次元');
+      await expect(page.getByTestId('coll-row-am_leaf')).toHaveClass(/row-mute/);
+      await expect(page.getByTestId('coll-row-am_leaf')).toContainText('未作成');
+      // パイプラインの明細に理由
+      await tab(page, 'method');
+      await page.getByTestId('pipeline-toggle-flat_200').click();
+      await expect(page.getByTestId('blocked-reason')).toHaveText('コレクション「flat_200」がまだ作成されていません。コレクションのタブで作成してください。');
+      // データ管理：未作成は押せない
+      await tab(page, 'db');
+      await expect(page.getByTestId('store-item-Chroma/am_leaf')).toBeDisabled();
+      // 接続の確認の失敗
+      await page.getByTestId('conn-check').click();
+      await expect(page.getByTestId('conn-llm')).toHaveText('失敗');
+      await expect(footer(page)).toHaveText('LLM の呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
+      await expect(footer(page)).toHaveAttribute('data-kind', 'err');
+      await page.close();
+    } finally {
+      await s.stop();
+    }
+  });
+});

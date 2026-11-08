@@ -1,0 +1,44 @@
+import type { NodeRecord } from '../../../shared/types.js';
+import * as D from '../db.js';
+import { type AskCtx, type AskOut, finish, toSource, vectorSearch } from './common.js';
+
+// 子のうちヒットした割合がこの値以上なら、親に置き換える
+const MERGE_RATIO = 0.5;
+const MAX_CHARS = 6000;
+
+/** ヒットしたノードを、条件を満たす親にまとめ上げる（葉→節→章） */
+function mergeUp(hits: Map<string, { node: NodeRecord; score: number }>): Map<string, { node: NodeRecord; score: number }> {
+  const byParent = new Map<string, { node: NodeRecord; score: number }[]>();
+  for (const h of hits.values()) if (h.node.parentId) byParent.set(h.node.parentId, [...(byParent.get(h.node.parentId) ?? []), h]);
+  if (!byParent.size) return hits;
+  const children = D.nodesByParent([...byParent.keys()]);
+  const parents = new Map(D.nodesByIds([...byParent.keys()]).map((p) => [p.nodeId, p]));
+  const out = new Map(hits);
+  for (const [pid, list] of byParent) {
+    const total = children.filter((c) => c.parentId === pid).length || 1;
+    const parent = parents.get(pid);
+    if (parent && list.length / total >= MERGE_RATIO) {
+      for (const h of list) out.delete(h.node.nodeId);
+      out.set(pid, { node: parent, score: Math.max(...list.map((h) => h.score)) });
+    }
+  }
+  return out;
+}
+
+/** B-07 auto_merging：葉の上位 20 件を、ヒットの多い親（節・章）に統合する（6,000 字まで） */
+export async function askAutoMerging(ctx: AskCtx): Promise<AskOut> {
+  const leaves = await vectorSearch(ctx.coll.collectionId, ctx.question, ctx.meter, 20);
+  let cur = new Map(leaves.map((h) => [h.node.nodeId, h]));
+  for (let i = 0; i < 2; i++) cur = mergeUp(cur);
+  const sorted = [...cur.values()].sort((a, b) => b.score - a.score);
+  const picked: { node: NodeRecord; score: number }[] = [];
+  let chars = 0;
+  for (const h of sorted) {
+    const room = MAX_CHARS - chars;
+    if (room <= 0) break;
+    const node = h.node.text.length > room ? { ...h.node, text: h.node.text.slice(0, room) } : h.node;
+    picked.push({ node, score: h.score });
+    chars += node.text.length;
+  }
+  return finish(ctx, picked.map((h) => toSource(h.node, h.score, true)), null, true);
+}
