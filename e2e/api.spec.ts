@@ -231,6 +231,43 @@ test('AC-48 raptor_nodes に葉と要約の階層が入り、根拠に階層が�
   expect(a.sources.every((s) => s.headingPath.length > 0)).toBe(true);
 });
 
+// B-032：B-07 以降に引き継いだハイブリッド検索（施行日では絞らない）
+const sqlJson = (sql: string) => {
+  const r = spawnSync(process.execPath, ['-e', `
+    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
+    console.log(JSON.stringify(d.prepare(${JSON.stringify(sql)}).all()));
+  `], { encoding: 'utf8' });
+  return JSON.parse(r.stdout.trim().split('\n').pop() as string) as Record<string, unknown>[];
+};
+const docsWith = (collectionId: string, code: string) =>
+  sqlJson(`select distinct doc_id d from nodes where collection_id = '${collectionId}' and text like '%${code}%'`).map((x) => String(x.d).replace(/^corpus\//, ''));
+const ftsHits = (fts: string, code: string) => sqlJson(`select count(*) n from ${fts} where ${fts} match '"${code}"'`)[0].n as number;
+
+test('AC-73 型番「QL-820NWB」を含む質問（G4）で、その型番を含む葉がキーワード検索の候補に入り、根拠に出る（auto_merging）', async () => {
+  expect(ftsHits('am_leaf_fts', 'QL-820NWB')).toBeGreaterThan(0);
+  const docs = docsWith('am_leaf', 'QL-820NWB');
+  expect(docs.length).toBeGreaterThan(0);
+  const a = await askOk('auto_merging', 'QL-820NWB を廃棄するとき、廃棄方法の区分はどれですか。');
+  expect(a.sources.some((s) => docs.includes(s.docName)), JSON.stringify(a.sources.map((s) => s.docName))).toBe(true);
+});
+
+test('AC-74 管理番号「NG-LG-0017」を含む質問（G1）で、その番号を含む親が根拠に出る（multi_rep）', async () => {
+  expect(ftsHits('mr_parent_fts', 'NG-LG-0017')).toBeGreaterThan(0);
+  const docs = docsWith('mr_parent', 'NG-LG-0017');
+  expect(docs.length).toBeGreaterThan(0);
+  const a = await askOk('multi_rep', '備品に貼ってある管理番号が NG-LG-0017 でした。どこの何の備品ですか。');
+  expect(a.sources.length).toBeLessThanOrEqual(4);
+  expect(a.sources.some((s) => docs.includes(s.docName)), JSON.stringify(a.sources.map((s) => s.docName))).toBe(true);
+});
+
+test('AC-75 契約番号「C-2025-03」を含む質問（G3）で、その番号を含む葉が根拠に出る（raptor）', async () => {
+  expect(ftsHits('raptor_nodes_fts', 'C-2025-03')).toBeGreaterThan(0);
+  const a = await askOk('raptor', '契約番号 C-2025-03 は、どの業者との、何の契約ですか。');
+  expect(a.sources.length).toBeLessThanOrEqual(8);
+  expect(a.sources.some((s) => s.excerpt.includes('C-2025-03')), JSON.stringify(a.sources.map((s) => s.excerpt.slice(0, 40)))).toBe(true);
+});
+
 test('AC-49 エンティティ・関係・コミュニティの要約が作られ、判定と根拠が出る', async () => {
   for (const t of ['graph_entities', 'graph_relations', 'graph_communities']) {
     const v = (await (await api.get(`/api/stores/SQLite3/${t}`)).json()) as StoreContentView;

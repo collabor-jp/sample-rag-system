@@ -102,7 +102,7 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、準備と�
   expect(ids).toEqual(['flat_500', 'flat_200', 'flat_1500', 'flat_files', 'flat_md', 'md_filter', 'hybrid', 'hybrid_rerank', 'parent_child', 'auto_merging', 'multi_rep', 'routed_sql', 'raptor', 'graphrag', 'router']);
   await expect(page.locator('thead')).toContainText('蓄積フェーズ');
   await expect(page.locator('thead')).toContainText('推論フェーズ');
-  for (const h of ['番号', 'パイプライン名', 'コレクション', '読み込み', '分割', '索引', '振り分け', '検索', '前提のパイプライン', '準備', '正答率']) await expect(page.locator('thead')).toContainText(h);
+  for (const h of ['番号', 'パイプライン名', 'コレクション', '読み込み', '分割', '索引', '振り分け', '絞り込み', '候補の取得', '採点し直し', '渡す文脈', '前提のパイプライン', '準備', '正答率']) await expect(page.locator('thead')).toContainText(h);
   // flat_200 は分割だけが前提（flat_500）と違う
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveCount(1);
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveText(/^段落優先・200 字/);
@@ -112,6 +112,23 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、準備と�
     await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-accuracy')).toHaveText(/^(\d+\.\d%|未評価)$/);
   }
   await expect(page.getByTestId('pipeline-row-flat_500').getByTestId('pipeline-accuracy')).toHaveText(/^\d+\.\d%$/);
+});
+
+test('AC-76 推論フェーズが 5 列になり、auto_merging・multi_rep・raptor にキーワード検索のステップが出る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'method');
+  const heads = await page.locator('thead tr').nth(1).locator('th').allInnerTexts();
+  expect(heads.map((h) => h.trim())).toEqual(['コレクション', '読み込み', '分割', '索引', '振り分け', '絞り込み', '候補の取得', '採点し直し', '渡す文脈']);
+  for (const id of ['auto_merging', 'multi_rep', 'raptor']) {
+    const cells = await page.getByTestId(`pipeline-row-${id}`).locator('td').allInnerTexts();
+    // 番号・名前・コレクションの後の 8 列（読み込み〜渡す文脈）
+    const steps = cells.slice(3, 11);
+    expect(steps[2], id).toContain('キーワード（FTS5）');
+    expect(steps[5], id).toContain('キーワード 20 を RRF で統合');
+  }
+  // parent_child は B-03〜B-06 の手法をすべて持つ
+  const pc = (await page.getByTestId('pipeline-row-parent_child').locator('td').allInnerTexts()).slice(3, 11);
+  expect(pc.slice(4)).toEqual(['今の版に絞る', '子：ベクトル 20＋キーワード 20 を RRF で統合', 'LLM で採点し直し', '親の節を最大 4 件']);
 });
 
 test('パイプラインの表を下・右にスクロールしても、見出しと番号・パイプライン名の列が固定されて見える', async ({ page }) => {
@@ -139,7 +156,6 @@ test('パイプラインの表を下・右にスクロールしても、見出�
   expect(lb.y).toBeGreaterThan(head.y);
   expect(lb.y + lb.height).toBeLessThanOrEqual(b.y + b.height + 1);
 });
-
 
 test('AC-29 パイプライン名で明細が開閉し、準備ができていないと理由が出る', async ({ page }) => {
   await page.goto('/');
@@ -269,7 +285,7 @@ test('AC-35 指標 8 つ・前提との比較・実行の一覧・質問ごと�
   const v = (await (await api.get('/api/pipelines/raptor/evaluation')).json()) as EvaluationView;
   if (!v.runs.length) await evaluateApi('raptor');
   await page.getByTestId('breadcrumb-pipelines').click();
-  await page.getByTestId('pipeline-toggle-raptor').click();
+  await page.getByTestId('pipeline-toggle-router').click();
   await page.getByTestId('open-eval').click();
   await expect(page.getByTestId('kpi').nth(1)).toContainText('前提が未評価');
 });

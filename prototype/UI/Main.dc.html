@@ -260,8 +260,8 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <div class="card tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto">
 <table class="tbl tbl-freeze">
 <thead>
-<tr><th rowspan="2" class="fz1" style="vertical-align: bottom">番号</th><th rowspan="2" class="fz2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積フェーズ<span style="font-weight: 400; color: #55585F">（文書を登録するとき）</span></th><th colspan="2" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">推論フェーズ<span style="font-weight: 400; color: #55585F">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
-<tr><th style="border-left: 1px solid #E1E1DC">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #E1E1DC">振り分け</th><th style="border-right: 1px solid #E1E1DC">検索</th></tr>
+<tr><th rowspan="2" class="fz1" style="vertical-align: bottom">番号</th><th rowspan="2" class="fz2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #E1E1DC; color: #1B1C1E">蓄積フェーズ<span style="font-weight: 400; color: #55585F">（文書を登録するとき）</span></th><th colspan="5" style="text-align: center; border-left: 1px solid #E1E1DC; border-right: 1px solid #E1E1DC; color: #1B1C1E">推論フェーズ<span style="font-weight: 400; color: #55585F">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
+<tr><th style="border-left: 1px solid #E1E1DC">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #E1E1DC">振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style="border-right: 1px solid #E1E1DC">渡す文脈</th></tr>
 </thead>
 <tbody>
 <sc-for list="{{methodRows}}" as="m" hint-placeholder-count="10">
@@ -270,13 +270,13 @@ a{color:#1F4FBF}a:hover{color:#163A8C}
 <td class="fz2" style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
 <div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #55585F">{{m.id}}</span><sc-if value="{{m.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if></div></td>
 <td style="vertical-align: top; padding: 8px 6px; min-width: 150px"><sc-if value="{{m.canSel}}" hint-placeholder-val="{{ true }}"><select class="field mono" style="min-height: 34px; padding: 4px 8px; font-size: 12px; width: 100%" value="{{m.collSel}}" onChange="{{m.onColl}}" aria-label="使うコレクション"><sc-for list="{{m.collOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.id}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></sc-if><sc-if value="{{m.noSel}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; color: #3E4148">{{m.coll}}</span></sc-if></td>
-<sc-for list="{{m.comp}}" as="c" hint-placeholder-count="5"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
+<sc-for list="{{m.comp}}" as="c" hint-placeholder-count="8"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
 <td class="mono" style="vertical-align: top; color: #55585F">{{m.baseId}}</td>
 <td style="vertical-align: top"><span class="{{m.readyCls}}">{{m.readyLabel}}</span></td>
 <td class="num" style="vertical-align: top">{{m.acc}}</td>
 </tr>
 <sc-if value="{{m.expanded}}" hint-placeholder-val="{{ false }}">
-<tr class="row-detail"><td colspan="11" style="padding: 0; background: #F7F8FB; border-bottom: 2px solid #C9D6F2">
+<tr class="row-detail"><td colspan="14" style="padding: 0; background: #F7F8FB; border-bottom: 2px solid #C9D6F2">
 <div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start">
 <div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
@@ -691,49 +691,49 @@ var QTEXT = {
   K1:'社用車を借りられる期間は何日ですか。', K2:'プロジェクターのランプの交換に、1回いくらかかりますか。', K3:'大阪の拠点の保管場所はどこですか。', K4:'名古屋物流センターの複合機のリース料は、月にいくらですか。',
   L1:'東京工場で、プロジェクターを夕方に借りて翌朝に返してもいいですか。', L2:'12月に、名古屋物流センターで棚卸しの作業用にハンディターミナルを5日借りられますか。', L3:'拠点の間で備品を移すときの承認者は誰ですか。', L4:'使わなくなったハンディターミナルを、エコ回収サービスの回収に出してよいですか。'
 };
-var STEP_NAMES = ['読み込み', '分割', '索引', '検索', '振り分け'];
+var STEP_NAMES = ['読み込み', '分割', '索引', '振り分け', '絞り込み', '候補の取得', '採点し直し', '渡す文脈'];
 function st(acc, rec, base, mrr, faith, lat, calls, tok) { return { acc: acc, rec: rec, base: base, mrr: mrr, faith: faith, lat: lat, calls: calls, tok: tok }; }
 var TXT = 'txt のみ', PARSED = 'txt＋パース（docx・xlsx・pptx・pdf）';
 var METHODS = [
   { id: 'flat_500', no: '初版', name: 'Flat RAG（500 字）', base: null, colls: ['flat_500'], parsed: false, md: false,
-    comp: [TXT, '段落優先・500 字', 'ベクトル', '上位 5 件', '—'], desc: '500 字・重なり 50 字で分割し、質問を埋め込んで上位 5 件のチャンクを根拠に答える。初期のパイプライン。',
+    comp: [TXT, '段落優先・500 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '500 字・重なり 50 字で分割し、質問を埋め込んで上位 5 件のチャンクを根拠に答える。初期のパイプライン。',
     st: st([2,1,0,1,1,0,1,0,0,0,4,1], [50,25,0,25,50,0,25,0,25,0,null,50], 75.0, 0.21, 0.94, 3.4, 1, 3280) },
   { id: 'flat_200', no: '初版', name: 'Flat RAG（200 字）', base: 'flat_500', colls: ['flat_200'], parsed: false, md: false,
-    comp: [TXT, '段落優先・200 字', 'ベクトル', '上位 5 件', '—'], desc: '200 字・重なり 20 字で分割。一点の事実に強く、文脈を失いやすい。',
+    comp: [TXT, '段落優先・200 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '200 字・重なり 20 字で分割。一点の事実に強く、文脈を失いやすい。',
     st: st([2,1,0,1,0,0,1,0,0,0,4,0], [50,25,0,25,25,0,25,0,25,0,null,25], 58.3, 0.15, 0.91, 3.1, 1, 2140) },
   { id: 'flat_1500', no: '初版', name: 'Flat RAG（1,500 字）', base: 'flat_500', colls: ['flat_1500'], parsed: false, md: false,
-    comp: [TXT, '段落優先・1,500 字', 'ベクトル', '上位 5 件', '—'], desc: '1,500 字・重なり 150 字で分割。文脈を保ちやすいが、根拠が長くトークンが増える。',
+    comp: [TXT, '段落優先・1,500 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '1,500 字・重なり 150 字で分割。文脈を保ちやすいが、根拠が長くトークンが増える。',
     st: st([2,1,0,1,1,0,0,0,0,0,4,1], [50,25,0,25,50,0,0,0,50,0,null,50], 66.7, 0.20, 0.88, 4.6, 1, 6950) },
   { id: 'flat_files', no: 'B-01', name: 'Flat RAG・全形式', base: 'flat_500', colls: ['files_500'], parsed: true, md: false,
-    comp: [PARSED, '段落優先・500 字', 'ベクトル', '上位 5 件', '—'], desc: 'txt 以外の文書を Markdown にパースして検索の対象に加える。分割は flat_500 と同じ。',
+    comp: [PARSED, '段落優先・500 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: 'txt 以外の文書を Markdown にパースして検索の対象に加える。分割は flat_500 と同じ。',
     st: st([4,2,1,2,2,2,2,0,1,1,4,1], [100,50,50,50,50,50,50,25,50,25,null,50], 83.3, 0.38, 0.92, 3.6, 1, 3420) },
   { id: 'flat_md', no: 'B-02', name: '見出しで分割', base: 'flat_files', colls: ['md_500'], parsed: true, md: true,
-    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル', '上位 5 件', '—'], desc: '見出しごとに節を分けてから 500 字で分割し、チャンクと根拠の先頭に [文書の題名 > 見出しのパス] を付ける。',
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '見出しごとに節を分けてから 500 字で分割し、チャンクと根拠の先頭に [文書の題名 > 見出しのパス] を付ける。',
     st: st([4,3,1,3,2,2,2,0,1,1,4,2], [100,75,50,75,50,50,50,25,50,25,null,50], 83.3, 0.44, 0.93, 3.7, 1, 3610) },
   { id: 'md_filter', no: 'B-03', name: 'メタデータで絞り込み', base: 'flat_md', colls: ['md_500'], parsed: true, md: true,
-    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋施行日・廃止日', '今の版に絞って上位 5 件', '—'], desc: '文書の施行日・廃止日をメタデータに持たせ、質問の時点（なければ今日）で有効な版だけに絞ってから検索する。',
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋施行日・廃止日', '—', '今の版に絞る', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '文書の施行日・廃止日をメタデータに持たせ、質問の時点（なければ今日）で有効な版だけに絞ってから検索する。',
     st: st([4,3,3,2,2,2,2,0,1,1,4,3], [100,75,75,75,50,50,50,25,50,25,null,75], 91.7, 0.47, 0.94, 3.7, 1, 3590) },
   { id: 'hybrid', no: 'B-04', name: 'ハイブリッド検索', base: 'md_filter', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
-    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', 'ベクトル 20＋キーワード 20 を RRF で統合→5 件', '—'], desc: 'ベクトル検索とキーワード検索（SQLite3 の FTS5）の上位 20 件ずつを RRF で 1 つの順位にする。B-03 の絞り込みも使う。',
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', '—', '今の版に絞る', 'ベクトル 20＋キーワード 20 を RRF で統合', '—', '上位 5 件'], desc: 'ベクトル検索とキーワード検索（SQLite3 の FTS5）の上位 20 件ずつを RRF で 1 つの順位にする。B-03 の絞り込みも使う。',
     st: st([4,3,3,2,2,2,4,0,1,1,4,3], [100,75,75,75,50,50,100,25,50,25,null,75], 91.7, 0.53, 0.94, 4.0, 1, 3650) },
   { id: 'hybrid_rerank', no: 'B-05', name: '再ランキング', base: 'hybrid', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
-    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', 'RRF の 20 件→LLM で採点し直し→5 件', '—'], desc: 'hybrid の上位 20 件を、1 回の LLM の呼び出しで質問との関連の強さを採点し直して 5 件に絞る。',
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', '—', '今の版に絞る', 'ベクトル 20＋キーワード 20 を RRF で統合', 'LLM で採点し直し', '上位 5 件'], desc: 'hybrid の上位 20 件を、1 回の LLM の呼び出しで質問との関連の強さを採点し直して 5 件に絞る。',
     st: st([4,3,3,3,3,2,4,0,1,1,4,3], [100,75,75,75,75,50,100,25,50,25,null,75], 91.7, 0.61, 0.95, 6.8, 2, 7820) },
   { id: 'parent_child', no: 'B-06', name: 'Parent–Child 検索', base: 'hybrid_rerank', colls: ['pc_child', 'pc_parent'], parsed: true, md: true,
-    comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '子のベクトル＋FTS5／親は文書ストア', '子で検索→LLM で採点→親を最大 4 件', '—'], desc: '小さな子のチャンクで検索して再ランキングし、その親の節をまとめて回答に渡す。',
+    comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '子のベクトル＋FTS5／親は文書ストア', '—', '今の版に絞る', '子：ベクトル 20＋キーワード 20 を RRF で統合', 'LLM で採点し直し', '親の節を最大 4 件'], desc: '小さな子のチャンクで検索して再ランキングし、その親の節をまとめて回答に渡す。',
     st: st([4,4,3,3,3,2,4,0,1,2,4,3], [100,100,75,75,75,50,100,25,50,50,null,75], 100.0, 0.64, 0.95, 7.9, 2, 11240) },
   { id: 'auto_merging', no: 'B-07', name: 'Auto-Merging 検索', base: 'flat_md', colls: ['am_leaf'], parsed: true, md: true,
-    comp: [PARSED, '葉 200 字→節→章の 3 階層', '葉のベクトル／節・章は文書ストア', '葉 20 件→ヒットの多い親に統合（6,000 字まで）', '—'], desc: 'ヒットした子の割合が 0.5 以上の親に置き換えながら、章までまとめ上げる。D 広さの違いを改善する。' },
+    comp: [PARSED, '葉 200 字→節→章の 3 階層', '葉のベクトル＋キーワード（FTS5）／節・章は文書ストア', '—', '—', '葉：ベクトル 20＋キーワード 20 を RRF で統合', '—', 'ヒットの多い親に統合（6,000 字まで）'], desc: 'ヒットした子の割合が 0.5 以上の親に置き換えながら、章までまとめ上げる。D 広さの違いを改善する。' },
   { id: 'multi_rep', no: 'B-08', name: '多重表現検索', base: 'parent_child', colls: ['mr_reps'], parsed: true, md: true,
-    comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '要約・想定質問・表の解説のベクトル', '表現 20 件→親を最大 4 件', '—'], desc: '親ごとに要約・想定質問・表の解説を LLM で作って検索に使い、回答には原文を渡す。E 言い換え・F 表の読み取りを改善する。' },
+    comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '要約・想定質問・表の解説のベクトル＋原文の親のキーワード（FTS5）', '—', '—', '表現 20＋原文の親のキーワード 20 を RRF で統合', '—', '親を最大 4 件'], desc: '親ごとに要約・想定質問・表の解説を LLM で作って検索に使い、回答には原文を渡す。E 言い換え・F 表の読み取りを改善する。' },
   { id: 'routed_sql', no: 'B-09', name: '表の質問を SQL へ振り分け', base: 'multi_rep', colls: ['xl_tables'], parsed: true, md: true,
-    comp: [PARSED + '＋Excel の表を SQLite3 に', '親＝節（〜1,500 字）・子＝200 字', '表のテーブル（SQLite3）＋mr_reps', '表は SELECT 文、文書は multi_rep', 'LLM で 表／文書 を判定'], desc: '表を条件で引く質問を、Excel の表を読み込んだ SQLite3 への SQL に振り分ける。H 表の条件検索を改善する。' },
+    comp: [PARSED + '＋Excel の表を SQLite3 に', '親＝節（〜1,500 字）・子＝200 字', '表のテーブル（SQLite3）＋mr_reps（ハイブリッド）', 'LLM で 表／文書 を判定', '—', '表：SELECT 文／文書：multi_rep と同じ', '—', '表：結果の行／文書：親を最大 4 件'], desc: '表を条件で引く質問を、Excel の表を読み込んだ SQLite3 への SQL に振り分ける。H 表の条件検索を改善する。' },
   { id: 'raptor', no: 'B-10', name: 'RAPTOR', base: 'auto_merging', colls: ['raptor_nodes'], parsed: true, md: true,
-    comp: [PARSED, '葉 200 字→クラスタの要約の木', '全階層のベクトル', '全階層から上位 8 件', '—'], desc: '文書をまたいで要約の木を積み上げ、全階層を一度に検索する。I 横断のまとめを改善する。' },
+    comp: [PARSED, '葉 200 字→クラスタの要約の木', '全階層のベクトル＋キーワード（FTS5）', '—', '—', '全階層：ベクトル 20＋キーワード 20 を RRF で統合', '—', '上位 8 件'], desc: '文書をまたいで要約の木を積み上げ、全階層を一度に検索する。I 横断のまとめを改善する。' },
   { id: 'graphrag', no: 'B-11', name: 'GraphRAG', base: 'flat_md', colls: ['graph_entities', 'graph_communities'], parsed: true, md: true,
-    comp: [PARSED, '見出しで節', 'エンティティと関係のグラフ＋コミュニティの要約', '局所（2 段の関係）／全体（要約）', 'LLM で 局所／全体 を判定'], desc: 'エンティティと関係のグラフと、コミュニティの要約で答える。J 関係を改善する。' },
+    comp: [PARSED, '見出しで節', 'エンティティと関係のグラフ＋コミュニティの要約', 'LLM で 局所／全体 を判定', '—', '局所：エンティティから 2 段の関係／全体：コミュニティの要約', '—', 'エンティティと関係／要約'], desc: 'エンティティと関係のグラフと、コミュニティの要約で答える。J 関係を改善する。' },
   { id: 'router', no: 'B-12', name: '質問の種類で振り分け', base: 'parent_child', colls: [], parsed: true, md: true,
-    comp: [PARSED, '振り分け先による', '振り分け先による', '振り分け先のパイプライン', 'LLM で種類を判定→routed_sql／raptor／graphrag／parent_child'], desc: '質問の種類を判定し、表の条件検索・横断のまとめ・関係・それ以外を 4 つのパイプラインに振り分ける。' }
+    comp: [PARSED, '振り分け先による', '振り分け先による', 'LLM で種類を判定→routed_sql／raptor／graphrag／parent_child', '振り分け先による', '振り分け先による', '振り分け先による', '振り分け先による'], desc: '質問の種類を判定し、表の条件検索・横断のまとめ・関係・それ以外を 4 つのパイプラインに振り分ける。' }
 ];
 var COLLS = [
   { id: 'flat_200', kind: 'Chroma', made: true }, { id: 'flat_500', kind: 'Chroma', made: true }, { id: 'flat_1500', kind: 'Chroma', made: true },
@@ -1074,7 +1074,7 @@ class Component extends DCLogic {
         no: m.no, id: m.id, name: m0.name, baseId: m.base || '—', isActive: s.active === m.key,
         coll: m.coll || '—', canSel: opts.length > 0, noSel: opts.length === 0, collOpts: opts, collSel: m.coll,
         onColl: function (e) { var pk = Object.assign({}, self.state.pick); pk[m0.id] = e.target.value; self.setState({ pick: pk }); },
-        comp: [0, 1, 2, 4, 3].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
+        comp: [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
         readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装' : r === 'nocoll' ? 'コレクション未作成' : 'モデル不一致', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : r === 'nocoll' ? 'badge b-warn' : 'badge b-err',
         acc: sm && sm.hasRun ? pct(sm.acc) : (m.st ? '未評価' : '—'), rec: sm && sm.hasRun ? pct(sm.rec) : '—', lat: sm && sm.hasRun ? sm.lat.toFixed(1) + ' 秒' : '—',
         rowCls: s.active === m.key ? 'row-on' : (r === 'none' ? 'row-mute' : ''), open: openM(m.id), openLabel: m.name + ' を開く',

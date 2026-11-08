@@ -145,6 +145,10 @@ export function membersOf(primary: CollectionRecord): CollectionRecord[] {
   return D.listCollections().filter((c) => c.collectionId === primary.collectionId || c.baseCollectionId === primary.collectionId);
 }
 export const hasVectors = (c: CollectionRecord) => c.kind.startsWith('chroma');
+/** キーワード検索用（FTS5）のコレクションの相手（本文を持つコレクション） */
+export function ownerOfFts(ftsId: string): CollectionRecord | undefined {
+  return D.listCollections().find((c) => c.ftsCollectionId === ftsId);
+}
 const isCrossDoc = (c: CollectionRecord) => c.splitMode === 'raptor' || c.splitMode === 'graph';
 const docsFor = (c: CollectionRecord, docs: DocumentRecord[]) =>
   docs.filter((d) => (c.loadMode === 'txt' ? d.docType === 'txt' : true) && (c.splitMode === 'table' ? d.docType === 'xlsx' : true));
@@ -600,6 +604,19 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
 export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: (done: number, total: number) => void): Promise<void> {
   const target = D.getCollection(collectionId);
   if (!target) throw new JobError('対象のデータが見つかりません。画面を再読み込みしてください。');
+  // キーワード検索用（FTS5）だけを作る：相手のコレクションが作成済みなら、今ある本文から作り、API を呼ばない（B-032）
+  const owner = target.kind === 'fts5' ? ownerOfFts(target.collectionId) : undefined;
+  if (owner?.builtAt) {
+    onProgress(0, 1);
+    const rows = D.nodesOf(owner.collectionId).map((n) => ({ nodeId: n.nodeId, text: n.text }));
+    D.tx(() => {
+      D.ftsClear(target.collectionId);
+      D.ftsInsert(target.collectionId, rows);
+      D.markBuilt(target.collectionId, null, null, null, now());
+    });
+    onProgress(1, 1);
+    return;
+  }
   const primary = primaryOf(target);
   const members = membersOf(primary);
   // モデルの違うベクトルは混ぜられないので、作り直す前に消す（BR-02）

@@ -22,7 +22,7 @@ erDiagram
 | テーブル | 型名 | 区分 | アプリからの操作 | サンプルの件数 |
 |---|---|---|---|---|
 | documents | `DocumentRecord` | マスタ | 追加・更新（投入・削除で状態の列を変える） | 30（`data/corpus/` のファイル） |
-| collections | `CollectionRecord` | マスタ | 追加・更新（作成・再計算）。行は削除しない | 既定の 18 行 ＋ 追加したもの |
+| collections | `CollectionRecord` | マスタ | 追加・更新（作成・再計算）。行は削除しない | 既定の 21 行 ＋ 追加したもの |
 | nodes | `NodeRecord` | トランザクション | 追加・削除（投入・削除・作成・再計算） | 約 2,000（チャンク）＋ 親・木・要約【推測：企画書 6. のデモの値】 |
 | nodes_backup | `NodeRecord` ＋ `jobId` | トランザクション | 追加・削除（処理の取り消し用。処理が完了したら消す） | 0 |
 | settings | `SettingRecord` | マスタ | 更新 | 1（`active_pipeline`） |
@@ -75,6 +75,8 @@ erDiagram
 | 追加日時 | `createdAt` | 日時 | 必須 | | 2026-10-26 10:06:00 |
 
 既定の行（起動のときに、なければ入れる。`builtAt` は NULL）：flat_200・flat_500・flat_1500・files_500・md_500・md_500_fts・pc_child・pc_parent・am_leaf・mr_reps・xl_tables・raptor_nodes・graph_entities・graph_communities（14 行）と、am_leaf の節・章の保存先 am_nodes・pc_child の FTS5 pc_child_fts・mr_reps の親 mr_parent・graph のグラフ graph_relations（4 行）
+
+B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`（相手 am_leaf の葉）・`mr_parent_fts`（相手 mr_parent の原文の親。もとのコレクションは mr_reps）・`raptor_nodes_fts`（相手 raptor_nodes の全階層）。起動のときに、既存のデータベースの相手の行の `ftsCollectionId` も書き足す
 
 ### 文書ストア（nodes）
 
@@ -401,7 +403,8 @@ export interface StageCell { value: string; changed: boolean }
 export interface CollectionOption { collectionId: string; label: string; disabled: boolean; reason: string | null }
 export interface PipelineRowView extends PipelineKey {
   no: string; name: string; isActive: boolean; canSelectCollection: boolean; collectionOptions: CollectionOption[];
-  load: StageCell; split: StageCell; index: StageCell; route: StageCell; search: StageCell;
+  load: StageCell; split: StageCell; index: StageCell; route: StageCell;
+  filter: StageCell; retrieve: StageCell; rerank: StageCell; context: StageCell;
   baseId: string | null; readiness: Readiness; accuracy: number | null;
 }
 export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' | 'モデル不一致' }
@@ -500,7 +503,7 @@ export interface ApiErrorBody { error: string; details?: string[] }
 |---|---|---|
 | 文書の状態（`status`） | `ingestedAt` が NULL なら「未利用」。今のファイルの SHA-256 が `sha256` と違えば「更新あり」。同じなら「使用中」 | SC-00、投入の対象（FR-02・FR-05） |
 | Markdown 変換（`markdown`） | txt は「不要」、`convertedPath` があれば「変換済み」、なければ「—」 | SC-00 |
-| 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 はもとのコレクションと同じ件数 | SC-06、文書ストアの件数 |
+| 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
 | コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。ベクトルを持ち、`embeddingModel`・`dimensions` が `.env` と違えば「モデル不一致」。それ以外は「準備済み」 | SC-01・SC-06・帯（BR-02） |
 | パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかがモデル不一致なら「モデル不一致」、未作成なら「コレクション未作成」、すべて準備済みなら「準備済み」 | SC-01（BR-10） |
 | 正答率（`accuracy`） | 正答の数 ÷ 48 × 100。種類ごとは正答の数 ÷ 4 × 100、基礎の 12 問は基礎の正答の数 ÷ 12 × 100 | SC-01〜SC-03 |

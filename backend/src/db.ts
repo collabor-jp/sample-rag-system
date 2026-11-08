@@ -199,12 +199,15 @@ export const BUILTIN_COLLECTIONS: CollSeed[] = [
   seed('pc_child', 'chroma', 'converted', 'pc', 200, true, 'pc_child_fts'),
   seed('pc_parent', 'docstore', 'converted', 'pc', 1500, false, null, 'pc_child'),
   seed('pc_child_fts', 'fts5', 'converted', 'pc', 200, false, null, 'pc_child'),
-  seed('am_leaf', 'chroma_docstore', 'converted', 'tree', 200),
+  seed('am_leaf', 'chroma_docstore', 'converted', 'tree', 200, false, 'am_leaf_fts'),
+  seed('am_leaf_fts', 'fts5', 'converted', 'tree', 200, false, null, 'am_leaf'),
   seed('am_nodes', 'docstore', 'converted', 'tree', null, false, null, 'am_leaf'),
   seed('mr_reps', 'chroma', 'converted', 'none', null),
-  seed('mr_parent', 'docstore', 'converted', 'none', 1500, false, null, 'mr_reps'),
+  seed('mr_parent', 'docstore', 'converted', 'none', 1500, false, 'mr_parent_fts', 'mr_reps'),
+  seed('mr_parent_fts', 'fts5', 'converted', 'none', 1500, false, null, 'mr_reps'),
   seed('xl_tables', 'sqlite_tables', 'converted', 'table', null),
-  seed('raptor_nodes', 'chroma', 'converted', 'raptor', 200),
+  seed('raptor_nodes', 'chroma', 'converted', 'raptor', 200, false, 'raptor_nodes_fts'),
+  seed('raptor_nodes_fts', 'fts5', 'converted', 'raptor', 200, false, null, 'raptor_nodes'),
   seed('graph_entities', 'chroma_sqlite', 'converted', 'graph', null),
   seed('graph_communities', 'chroma', 'converted', 'graph', null, false, null, 'graph_entities'),
   seed('graph_relations', 'sqlite_tables', 'converted', 'graph', null, false, null, 'graph_entities'),
@@ -223,6 +226,9 @@ db.transaction(() => {
   const order = [...BUILTIN_COLLECTIONS].sort((a, b) => Number(!!(a.ftsCollectionId || a.baseCollectionId)) - Number(!!(b.ftsCollectionId || b.baseCollectionId)));
   db.pragma('defer_foreign_keys = ON');
   for (const c of order) insertCollection(c, true);
+  // 既存のデータベースにも、後から足したキーワード検索用（B-032）の相手を書き足す
+  const setFts = db.prepare('UPDATE collections SET fts_collection_id = ? WHERE collection_id = ? AND fts_collection_id IS NULL');
+  for (const c of BUILTIN_COLLECTIONS) if (c.ftsCollectionId) setFts.run(c.ftsCollectionId, c.collectionId);
 })();
 
 // ===== 行の変換 =====
@@ -391,6 +397,10 @@ export function ftsSearch(name: string, match: string, limit: number): { nodeId:
   } catch {
     return [];
   }
+}
+export function ftsClear(name: string): void {
+  ensureFts(name);
+  db.exec(`DELETE FROM ${safe(name)}`);
 }
 export function ftsCount(name: string): number {
   ensureFts(name);

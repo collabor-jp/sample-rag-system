@@ -13,7 +13,7 @@ import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, badRequest, notFound, notReady, ruleViolation } from './errors.js';
 import { CATEGORIES, evalFileName, questionList, toSourceView } from './eval.js';
-import { deleteDocument, hasVectors, inUseDocs, membersOf, primaryOf, scanCorpus } from './ingest.js';
+import { deleteDocument, hasVectors, inUseDocs, membersOf, primaryOf, scanCorpus, ownerOfFts } from './ingest.js';
 import { enqueue, hasActiveJobs } from './jobs.js';
 import { MSG } from './messages.js';
 import {
@@ -167,7 +167,8 @@ function pipelineRow(p: PipelineDef, cid: string): PipelineRowView {
       const reason = compatReason(p, c) || (c.builtAt ? '' : '未作成');
       return { collectionId: c.collectionId, label: reason ? `${c.collectionId}（${reason}）` : c.collectionId, disabled: !!reason, reason: reason || null };
     }) : [],
-    load: cell('load'), split: cell('split'), index: cell('index'), route: cell('route'), search: cell('search'),
+    load: cell('load'), split: cell('split'), index: cell('index'), route: cell('route'),
+    filter: cell('filter'), retrieve: cell('retrieve'), rerank: cell('rerank'), context: cell('context'),
     baseId: p.base, readiness: r.readiness, accuracy: run?.accuracy ?? null,
   };
 }
@@ -454,6 +455,8 @@ export function createCollection(input: Partial<CollectionInput>): JobAccepted {
 export function startRebuild(collectionId: string): JobAccepted {
   const c = D.getCollection(collectionId);
   if (!c) throw notFound();
+  const owner = c.kind === 'fts5' ? ownerOfFts(c.collectionId) : undefined;
+  if (owner?.builtAt) return { jobId: enqueue(c.builtAt ? '再計算' : '作成', c.collectionId, null, c.collectionId, 1).jobId, collectionId: c.collectionId };
   const primary = primaryOf(c);
   const made = membersOf(primary).every((m) => !!m.builtAt) && !!primary.builtAt;
   return { jobId: enqueue(made ? '再計算' : '作成', primary.collectionId, null, primary.collectionId, Math.max(1, inUseDocs().length)).jobId, collectionId: primary.collectionId };
@@ -461,7 +464,7 @@ export function startRebuild(collectionId: string): JobAccepted {
 
 export function chunkCounts(): ChunkCountView {
   const cols = orderedCollections().filter((c) => c.builtAt && c.kind !== 'sqlite_tables' && !['graph_entities', 'graph_communities'].includes(c.collectionId));
-  const counts = cols.map((c) => D.countNodesByDoc(c.kind === 'fts5' ? (c.baseCollectionId as string) : c.collectionId));
+  const counts = cols.map((c) => D.countNodesByDoc(c.kind === 'fts5' ? (ownerOfFts(c.collectionId)?.collectionId ?? (c.baseCollectionId as string)) : c.collectionId));
   const docs = scanCorpus().map((s) => s.record).sort((a, b) => TYPE_ORDER.indexOf(a.docType) - TYPE_ORDER.indexOf(b.docType) || a.docId.localeCompare(b.docId, 'ja'));
   return {
     columns: cols.map((c) => c.collectionId),
