@@ -147,10 +147,10 @@ sequenceDiagram
 | B-04 | hybrid | ハイブリッド検索 | md_filter | md_500・md_500_fts | 同上 | 同上 | ベクトル＋キーワード（FTS5） | — | 今の版に絞る | ベクトル 20＋キーワード 20 を RRF で統合 | — | 上位 5 件 | G 番号・名前 |
 | B-05 | hybrid_rerank | 再ランキング | hybrid | md_500・md_500_fts | 同上 | 同上 | 同上 | — | 今の版に絞る | ベクトル 20＋キーワード 20 を RRF で統合 | LLM で採点し直し | 上位 5 件 | 全体の順位 |
 | B-06 | parent_child | Parent–Child 検索 | hybrid_rerank | pc_child・pc_parent | 同上 | 親＝節（〜1,500 字）・子＝200 字 | 子のベクトル＋FTS5／親は文書ストア | — | 今の版に絞る | 子：ベクトル 20＋キーワード 20 を RRF で統合 | LLM で採点し直し | 親の節を最大 4 件 | B 条件・例外 |
-| B-07 | auto_merging | Auto-Merging 検索 | flat_md | am_leaf・am_leaf_fts | 同上 | 葉 200 字→節→章の 3 階層 | 葉のベクトル＋キーワード（FTS5）／節・章は文書ストア | — | — | 葉：ベクトル 20＋キーワード 20 を RRF で統合 | — | ヒットの多い親に統合（6,000 字まで） | D 広さの違い |
-| B-08 | multi_rep | 多重表現検索 | parent_child | mr_reps・mr_parent_fts | 同上 | 親＝節（〜1,500 字）・子＝200 字 | 要約・想定質問・表の解説のベクトル＋原文の親のキーワード（FTS5） | — | — | 表現 20＋原文の親のキーワード 20 を RRF で統合 | — | 親を最大 4 件 | E 言い換え、F 表の読み取り |
-| B-09 | routed_sql | 表の質問を SQL へ振り分け | multi_rep | xl_tables | 同上＋Excel の表を SQLite3 に | 親＝節（〜1,500 字）・子＝200 字 | 表のテーブル（SQLite3）＋mr_reps（ハイブリッド） | LLM で 表／文書 を判定 | — | 表：SELECT 文／文書：multi_rep と同じ | — | 表：結果の行／文書：親を最大 4 件 | H 表の条件検索 |
-| B-10 | raptor | RAPTOR | auto_merging | raptor_nodes・raptor_nodes_fts | 同上 | 葉 200 字→クラスタの要約の木 | 全階層のベクトル＋キーワード（FTS5） | — | — | 全階層：ベクトル 20＋キーワード 20 を RRF で統合 | — | 上位 8 件 | I 横断のまとめ |
+| B-07 | auto_merging | Auto-Merging 検索 | flat_md | am_leaf・am_leaf_fts | 同上 | 葉 200 字→節→章の 3 階層 | 葉のベクトル＋キーワード（FTS5）／節・章は文書ストア | — | — | 葉：ベクトル 20＋キーワード 20 を RRF で統合 | LLM で採点し直し→上位 10 件 | ヒットの多い親に統合（6,000 字まで） | D 広さの違い |
+| B-08 | multi_rep | 多重表現検索 | parent_child | mr_reps・mr_parent_fts | 同上 | 親＝節（〜1,500 字）・子＝200 字 | 要約・想定質問・表の解説のベクトル＋原文の親のキーワード（FTS5） | — | — | 表現 20＋原文の親のキーワード 20 を RRF で統合 | LLM で採点し直し | 親を最大 4 件 | E 言い換え、F 表の読み取り |
+| B-09 | routed_sql | 表の質問を SQL へ振り分け | multi_rep | xl_tables | 同上＋Excel の表を SQLite3 に | 親＝節（〜1,500 字）・子＝200 字 | 表のテーブル（SQLite3）＋mr_reps（ハイブリッド） | LLM で 表／文書 を判定 | — | 表：SELECT 文／文書：multi_rep と同じ | 文書：LLM で採点し直し | 表：結果の行／文書：親を最大 4 件 | H 表の条件検索 |
+| B-10 | raptor | RAPTOR | auto_merging | raptor_nodes・raptor_nodes_fts | 同上 | 葉 200 字→クラスタの要約の木 | 全階層のベクトル＋キーワード（FTS5） | — | — | 全階層：ベクトル 20＋キーワード 20 を RRF で統合 | LLM で採点し直し | 上位 8 件 | I 横断のまとめ |
 | B-11 | graphrag | GraphRAG | flat_md | graph_entities・graph_communities | 同上 | 見出しで節 | エンティティと関係のグラフ＋コミュニティの要約 | LLM で 局所／全体 を判定 | — | 局所：エンティティから 2 段の関係／全体：コミュニティの要約 | — | エンティティと関係／要約 | J 関係 |
 | B-12 | router | 質問の種類で振り分け | parent_child | （なし。振り分け先のもの） | 振り分け先による | 振り分け先による | 振り分け先による | LLM で種類を判定→routed_sql／raptor／graphrag／parent_child | 振り分け先による | 振り分け先による | 振り分け先による | 振り分け先による | 全体 |
 
@@ -164,6 +164,8 @@ sequenceDiagram
 - B-11 のグラフ：節ごとに LLM でエンティティ（文書・手続き・様式・部署・業者・備品）と関係を抜き出し、Louvain 法でコミュニティに分けて、コミュニティごとに LLM で要約する
 - B-12 の振り分け：LLM で質問を「表の条件検索／横断のまとめ／関係／それ以外」に判定し、routed_sql・raptor・graphrag・parent_child に渡す。判定の LLM の呼び出しも回数に数える
 - 採らなかった案：段階の手法を自由に組み合わせる（企画書 7.）。前提の手法を引き継いで 1 つずつ足す定義の表にする
+
+- B-035：auto_merging・multi_rep・raptor（routed_sql の文書の側も）は、B-032 のハイブリッドの候補 20 件を、B-05 と同じ部品（`rerank`）で LLM が採点し直してから絞る（auto_merging は統合の前に上位 10 件、multi_rep は親を 4 件、raptor は 8 件）。ハイブリッドは単独では正答率を下げたので、再ランキングと積み重ねて使う（2026-11-09 の評価。`docs/backlog.md`）
 
 ## 3.5. API 設計
 

@@ -268,6 +268,16 @@ test('AC-75 契約番号「C-2025-03」を含む質問（G3）で、その番号
   expect(a.sources.some((s) => s.excerpt.includes('C-2025-03')), JSON.stringify(a.sources.map((s) => s.excerpt.slice(0, 40)))).toBe(true);
 });
 
+test('AC-77 auto_merging・multi_rep・raptor は LLM の呼び出しが 2 回で、根拠が採点の順に並ぶ', async () => {
+  for (const id of ['auto_merging', 'multi_rep', 'raptor']) {
+    const a = await askOk(id, '貸出期間の延長ができないのは、どんなときですか。');
+    expect(a.llmCalls, id).toBe(2);
+    expect(a.sources.length, id).toBeGreaterThan(0);
+    const scores = a.sources.map((s) => s.score);
+    expect([...scores].sort((x, y) => y - x), id).toEqual(scores);
+  }
+});
+
 test('AC-49 エンティティ・関係・コミュニティの要約が作られ、判定と根拠が出る', async () => {
   for (const t of ['graph_entities', 'graph_relations', 'graph_communities']) {
     const v = (await (await api.get(`/api/stores/SQLite3/${t}`)).json()) as StoreContentView;
