@@ -181,7 +181,10 @@ function getSet(raw: unknown): QuestionSetRecord {
   if (!s) throw notFound();
   return s;
 }
-export const optionOf = (s: QuestionSetRecord, checkCount = 0): QuestionSetOption => ({ questionSetId: s.questionSetId, label: labelOf(s), checkCount });
+export const optionOf = (s: QuestionSetRecord, checkCount = 0): QuestionSetOption => ({
+  questionSetId: s.questionSetId, label: labelOf(s), checkCount, evaluated: D.countDoneRunsOfSet(s.questionSetId) > 0,
+  optionLabel: `${s.name}（版 ${s.version}・${D.countQuestions(s.questionSetId)} 問${checkCount ? `・要確認 ${checkCount}` : ''}）`,
+});
 export const setLabel = (id: number | null) => { const s = id === null ? undefined : D.getQuestionSet(id); return s ? labelOf(s) : '—'; };
 
 // ===== 一覧と明細（FR-35・FR-39） =====
@@ -194,6 +197,8 @@ async function rowOf(s: QuestionSetRecord, docs: Map<string, ScannedDoc>): Promi
     questionSetId: s.questionSetId, name: s.name, version: s.version, label: labelOf(s), origin: s.origin === 'csv' ? 'CSV' : 'LLM', status: s.status,
     source: s.source, createdAt: s.createdAt.slice(0, 16), questionCount: qs.length, checkCount: checks.size, runCount,
     canNewVersion: s.status === '確定', canDelete: runCount === 0 && !busy, deleteReason: runCount > 0 ? MSG.E58 : busy ? MSG.E62 : null, _checks: checks,
+    canRun: s.status === '確定' && !checks.size,
+    runReason: s.status !== '確定' ? '下書きでは評価できません。［確定する］で確定してください' : checks.size ? '要確認の質問があるため評価できません。［編集］で直してください' : null,
   };
 }
 
@@ -204,7 +209,7 @@ export async function listView(): Promise<QuestionSetListView> {
   return {
     summary: { total: sets.length, fixed: sets.filter((s) => s.status === '確定').length, draft: sets.filter((s) => s.status === '下書き').length, check: sets.reduce((a, s) => a + s.checkCount, 0) },
     sets,
-    options: sets.filter((s) => s.status === '確定').map((s) => ({ questionSetId: s.questionSetId, label: s.label, checkCount: s.checkCount })),
+    options: D.listQuestionSets().filter((s) => s.status === '確定').map((s) => optionOf(s, sets.find((x) => x.questionSetId === s.questionSetId)?.checkCount ?? 0)),
   };
 }
 

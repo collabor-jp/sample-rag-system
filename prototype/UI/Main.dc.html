@@ -525,7 +525,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end">
 <div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="ev-qs">評価セット（質問と想定回答）</label><select id="ev-qs" class="field" style="min-height: 44px; min-width: 280px" value="{{qsSel}}" onChange="{{onQsSel}}"><sc-for list="{{qsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
 <p style="margin: 0 auto 0 0; flex: 1 1 320px; font-size: 13px; color: #5E554A; line-height: 1.6">{{evalLead}}</p>
-<button class="btn btn-primary" style="min-height: 44px" onClick="{{runEval}}" disabled="{{evalBlocked}}">このパイプラインを評価する</button>
+<button class="btn btn-primary" style="min-height: 44px" onClick="{{runEval}}" disabled="{{evalBlocked}}">評価を実行</button>
 </div>
 <sc-if value="{{evalBlocked}}" hint-placeholder-val="{{ false }}">
 <p role="alert" style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F6E1D9; color: #9A3418; font-size: 13px; line-height: 1.6">{{evalBlockMsg}} <button class="btn-link" style="min-height: 0; padding: 0" onClick="{{openSelQs}}">評価セットを開く</button></p>
@@ -606,18 +606,17 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0">
 <h2 style="margin: 0; font-size: 15px">評価セット（質問と想定回答）</h2>
 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
-<sc-for list="{{qsSummary}}" as="s" hint-placeholder-count="4"><span class="{{s.cls}}">{{s.label}}<strong class="num" style="font-weight: 700">{{s.value}}</strong></span></sc-for>
+<sc-for list="{{qsSummary}}" as="s" hint-placeholder-count="4"><span class="{{s.cls}}" title="{{s.tip}}">{{s.label}}<strong class="num" style="font-weight: 700">{{s.value}}</strong></span></sc-for>
 </div>
 </div>
 <div style="flex: 0 0 auto; display: flex; gap: 8px">
-<button class="btn btn-primary" onClick="{{openGen}}">質問を作る</button>
-<button class="btn btn-primary" onClick="{{importCsv}}">インポート</button>
+<button class="btn btn-primary" onClick="{{openGen}}" title="データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで、質問の下書き（評価セット）を作ります。評価は、登録した文書の全量で行います">質問を作る</button>
+<button class="btn btn-primary" onClick="{{importCsv}}" title="CSV（golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
 </div>
 </div>
-<p style="margin: 0; padding: 10px 16px; font-size: 12px; line-height: 1.6; color: #5E554A; border-bottom: 1px solid #E9E3D9">データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで［質問を作る］か、［インポート］（CSV）で評価セットを作ります。インポートすると、評価セットの行が 1 つ増えます。評価は、登録した文書の全量で行います。評価に使えるのは「確定」の評価セットだけです。確定した評価セットは変えず、［編集］で次の版の下書きを作って直します。［エクスポート］で、評価セットを golden_set.csv と同じ列の CSV に書き出せます。「要確認」は、正解の根拠の文が、登録した文書の今の中身に見つからない質問で、残っていると評価・確定ができません。</p>
 <div class="tblbox">
 <table class="tbl">
-<thead><tr><th>評価セット</th><th class="num">版</th><th>作り方</th><th>状態</th><th class="num">問題数</th><th>要確認</th><th class="num">評価</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<thead><tr><th>評価セット</th><th class="num">版</th><th>作り方</th><th title="評価に使えるのは「確定」の評価セットだけです。確定した評価セットは変えず、［編集］で次の版の下書きを作って直します">状態</th><th class="num">問題数</th><th title="正解の根拠の文が、登録した文書の今の中身に見つからない質問の数です。残っていると評価・確定ができません">要確認</th><th class="num">評価</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
 <sc-for list="{{qsRows}}" as="r" hint-placeholder-count="3">
 <tr>
@@ -633,8 +632,10 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: inline-flex; gap: 6px">
 <button class="btn btn-sm" onClick="{{r.open}}" aria-label="{{r.openLabel}}">開く</button>
 <button class="btn btn-sm" onClick="{{r.newVer}}" disabled="{{r.cannotNewVer}}" title="{{r.newVerTip}}">編集</button>
-<button class="btn btn-sm" onClick="{{r.exportCsv}}" aria-label="{{r.exportLabel}}">エクスポート</button>
+<button class="btn btn-sm" onClick="{{r.exportCsv}}" aria-label="{{r.exportLabel}}" title="golden_set.csv と同じ列の CSV に書き出します">エクスポート</button>
 <button class="btn btn-sm btn-danger" onClick="{{r.askDel}}" disabled="{{r.cannotDel}}" title="{{r.delTip}}">削除</button>
+<span aria-hidden="true" style="align-self: center; color: #CFC6B8">|</span>
+<button class="btn btn-sm btn-primary" onClick="{{r.askRun}}" disabled="{{r.cannotRun}}" title="{{r.runTip}}" aria-label="{{r.runLabel}}">評価を実行</button>
 </div>
 </td>
 </tr>
@@ -644,16 +645,13 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </div>
 <div class="card" style="display: flex; flex-direction: column">
-<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
-<h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価</h3>
-<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
+<div style="padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; border-bottom: 1px solid #E9E3D9">
+<h3 style="margin: 0; font-size: 15px">パイプラインの評価</h3>
+<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="cmp-qs">評価セット（質問と想定回答）</label><select id="cmp-qs" class="field" style="min-height: 40px; min-width: 260px" value="{{cmpQsSel}}" onChange="{{onQsSel}}" title="選べるのは、1 つ以上のパイプラインを評価した評価セットだけです。この評価セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価を比較」も、この評価セットで比べます"><sc-for list="{{cmpQsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></div>
+<div style="display: flex; align-items: center; gap: 8px" title="評価の対象になる、今の登録した文書の組です。指紋は文書の組から作る値で、文書を足したり入れ直したりすると変わり、評価し直すまで表に出ません"><span class="lbl">文書の組</span><span style="font-size: 14px">{{regCount}} 件 <span class="mono" style="color: #5E554A">（指紋 {{digest}}）</span></span></div>
+<div role="tablist" aria-label="表示" style="margin-left: auto; display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{evViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
-</div>
-<div style="padding: 4px 20px 14px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; border-bottom: 1px solid #E9E3D9">
-<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="cmp-qs">評価セット（質問と想定回答）</label><select id="cmp-qs" class="field" style="min-height: 40px; min-width: 280px" value="{{qsSel}}" onChange="{{onQsSel}}"><sc-for list="{{qsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
-<div style="display: flex; flex-direction: column; gap: 6px; min-height: 40px; justify-content: flex-end"><span class="lbl">文書の組</span><span style="font-size: 14px">今の登録した文書 {{regCount}} 件 <span class="mono" style="color: #5E554A">（指紋 {{digest}}）</span></span></div>
-<p style="margin: 0; flex: 1 1 320px; font-size: 12px; color: #5E554A; line-height: 1.6">この評価セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価項目毎の結果」も、この評価セットで比べます。文書を足したり入れ直したりした後は、評価し直すまで出ません。</p>
 </div>
 <sc-if value="{{evIsTable}}" hint-placeholder-val="{{ true }}">
 <div class="tblbox">
@@ -702,7 +700,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 
 <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
-<h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価項目毎の結果</h3>
+<h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価を比較</h3>
 <div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{cmpViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
@@ -725,7 +723,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <thead><tr><th>指標</th><sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><th class="num"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span></th></sc-for></tr></thead>
 <tbody>
 <sc-for list="{{cmpTable}}" as="r" hint-placeholder-count="17">
-<tr><td style="{{r.labelStyle}}">{{r.label}}</td><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="3"><td class="{{v.cls}}">{{v.v}}</td></sc-for></tr>
+<tr><td style="{{r.labelStyle}}">{{r.label}}</td><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="3"><td class="{{v.cls}}" style="{{r.cellStyle}}">{{v.v}}</td></sc-for></tr>
 </sc-for>
 </tbody>
 </table>
@@ -1115,6 +1113,22 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: flex; justify-content: flex-end; gap: 8px">
 <button class="btn" onClick="{{cancelQDel}}">キャンセル</button>
 <button class="btn btn-primary" style="background: #9A3418; border-color: #9A3418" onClick="{{confirmQDel}}">削除する</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showQRun}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlgqr" class="card" style="width: 100%; max-width: 520px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
+<h2 id="dlgqr" style="margin: 0; font-size: 17px">評価を実行</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.7">{{qr.lead}}</p>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="qr-pipe">パイプライン</label><select id="qr-pipe" class="field" style="min-height: 40px" value="{{qr.pipe}}" onChange="{{qr.onPipe}}"><sc-for list="{{qr.pipes}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></div>
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">{{qr.note}}</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px">
+<button class="btn" onClick="{{qr.cancel}}">キャンセル</button>
+<button class="btn" onClick="{{qr.runAll}}" disabled="{{qr.cannotAll}}">{{qr.allLabel}}</button>
+<button class="btn btn-primary" onClick="{{qr.runOne}}" disabled="{{qr.cannotOne}}">選んだパイプラインで実行</button>
 </div>
 </div>
 </div>
@@ -1563,7 +1577,7 @@ class Component extends DCLogic {
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
       conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
-      qsets: QSETS0(), qsSel: 'golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', docVer: 0
+      qsets: QSETS0(), qsSel: 'golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', qRun: null, docVer: 0
     };
   }
   componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
@@ -1589,14 +1603,16 @@ class Component extends DCLogic {
   anyRun(id) { return this.state.runs.some(function (x) { return x.m === id; }); }
   runAcc(r) { return r.acc !== undefined ? r.acc : accOf(M(r.m).st); }
 
-  addJob(kind, target, m, total, step, onDone) {
+  addJob(kind, target, m, total, step, onDone, base) {
     var id = this.nextJob++;
     this.done[id] = { step: step, fn: onDone };
     var job = J(id, kind, target, m, '待ち', 0, total, stamp(), '', '');
     job.log = [L(clock(), 'INFO', '受付 ' + ({ '投入': 'POST /api/documents/ingest', '評価': 'POST /api/pipelines/' + target + '/eval', '質問の作成': 'POST /api/question-sets/generate' }[kind] || 'POST /api/collections/' + target + '/rebuild') + '（処理 ' + id + '・' + kind + '・' + target + '）')];
-    this.setState({ jobs: [job].concat(this.state.jobs), status: MSG01 });
+    var jobs = [job].concat(base || this.state.jobs);
+    this.setState({ jobs: jobs, status: MSG01 });
     var self = this;
     if (!this.timer) this.timer = setInterval(function () { self.tick(); }, 700);
+    return jobs;
   }
   tick() {
     var jobs = this.state.jobs.map(function (j) { return Object.assign({}, j); });
@@ -1657,14 +1673,15 @@ class Component extends DCLogic {
       }
     });
   }
-  doEval(mid) {
+  // key を渡すと、その評価セットで評価する（評価セットの行の［評価を実行］）。base は、まとめて積むときの処理の一覧
+  doEval(mid, key, base) {
     var self = this, m = M(mid);
     var err = this.blockMsg(m);
-    if (err) { this.setState(this.errState(err)); return; }
-    var set = this.selSet(), bad = this.badQs(set);
-    if (bad.length) { this.setState(this.errState(this.qsBlockMsg(set, bad))); return; }
+    if (err) { this.setState(this.errState(err)); return base; }
+    var set = key ? this.state.qsets.filter(function (x) { return x.key === key; })[0] : this.selSet(), bad = this.badQs(set);
+    if (bad.length) { this.setState(this.errState(this.qsBlockMsg(set, bad))); return base; }
     var dg = this.state.docVer, n = set.qs.length;
-    this.addJob('評価', mid, mid, n, Math.max(1, Math.round(n / 12)), function () {
+    return this.addJob('評価', mid, mid, n, Math.max(1, Math.round(n / 12)), function () {
       var no = self.state.runs.length + 1;
       var acc = Math.round((accOf(m.st) + (no % 2 ? 2.1 : -2.1)) * 10) / 10;
       return { runs: self.state.runs.concat([{ no: no, at: stamp().slice(0, 16), m: mid, acc: acc, qs: set.key, dg: dg }]), status: '評価が完了しました（実行 #' + no + '・' + m.name + '・' + set.name + ' 版 ' + set.ver + '）。' };
@@ -1699,7 +1716,7 @@ class Component extends DCLogic {
     var set = this.state.qsets.filter(function (x) { return x.key === key; })[0], bad = this.badQs(set);
     if (bad.length) { this.setState(this.errState('要確認の質問が ' + bad.length + ' 問あるため、確定できません（' + bad.map(function (q) { return q.id; }).join('・') + '）。')); return; }
     this.patchSet(key, function (x) { x.st = '確定'; return x; });
-    this.setState({ qsSel: key, status: '「' + set.name + '」版 ' + set.ver + ' を確定しました。評価セットとして選べます。これからは変えられません。' });
+    this.setState({ qsSel: key, status: '「' + set.name + '」版 ' + set.ver + ' を確定しました。評価セットの行の［評価を実行］か、パイプラインの明細の［評価を実行］で評価できます。これからは変えられません。' });
   }
   confirmK(key, i) { var id = ''; this.patchSet(key, function (x) { id = x.qs[i].id; x.qs[i] = Object.assign({}, x.qs[i], { k: 'confirmed' }); return x; }); this.setState({ status: '「' + id + '」を、答えが書かれていないと担当が確かめた質問にしました。' }); }
   removeQ(key, i) { var id = ''; this.patchSet(key, function (x) { id = x.qs[i].id; x.qs.splice(i, 1); return x; }); this.setState({ status: '質問「' + id + '」を下書きから消しました。' }); }
@@ -1758,7 +1775,9 @@ class Component extends DCLogic {
         cannotNewVer: !fixed, newVerTip: fixed ? '次の版の下書きを作って直します。この版と評価の記録は残ります' : '下書きは、そのまま直せます', newVer: function () { self.newVersion(x.key); },
         exportLabel: x.name + ' 版 ' + x.ver + ' をエクスポート', exportCsv: function () { self.setState({ status: '評価セット「' + x.name + '」版 ' + x.ver + '（' + x.qs.length + ' 問）を「' + x.name + '_v' + x.ver + '.csv」にエクスポートしました（列は golden_set.csv と同じ）。' }); },
         cannotDel: rc > 0 || busyEval, delTip: rc > 0 ? '評価に使った評価セットは削除できません（BR-31）' : busyEval ? '評価の実行中・待ちのあいだは削除できません' : '',
-        askDel: function () { self.setState({ qDel: x.key }); } };
+        askDel: function () { self.setState({ qDel: x.key }); },
+        cannotRun: !fixed || n > 0, runTip: !fixed ? '下書きでは評価できません。［確定する］で確定してください' : n > 0 ? '要確認の質問があるため評価できません。［編集］で直してください' : '選んだパイプラインか、すべてのパイプラインを、この評価セットで評価します',
+        runLabel: x.name + ' 版 ' + x.ver + ' で評価を実行', askRun: function () { self.setState({ qRun: { key: x.key, pipe: '' } }); } };
     });
     var open = s.qsets.filter(function (x) { return x.key === s.qsOpen; })[0], qd = { cats: [], qrows: [] };
     if (open) {
@@ -1822,16 +1841,36 @@ class Component extends DCLogic {
         note: x.kind === 'k' ? 'K 未記載の質問で全文書を検索したときに、答えがありそうだと判定された箇所です。本当に答えになっているかを確かめてください。' : '色の付いたところが、正解の根拠の抜き出し文です。前後は、文書の今の中身（Markdown 変換の後）から取っています。',
         close: function () { self.setState({ ctx: null }); } };
     }
+    var qrun = s.qRun, qrSet = qrun ? s.qsets.filter(function (x) { return x.key === qrun.key; })[0] : null, qr = { pipes: [] };
+    if (qrSet) {
+      var ready = METHODS.filter(function (m) { return self.readyOf(m) === 'ok'; });
+      var pipe = qrun.pipe || (ready[0] ? ready[0].id : ''), qn = qrSet.qs.length;
+      qr = { lead: '評価セット「' + qrSet.name + '」版 ' + qrSet.ver + '（' + qn + ' 問）で評価します。1 つのパイプラインの評価で LLM を約 ' + qn * 3 + ' 回呼び出します（費用がかかります）。',
+        pipe: pipe, onPipe: function (ev) { self.setState({ qRun: { key: qrun.key, pipe: ev.target.value } }); },
+        pipes: METHODS.map(function (m) { var ok = self.readyOf(m) === 'ok'; return { v: m.id, label: m.no + ' ' + m.name + (ok ? '' : '（準備ができていません）'), disabled: !ok }; }),
+        note: '［すべてのパイプラインで実行］は、評価できる ' + ready.length + ' 件（既定と独自。コレクションが準備できていないものは除く）を処理のタブに 1 件ずつ積み、順に実行します。LLM の呼び出しは合計で約 ' + ready.length * qn * 3 + ' 回です。',
+        allLabel: 'すべてのパイプラインで実行（' + ready.length + ' 件）', cannotAll: !ready.length, cannotOne: !pipe,
+        cancel: function () { self.setState({ qRun: null }); },
+        runOne: function () { self.setState({ qRun: null, qsSel: qrun.key }); self.doEval(pipe, qrun.key); },
+        runAll: function () { var base = self.state.jobs; self.setState({ qRun: null, qsSel: qrun.key }); ready.forEach(function (m) { base = self.doEval(m.id, qrun.key, base); }); self.setState({ status: '「' + qrSet.name + '」版 ' + qrSet.ver + ' で ' + ready.length + ' 件のパイプラインの評価を受け付けました。処理のタブで、1 件ずつ順に実行します。' }); } };
+    }
     var fixedSets = s.qsets.filter(function (x) { return x.st === '確定'; }), sel = self.selSet(), selBad = self.badQs(sel);
+    // パイプラインの評価（SC-03）のセレクトは、1 つ以上のパイプラインを評価した評価セットだけ
+    var evaluated = fixedSets.filter(function (x) { return s.runs.some(function (r) { return r.qs === x.key; }); });
+    var cmpOn = sel && evaluated.indexOf(sel) >= 0;
+    var optLabel = function (x) { var b = self.badQs(x).length; return x.name + '（版 ' + x.ver + '・' + x.qs.length + ' 問' + (b ? '・要確認 ' + b : '') + '）'; };
     var reg = DOCS0.filter(function (d) { return s.docs[d[0]].on; }).length;
     var dsel = s.qsets.filter(function (x) { return x.key === s.qDel; })[0];
     return {
-      qsSummary: [{ label: '評価セット', value: s.qsets.length, cls: 'badge b-mute' }, { label: '確定', value: nFixed, cls: 'badge b-ok' }, { label: '下書き', value: s.qsets.length - nFixed, cls: 'badge b-warn' }, { label: '要確認の質問', value: nChk, cls: nChk ? 'badge b-err' : 'badge b-mute' }],
+      qsSummary: [{ label: '評価セット', value: s.qsets.length, cls: 'badge b-mute', tip: '評価セットの数' }, { label: '確定', value: nFixed, cls: 'badge b-ok', tip: '評価に使える評価セットの数' }, { label: '下書き', value: s.qsets.length - nFixed, cls: 'badge b-warn', tip: '確定する前の評価セットの数。下書きでは評価できません' }, { label: '要確認の質問', value: nChk, cls: nChk ? 'badge b-err' : 'badge b-mute', tip: '正解の根拠の文が、登録した文書の今の中身に見つからない質問の数。残っていると評価・確定ができません' }],
       qsRows: rows, qsDetailOn: !!open, qd: qd, closeQs: function () { self.setState({ qsOpen: '' }); },
       openGen: function () { self.setState({ qGen: { name: '', total: 24, adv: false, docs: {}, counts: {} } }); },
       importCsv: function () { self.setState({ picker: { mode: 'csv', path: PROJ + '/data/eval', sel: '', err: '' } }); },
       showQEdit: !!e, qe: qe, showQGen: !!g, qg: qg, showCtx: !!x, cx: cx,
-      qsOptions: fixedSets.map(function (x) { var b = self.badQs(x).length; return { v: x.key, label: x.name + ' 版 ' + x.ver + '（' + x.qs.length + ' 問' + (b ? '・要確認 ' + b : '') + '）' }; }),
+      qsOptions: fixedSets.map(function (x) { return { v: x.key, label: optLabel(x) }; }),
+      cmpQsOptions: (cmpOn ? [] : [{ v: '', label: evaluated.length ? '— 評価した評価セットを選んでください —' : '— 評価した評価セットがありません —', disabled: true }]).concat(evaluated.map(function (x) { return { v: x.key, label: optLabel(x), disabled: false }; })),
+      cmpQsSel: cmpOn ? sel.key : '',
+      showQRun: !!qrSet, qr: qr,
       qsSel: sel ? sel.key : '', onQsSel: function (ev) { self.setState({ qsSel: ev.target.value }); },
       evalLead: sel ? '「' + sel.name + '」版 ' + sel.ver + ' の ' + sel.qs.length + ' 問すべてで測り、同じ評価セット・今の文書の組で評価した前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 ' + sel.qs.length * 3 + ' 回呼び出します。' : '確定した評価セットがありません。パイプラインの評価のタブで評価セットを作るか取り込んでください。',
       evalBlocked: !sel || selBad.length > 0, evalBlockMsg: sel && selBad.length ? self.qsBlockMsg(sel, selBad) : '確定した評価セットがありません。',
@@ -2125,13 +2164,14 @@ class Component extends DCLogic {
     var bestRow = function (vals, higher) { var ok = vals.filter(function (v) { return v !== null; }); if (ok.length < 2) return null; return higher ? Math.max.apply(null, ok) : Math.min.apply(null, ok); };
     var cmpTable = TYPE_NAMES.map(function (n, t) {
       var vals = selM.map(function (x) { return x.m.st.acc[t] * 25; }), best = bestRow(vals, true);
-      return { label: n, labelStyle: '', cells: selM.map(function (x, i) { var rv = x.m.st.rec[t]; return { v: vals[i] + '% / ' + (rv === null ? '—' : rv + '%'), cls: 'num' + (best !== null && vals[i] === best && vals.some(function (v) { return v !== best; }) ? ' cell-hi' : '') }; }) };
+      return { label: n, labelStyle: '', cellStyle: '', cells: selM.map(function (x, i) { var rv = x.m.st.rec[t]; return { v: vals[i] + '% / ' + (rv === null ? '—' : rv + '%'), cls: 'num' + (best !== null && vals[i] === best && vals.some(function (v) { return v !== best; }) ? ' cell-hi' : '') }; }) };
     });
-    var addRow = function (label, get, fmt, higher, style) {
-      var vals = selM.map(function (x) { return get(x.st); }), best = bestRow(vals, higher);
-      cmpTable.push({ label: label, labelStyle: style || 'font-weight: 700', cells: vals.map(function (v) { return { v: v === null ? '—' : fmt(v), cls: 'num' + (best !== null && v === best && vals.some(function (w) { return w !== best; }) ? ' cell-hi' : '') }; }) });
+    // 全体（正答率）から下は全体の指標。質問の種類の行とのあいだを太線で仕切る（行のすべてのセルに付ける）
+    var addRow = function (label, get, fmt, higher, sep) {
+      var vals = selM.map(function (x) { return get(x.st); }), best = bestRow(vals, higher), line = sep ? 'border-top: 2px solid #5E554A' : '';
+      cmpTable.push({ label: label, labelStyle: 'font-weight: 700' + (line ? '; ' + line : ''), cellStyle: line, cells: vals.map(function (v) { return { v: v === null ? '—' : fmt(v), cls: 'num' + (best !== null && v === best && vals.some(function (w) { return w !== best; }) ? ' cell-hi' : '') }; }) });
     };
-    addRow('全体（正答率）', function (x) { return x.acc; }, pct, true, 'font-weight: 700; border-top: 2px solid #DDD6CA');
+    addRow('全体（正答率）', function (x) { return x.acc; }, pct, true, true);
     addRow('基礎の問（正答率）', function (x) { return x.base; }, pct, true);
     addRow('根拠の取得率', function (x) { return Math.round(x.rec * 10) / 10; }, pct, true);
     addRow('根拠の順位（MRR）', function (x) { return x.mrr; }, function (v) { return v.toFixed(2); }, true);

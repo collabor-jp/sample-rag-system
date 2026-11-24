@@ -449,7 +449,7 @@ test('AC-33 「質問の例」を押すとその質問が欄に入り、回答�
   await expect(page.getByTestId('ask-preset')).toHaveCount(4);
 });
 
-test('AC-34 ［このパイプラインを評価する］で受け付けられ、完了すると実行が足されて MSG-22 が出る／AC-60 実行中はヘッダーに「処理中: 評価 … n/48」', async ({ page }) => {
+test('AC-34 ［評価を実行］で受け付けられ、完了すると実行が足されて MSG-22 が出る／AC-60 実行中はヘッダーに「処理中: 評価 … n/48」', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'method');
   await page.getByTestId('pipeline-toggle-flat_200').click();
@@ -538,6 +538,9 @@ test('AC-37 6 つ選ぶと 7 つ目は選べず、各行のいちばん良い値
   expect(await unchecked.count()).toBeGreaterThan(0);
   for (let i = 0; i < (await unchecked.count()); i++) await expect(unchecked.nth(i)).toBeDisabled();
   await expect(page.locator('[data-testid="compare-table-row"]').first().locator('th, td').nth(0)).toBeVisible();
+  // 質問の種類の行と全体の指標の行のあいだにだけ仕切りの線がある（B-061）
+  await expect(page.locator('[data-testid="compare-table-row"][data-separator="1"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="compare-table-row"][data-separator="1"]')).toHaveAttribute('data-label', '全体（正答率）');
   const best = page.locator('[data-testid="compare-cell"][data-best="1"]');
   expect(await best.count()).toBeGreaterThan(0);
   await expect(best.first()).toHaveClass(/cell-hi/);

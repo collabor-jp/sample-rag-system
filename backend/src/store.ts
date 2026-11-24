@@ -3,7 +3,7 @@ import path from 'node:path';
 import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
   CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
-  EvalRunRecord, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
+  EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
   PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, SettingsView, StatusView, StoreContentView,
   SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow,
 } from '../../shared/types.js';
@@ -439,6 +439,19 @@ export async function ask(pipelineId: string, input: Partial<AskInput>): Promise
 }
 
 // ===== 評価 =====
+/** 評価セットの行の［評価を実行］（FR-101）。all は、準備のできた既定と独自のパイプラインを、既定のコレクションで 1 件ずつ受け付ける（BR-04） */
+export async function startSetEvaluation(questionSetId: string, input: { pipelineId?: unknown; all?: unknown }): Promise<EvaluationsAccepted> {
+  const set = await setForEvaluation(questionSetId);
+  if (input.all === true) {
+    if (!ingestedDocs().length) throw notReady(MSG.E05);
+    const targets = [...PIPELINES, ...D.listCustomPipelines().map(customDef)].filter((p) => !readinessOf(p).reason);
+    if (!targets.length) throw ruleViolation(MSG.E68);
+    return { jobIds: targets.map((p) => enqueue('評価', p.id, p.id, cidOf(p) || null, D.countQuestions(set.questionSetId), `POST /api/question-sets/${set.questionSetId}/evaluations`, null, { questionSetId: set.questionSetId }).jobId) };
+  }
+  if (typeof input.pipelineId !== 'string' || !input.pipelineId) throw badRequest(MSG.E02, ['pipelineId はパイプラインの ID、または all は true']);
+  return { jobIds: [(await startEvaluation(input.pipelineId, { questionSetId: set.questionSetId })).jobId] };
+}
+
 export async function startEvaluation(pipelineId: string, input: { collectionId?: string; questionSetId?: unknown }): Promise<JobAccepted> {
   const { p, cid } = resolveKey(pipelineId, input.collectionId);
   ensureRunnable(p);

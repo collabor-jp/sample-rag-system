@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type {
-  ContextView, DocumentListView, GenerateInput, JobAccepted, QuestionCategory, QuestionInput, QuestionSetDetailView, QuestionSetListView, QuestionView,
+  ContextView, DocumentListView, EvaluationsAccepted, GenerateInput, JobAccepted, PipelineRowView, QuestionCategory, QuestionInput, QuestionSetDetailView, QuestionSetListView,
+  QuestionSetRowView, QuestionView, SetEvaluationInput,
 } from '../../../shared/types';
 import { api, errorMessage } from '../api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -15,6 +16,7 @@ const CATS: QuestionCategory[] = ['A 手順', 'B 条件・例外', 'C 版・時�
 const overlay = { position: 'fixed', inset: 0, background: 'rgba(43, 38, 32, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 10 } as const;
 const dialog = { width: '100%', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', boxSizing: 'border-box', padding: 24, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 12px 40px rgba(43,38,32,0.2)' } as const;
 const alertStyle = { margin: 0, padding: '10px 12px', borderRadius: 8, background: '#F6E1D9', color: '#9A3418', fontSize: 13, lineHeight: 1.6 } as const;
+const CHECK_TIP = '正解の根拠の文が、登録した文書の今の中身に見つからない質問の数です。残っていると評価・確定ができません';
 const checkCls = (c: QuestionView['check']) => (c === '要確認' ? 'b-err' : c === '対象外' ? 'b-mute' : 'b-ok');
 
 /** 一覧のカード（FR-35） */
@@ -22,6 +24,7 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
   const [gen, setGen] = useState(false);
   const [csv, setCsv] = useState(false);
   const [del, setDel] = useState<{ id: number; label: string; n: number } | null>(null);
+  const [runFor, setRunFor] = useState<QuestionSetRowView | null>(null);
   const [busy, setBusy] = useState(false);
   const open = (id: number) => ctx.setNav({ questionSetOpen: id });
   /** ダウンロードで保存する（FR-100。サーバーのフォルダーには書かない） */
@@ -53,23 +56,22 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 }}>
           <h2 style={{ margin: 0, fontSize: 15 }}>評価セット（質問と想定回答）</h2>
           {s && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} data-testid="qs-summary">
-            <Pill cls="b-mute">評価セット<strong className="num" style={{ fontWeight: 700 }}>{s.total}</strong></Pill>
-            <Pill cls="b-ok">確定<strong className="num" style={{ fontWeight: 700 }}>{s.fixed}</strong></Pill>
-            <Pill cls="b-warn">下書き<strong className="num" style={{ fontWeight: 700 }}>{s.draft}</strong></Pill>
-            <Pill cls={s.check ? 'b-err' : 'b-mute'}>要確認の質問<strong className="num" style={{ fontWeight: 700 }}>{s.check}</strong></Pill>
+            <Pill cls="b-mute" title="評価セットの数">評価セット<strong className="num" style={{ fontWeight: 700 }}>{s.total}</strong></Pill>
+            <Pill cls="b-ok" title="評価に使える評価セットの数">確定<strong className="num" style={{ fontWeight: 700 }}>{s.fixed}</strong></Pill>
+            <Pill cls="b-warn" title="確定する前の評価セットの数。下書きでは評価できません">下書き<strong className="num" style={{ fontWeight: 700 }}>{s.draft}</strong></Pill>
+            <Pill cls={s.check ? 'b-err' : 'b-mute'} title={CHECK_TIP}>要確認の質問<strong className="num" style={{ fontWeight: 700 }}>{s.check}</strong></Pill>
           </div>}
         </div>
         <div style={{ flex: '0 0 auto', display: 'flex', gap: 8 }}>
-          <button type="button" className="btn btn-primary" onClick={() => setGen(true)} data-testid="qs-generate">質問を作る</button>
-          <button type="button" className="btn btn-primary" onClick={() => setCsv(true)} data-testid="qs-import">インポート</button>
+          <button type="button" className="btn btn-primary" onClick={() => setGen(true)} data-testid="qs-generate"
+            title="データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで、質問の下書き（評価セット）を作ります。評価は、登録した文書の全量で行います">質問を作る</button>
+          <button type="button" className="btn btn-primary" onClick={() => setCsv(true)} data-testid="qs-import"
+            title="CSV（golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
         </div>
       </div>
-      <p style={{ margin: 0, padding: '10px 16px', fontSize: 12, lineHeight: 1.6, color: '#5E554A', borderBottom: '1px solid #E9E3D9' }}>
-        データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで［質問を作る］か、［インポート］（CSV）で評価セットを作ります。インポートすると、評価セットの行が 1 つ増えます。評価は、登録した文書の全量で行います。評価に使えるのは「確定」の評価セットだけです。確定した評価セットは変えず、［編集］で次の版の下書きを作って直します。［エクスポート］で、評価セットを golden_set.csv と同じ列の CSV に書き出せます。「要確認」は、正解の根拠の文が、登録した文書の今の中身に見つからない質問で、残っていると評価・確定ができません。
-      </p>
       <div className="tblbox">
         <table className="tbl">
-          <thead><tr><th>評価セット</th><th className="num">版</th><th>作り方</th><th>状態</th><th className="num">問題数</th><th>要確認</th><th className="num">評価</th><th>作成日時</th><th><span style={{ position: 'absolute', left: -9999 }}>操作</span></th></tr></thead>
+          <thead><tr><th>評価セット</th><th className="num">版</th><th>作り方</th><th title="評価に使えるのは「確定」の評価セットだけです。確定した評価セットは変えず、［編集］で次の版の下書きを作って直します">状態</th><th className="num">問題数</th><th title={CHECK_TIP}>要確認</th><th className="num">評価</th><th>作成日時</th><th><span style={{ position: 'absolute', left: -9999 }}>操作</span></th></tr></thead>
           <tbody>
             {(list?.sets ?? []).map((r) => (
               <tr key={r.questionSetId} data-testid="qs-row" data-label={r.label}>
@@ -88,9 +90,12 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
                   <div style={{ display: 'inline-flex', gap: 6 }}>
                     <button type="button" className="btn btn-sm" onClick={() => open(r.questionSetId)} aria-label={`${r.label} を開く`} data-testid="qs-open">開く</button>
                     <button type="button" className="btn btn-sm" disabled={!r.canNewVersion} title={r.canNewVersion ? '次の版の下書きを作って直します。この版と評価の記録は残ります' : '下書きは、そのまま直せます'} onClick={() => { void newVersion(r.questionSetId); }} data-testid="qs-new-version">編集</button>
-                    <button type="button" className="btn btn-sm" onClick={() => { void exportCsv(r.questionSetId, r.name, r.version, r.questionCount); }} aria-label={`${r.label} をエクスポート`} data-testid="qs-export">エクスポート</button>
+                    <button type="button" className="btn btn-sm" onClick={() => { void exportCsv(r.questionSetId, r.name, r.version, r.questionCount); }} aria-label={`${r.label} をエクスポート`} title="golden_set.csv と同じ列の CSV に書き出します" data-testid="qs-export">エクスポート</button>
                     <button type="button" className="btn btn-sm btn-danger" disabled={!r.canDelete} title={r.deleteReason ?? undefined}
                       onClick={() => setDel({ id: r.questionSetId, label: r.label, n: r.questionCount })} data-testid="qs-delete">削除</button>
+                    <span aria-hidden="true" style={{ alignSelf: 'center', color: '#CFC6B8' }}>|</span>
+                    <button type="button" className="btn btn-sm btn-primary" disabled={!r.canRun} onClick={() => setRunFor(r)} aria-label={`${r.label} で評価を実行`}
+                      title={r.runReason ?? '選んだパイプラインか、すべてのパイプラインを、この評価セットで評価します'} data-testid="qs-run">評価を実行</button>
                   </div>
                 </td>
               </tr>
@@ -103,6 +108,52 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
         onImported={(d) => { setCsv(false); ctx.ok(`CSV を、評価セット「${d.label}」（${d.questionCount} 問・確定）としてインポートしました。CSV のファイルは変えていません。`); reload(); }} />}
       {del && <ConfirmDialog title="評価セットを削除しますか" body={`「${del.label}」（${del.n} 問）を削除します。まだ評価に使っていないので、評価の記録は消えません。インポートした CSV のファイルは消えません。`}
         okLabel="削除する" busy={busy} onOk={() => { void remove(); }} onCancel={() => setDel(null)} />}
+      {runFor && <RunDialog ctx={ctx} set={runFor} onClose={() => setRunFor(null)} onDone={() => { setRunFor(null); reload(); }} />}
+    </div>
+  );
+}
+
+/** 評価セットの行の［評価を実行］（FR-101）。評価できるかはバックエンドが返す準備の状態で決め、「すべて」の対象もバックエンドが決める */
+function RunDialog({ ctx, set, onClose, onDone }: { ctx: Ctx; set: QuestionSetRowView; onClose: () => void; onDone: () => void }) {
+  const [pipes, setPipes] = useState<PipelineRowView[] | null>(null);
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    Promise.all([api.get<PipelineRowView[]>('/api/pipelines'), api.get<PipelineRowView[]>('/api/custom-pipelines')]).then(([a, b]) => {
+      const all = [...a, ...b];
+      setPipes(all);
+      setPick(all.find((p) => p.readiness === '準備済み')?.pipelineId ?? '');
+    }).catch(ctx.err);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = (pipes ?? []).filter((p) => p.readiness === '準備済み').length;
+  const n = set.questionCount;
+  const submit = async (body: SetEvaluationInput) => {
+    setBusy(true);
+    try {
+      const r = await api.post<EvaluationsAccepted>(`/api/question-sets/${set.questionSetId}/evaluations`, body);
+      ctx.ok(body.all ? `「${set.label}」で ${r.jobIds.length} 件のパイプラインの評価を受け付けました。処理のタブで、1 件ずつ順に実行します。` : '処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
+      ctx.setNav({ questionSetId: set.questionSetId, compareKeys: null });
+      ctx.refreshStatus(); onDone();
+    } catch (e) { ctx.err(e); } finally { setBusy(false); }
+  };
+  return (
+    <div style={overlay}>
+      <div role="dialog" aria-modal="true" aria-labelledby="dlgqr" className="card" style={{ ...dialog, maxWidth: 520 }} data-testid="qs-run-dialog">
+        <h2 id="dlgqr" style={{ margin: 0, fontSize: 17 }}>評価を実行</h2>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}>評価セット「{set.name}」版 {set.version}（{n} 問）で評価します。1 つのパイプラインの評価で LLM を約 {n * 3} 回呼び出します（費用がかかります）。</p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label className="lbl" htmlFor="qr-pipe">パイプライン</label>
+          <select id="qr-pipe" className="field" style={{ minHeight: 40 }} value={pick} onChange={(e) => setPick(e.target.value)} data-testid="qs-run-pipeline">
+            {(pipes ?? []).map((p) => <option key={p.pipelineId} value={p.pipelineId} disabled={p.readiness !== '準備済み'}>{p.no} {p.name}{p.readiness === '準備済み' ? '' : '（準備ができていません）'}</option>)}
+          </select>
+        </div>
+        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>［すべてのパイプラインで実行］は、評価できる {ready} 件（既定と独自。コレクションが準備できていないものは除く）を処理のタブに 1 件ずつ積み、順に実行します。LLM の呼び出しは合計で約 {ready * n * 3} 回です。</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
+          <button type="button" className="btn" onClick={onClose}>キャンセル</button>
+          <button type="button" className="btn" disabled={busy || !ready} onClick={() => { void submit({ all: true }); }} data-testid="qs-run-all">すべてのパイプラインで実行（{ready} 件）</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !pick} onClick={() => { void submit({ pipelineId: pick }); }} data-testid="qs-run-one">選んだパイプラインで実行</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -271,7 +322,7 @@ export function QuestionSetDetail({ ctx, id, onChanged }: { ctx: Ctx; id: number
           {d.canEdit && <>
             <button type="button" className="btn" onClick={() => { setEditErr(''); setEdit({ questionId: '', category: 'A 手順', question: '', points: '', evidence: '', note: '', isNew: true, orig: '' }); }} data-testid="qs-add">質問を足す</button>
             <button type="button" className="btn btn-primary" disabled={!d.canConfirm || busy} title={d.confirmReason ?? undefined}
-              onClick={() => { void act(() => api.post(`${base}/confirm`), (v) => `「${v.label}」を確定しました。評価セットとして選べます。これからは変えられません。`); }} data-testid="qs-confirm">確定する</button>
+              onClick={() => { void act(() => api.post(`${base}/confirm`), (v) => `「${v.label}」を確定しました。評価セットの行の［評価を実行］か、パイプラインの明細の［評価を実行］で評価できます。これからは変えられません。`); }} data-testid="qs-confirm">確定する</button>
           </>}
           {d.canNewVersion && <button type="button" className="btn btn-primary" onClick={() => { void act(() => api.post(`${base}/versions`), (v) => `「${v.label}」の下書きを作りました。もとの版と、その評価の記録は変わりません。`).then((v) => { if (v) ctx.setNav({ questionSetOpen: v.questionSetId }); }); }} data-testid="qs-detail-new-version">編集</button>}
         </div>

@@ -27,7 +27,7 @@ function Grid() {
   );
 }
 
-/** SC-03 パイプラインの評価：評価セット（B-057）・パイプラインの評価・パイプラインの評価項目毎の結果 */
+/** SC-03 パイプラインの評価：評価セット（B-057）・パイプラインの評価・パイプラインの評価を比較 */
 export function CompareScreen({ ctx }: { ctx: Ctx }) {
   const [cv, setCv] = useState<ComparisonView | null>(null);
   const [list, setList] = useState<QuestionSetListView | null>(null);
@@ -49,8 +49,10 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
   if (ctx.nav.questionSetOpen !== null) {
     return <section style={{ display: 'flex', flexDirection: 'column', gap: 20 }}><QuestionSetDetail ctx={ctx} id={ctx.nav.questionSetOpen} onChanged={reload} /></section>;
   }
-  const options = list?.options ?? [];
+  // 選べるのは、評価の完了した実行がある評価セットだけ（B-061）。共有した選択が未評価のものなら、選べない見出しを出して表を空にする
+  const options = (list?.options ?? []).filter((o) => o.evaluated);
   const selQs = cv?.questionSet ?? null;
+  const selOk = !!selQs && options.some((o) => o.questionSetId === selQs.questionSetId);
 
   const selectedKeys = (cv?.selected ?? []).map(keyOf);
   const toggle = (k: string) => {
@@ -62,7 +64,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
   // 独自のパイプラインは「独自のパイプライン」のタブで開く
   const openRow = (pipelineId: string, no: string) => ctx.goto(no === '独自' ? 'custom' : 'method', { detail: pipelineId, view: 'eval' });
 
-  const all = cv?.all ?? [];
+  const all = selOk ? cv?.all ?? [] : [];
   const maxAcc = all.length ? Math.max(...all.map((r) => r.accuracy)) : 0;
   const cols = `repeat(${Math.max(1, all.length)}, minmax(0, 1fr))`;
   const barW = Math.max(4, Math.min(16, Math.floor(72 / Math.max(1, cv?.selected.length ?? 1))));
@@ -72,23 +74,22 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
     <section style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <QuestionSetCard ctx={ctx} list={list} reload={reload} />
       <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ padding: '16px 20px 8px', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
-          <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>パイプラインの評価</h3>
-          <Segment label="表示" items={[['table', '表'], ['chart', 'グラフ']]} value={evView} onChange={setEvView} testId="ev-view" />
-        </div>
-        <div style={{ padding: '4px 20px 14px', display: 'flex', flexWrap: 'wrap', gap: '12px 24px', alignItems: 'flex-end', borderBottom: '1px solid #E9E3D9' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ padding: '12px 20px', display: 'flex', flexWrap: 'wrap', gap: '8px 20px', alignItems: 'center', borderBottom: '1px solid #E9E3D9' }}>
+          <h3 style={{ margin: 0, fontSize: 15 }}>パイプラインの評価</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <label className="lbl" htmlFor="cmp-qs">評価セット（質問と想定回答）</label>
-            <select id="cmp-qs" className="field" style={{ minHeight: 40, minWidth: 280 }} value={selQs?.questionSetId ?? ''} data-testid="cmp-qs"
+            <select id="cmp-qs" className="field" style={{ minHeight: 40, minWidth: 260 }} value={selOk ? selQs.questionSetId : ''} data-testid="cmp-qs"
+              title="選べるのは、1 つ以上のパイプラインを評価した評価セットだけです。この評価セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価を比較」も、この評価セットで比べます"
               onChange={(e) => ctx.setNav({ questionSetId: Number(e.target.value), compareKeys: null })}>
-              {options.map((o) => <option key={o.questionSetId} value={o.questionSetId}>{o.label}{o.checkCount ? `（要確認 ${o.checkCount}）` : ''}</option>)}
+              {!selOk && <option value="" disabled>{options.length ? '— 評価した評価セットを選んでください —' : '— 評価した評価セットがありません —'}</option>}
+              {options.map((o) => <option key={o.questionSetId} value={o.questionSetId}>{o.optionLabel}</option>)}
             </select>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 40, justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} title="評価の対象になる、今の登録した文書の組です。指紋は文書の組から作る値で、文書を足したり入れ直したりすると変わり、評価し直すまで表に出ません">
             <span className="lbl">文書の組</span>
-            <span style={{ fontSize: 14 }} data-testid="cmp-corpus">今の登録した文書 {cv?.corpus.docCount ?? 0} 件 <span className="mono" style={{ color: '#5E554A' }}>（指紋 {cv?.corpus.digest ?? '—'}）</span></span>
+            <span style={{ fontSize: 14 }} data-testid="cmp-corpus">{cv?.corpus.docCount ?? 0} 件 <span className="mono" style={{ color: '#5E554A' }}>（指紋 {cv?.corpus.digest ?? '—'}）</span></span>
           </div>
-          <p style={{ margin: 0, flex: '1 1 320px', fontSize: 12, color: '#5E554A', lineHeight: 1.6 }}>この評価セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価項目毎の結果」も、この評価セットで比べます。文書を足したり入れ直したりした後は、評価し直すまで出ません。</p>
+          <div style={{ marginLeft: 'auto' }}><Segment label="表示" items={[['table', '表'], ['chart', 'グラフ']]} value={evView} onChange={setEvView} testId="ev-view" /></div>
         </div>
         {all.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }} data-testid="compare-empty">この評価セットと今の文書の組で評価したパイプラインは、まだありません。</p>}
         {evView === 'table' && all.length > 0 && (
@@ -142,11 +143,11 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
 
       <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
-          <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>パイプラインの評価項目毎の結果</h3>
+          <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>パイプラインの評価を比較</h3>
           <Segment label="表示" items={[['table', '表'], ['chart', 'グラフ']]} value={cmpView} onChange={setCmpView} testId="cmp-view" />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="lbl">比べるパイプライン（最大 6 つ。<span data-testid="cmp-count">{selectedKeys.length}</span> 件を選択中。評価セット「{selQs?.label ?? '—'}」の結果）</span>
+          <span className="lbl">比べるパイプライン（最大 6 つ。<span data-testid="cmp-count">{selectedKeys.length}</span> 件を選択中。評価セット「{selOk ? selQs.label : '—'}」の結果）</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {all.map((r) => {
               const k = keyOf(r); const idx = selectedKeys.indexOf(k); const on = idx >= 0;
@@ -160,25 +161,29 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
             })}
           </div>
         </div>
-        {cmpView === 'table' && cv && cv.selected.length > 0 && (
+        {cmpView === 'table' && selOk && cv && cv.selected.length > 0 && (
           <>
             <div className="tblbox" style={{ border: '1px solid #DDD6CA', borderRadius: 10 }}>
               <table className="tbl" data-testid="compare-table">
                 <thead><tr><th>指標</th>{cv.selected.map((c, i) => <th key={keyOf(c)} className="num"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(i) }} aria-hidden="true" />{c.name}</span></th>)}</tr></thead>
                 <tbody>
-                  {cv.table.map((r, ri) => (
-                    <tr key={r.label} data-testid="compare-table-row" data-label={r.label}>
-                      <td style={r.isTotal ? { fontWeight: 700, ...(ri > 0 && !cv.table[ri - 1].isTotal ? { borderTop: '2px solid #DDD6CA' } : {}) } : undefined}>{r.label}</td>
-                      {r.cells.map((c, i) => <td key={i} className={`num${c.best ? ' cell-hi' : ''}`} data-testid="compare-cell" data-best={c.best ? '1' : '0'}>{c.value}</td>)}
-                    </tr>
-                  ))}
+                  {cv.table.map((r, ri) => {
+                    // 質問の種類の行と全体の指標の行のあいだを、行の幅いっぱいの線で仕切る（B-061）
+                    const line = r.isTotal && ri > 0 && !cv.table[ri - 1].isTotal ? { borderTop: '2px solid #5E554A' } : undefined;
+                    return (
+                      <tr key={r.label} data-testid="compare-table-row" data-label={r.label} data-separator={line ? '1' : undefined}>
+                        <td style={r.isTotal ? { fontWeight: 700, ...line } : undefined}>{r.label}</td>
+                        {r.cells.map((c, i) => <td key={i} className={`num${c.best ? ' cell-hi' : ''}`} style={line} data-testid="compare-cell" data-best={c.best ? '1' : '0'}>{c.value}</td>)}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
             <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。</p>
           </>
         )}
-        {cmpView === 'chart' && cv && cv.selected.length > 0 && (
+        {cmpView === 'chart' && selOk && cv && cv.selected.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="cmp-chart">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 12, color: '#433B32' }}>
               {cv.selected.map((c, i) => <span key={keyOf(c)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(i) }} aria-hidden="true" />{c.name}</span>)}

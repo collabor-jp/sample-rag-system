@@ -237,7 +237,7 @@ test.describe('評価セット', () => {
 
 test.describe('評価セットの画面', () => {
   const tab = (page: Page, k: string) => page.getByTestId(`tab-${k}`).click();
-  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ', async ({ browser }) => {
+  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ／AC-109・AC-110 評価セットの行から評価を実行し、評価した評価セットだけを比べる', async ({ browser }) => {
     const s = await new Stack('qs-ui', 3210, 8210, 5277).start();
     try {
       await prepare(s);
@@ -261,6 +261,10 @@ test.describe('評価セットの画面', () => {
       const row = page.locator('[data-testid="qs-row"][data-label="下期 版 1"]');
       await expect(row.getByTestId('qs-status')).toHaveText('下書き');
       await expect(row.getByTestId('qs-check')).toHaveText('要確認 1');
+      // AC-109 下書きの行の［評価を実行］は押せず、API でも断られる
+      await expect(row.getByTestId('qs-run')).toBeDisabled();
+      const draftId = (await byLabel(s, '下期 版 1'))!.questionSetId;
+      expect((await s.api.post(`/api/question-sets/${draftId}/evaluations`, { data: { all: true } })).status()).toBe(422);
       await row.getByTestId('qs-open').click();
       await expect(page.getByTestId('qs-detail')).toBeVisible();
       await expect(page.getByTestId('qs-docs')).toContainText('自動で選んだ文書');
@@ -290,9 +294,41 @@ test.describe('評価セットの画面', () => {
       expect(fs.readFileSync((await dl.path())!, 'utf8').split('\r\n')[0]).toBe('\uFEFF質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考');
       await expect(page.getByTestId('footer-message')).toContainText('評価セット「追加」版 1（48 問）を「追加_v1.csv」にエクスポートしました');
 
-      // パイプラインの評価：選んだ評価セットで評価する
-      await page.getByTestId('cmp-qs').selectOption({ label: '下期 版 1' });
+      // AC-110 まだ評価していない評価セットは、パイプラインの評価のセレクトに出ない
+      const cmpQs = page.getByTestId('cmp-qs');
+      await expect(cmpQs.locator('option:not([disabled])')).toHaveCount(0);
+      await expect(cmpQs.locator('option')).toHaveText(['— 評価した評価セットがありません —']);
       await expect(page.getByTestId('compare-empty')).toBeVisible();
+      // 評価セットの行の［評価を実行］で、選んだパイプラインを評価する
+      const sid = (await byLabel(s, '下期 版 1'))!.questionSetId;
+      expect((await s.api.post(`/api/question-sets/${sid}/evaluations`, { data: {} })).status()).toBe(400);
+      await page.locator('[data-testid="qs-row"][data-label="下期 版 1"]').getByTestId('qs-run').click();
+      await expect(page.getByTestId('qs-run-dialog')).toContainText('評価セット「下期」版 1（24 問）で評価します');
+      await page.getByTestId('qs-run-pipeline').selectOption('flat_500');
+      await page.getByTestId('qs-run-one').click();
+      await expect(page.getByTestId('footer-message')).toContainText('処理を受け付けました');
+      await waitIdle(s.api);
+      await expect(cmpQs.locator('option:not([disabled])')).toHaveText(['下期（版 1・24 問）']);
+      await expect(cmpQs).toHaveValue(String(sid));
+      await expect(page.locator('[data-testid="compare-all-row"][data-key="flat_500:flat_500"]')).toBeVisible();
+      // AC-109 ［すべてのパイプラインで実行］は、評価できるパイプラインの数だけ処理を受け付け、すべて完了する
+      const goldenRow = page.locator('[data-testid="qs-row"][data-label="golden_set 版 1"]');
+      await goldenRow.getByTestId('qs-run').click();
+      const allBtn = page.getByTestId('qs-run-all');
+      // パイプラインの一覧を読み終えるまでは「（0 件）」で押せない
+      await expect(allBtn).toBeEnabled();
+      const ready = Number(/（(\d+) 件）/.exec(await allBtn.innerText())![1]);
+      expect(ready).toBeGreaterThan(0);
+      const before = (await byLabel(s, 'golden_set 版 1'))!.runCount;
+      await allBtn.click();
+      await expect(page.getByTestId('footer-message')).toContainText(`「golden_set 版 1」で ${ready} 件のパイプラインの評価を受け付けました`);
+      await waitIdle(s.api);
+      const jobs = (await (await s.api.get(`/api/jobs?kind=${encodeURIComponent('評価')}`)).json()) as JobView[];
+      const goldenId = (await byLabel(s, 'golden_set 版 1'))!.questionSetId;
+      expect(jobs.filter((j) => j.questionSetId === goldenId).map((j) => j.status)).toEqual(Array(ready).fill('完了'));
+      expect((await byLabel(s, 'golden_set 版 1'))!.runCount).toBe(before + ready);
+      await expect(cmpQs.locator('option:not([disabled])')).toHaveText(['golden_set（版 1・48 問）', '下期（版 1・24 問）']);
+      await cmpQs.selectOption({ label: '下期（版 1・24 問）' });
       await tab(page, 'method');
       await page.getByTestId('pipeline-toggle-flat_500').click();
       await page.getByTestId('open-eval').click();

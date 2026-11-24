@@ -157,11 +157,14 @@ export type QuestionCheck = '照合済み' | '要確認' | '対象外' | '答え
 export interface QuestionSetRowView {
   questionSetId: number; name: string; version: number; label: string; origin: 'CSV' | 'LLM'; status: QuestionSetStatus; source: string; createdAt: string;
   questionCount: number; checkCount: number; runCount: number; canNewVersion: boolean; canDelete: boolean; deleteReason: string | null;
+  /** 評価セットの行の［評価を実行］（FR-101）。押せないときの理由はツールチップに出す */
+  canRun: boolean; runReason: string | null;
 }
-export interface QuestionSetOption { questionSetId: number; label: string; checkCount: number }
+/** label は「名前 版 n」、optionLabel はセレクトの表記「名前（版 n・n 問・要確認 n）」。evaluated は評価の完了した実行があるか（B-061） */
+export interface QuestionSetOption { questionSetId: number; label: string; optionLabel: string; checkCount: number; evaluated: boolean }
 export interface QuestionSetListView {
   summary: { total: number; fixed: number; draft: number; check: number }; sets: QuestionSetRowView[];
-  /** 評価・比較で選べる評価セット（確定したもの） */
+  /** 評価で選べる評価セット（確定したもの）。SC-03 は evaluated のものだけを出す */
   options: QuestionSetOption[];
 }
 export interface QuestionView {
@@ -205,6 +208,8 @@ export interface StoreContentView {
 // ===== 画面から送る型（〇〇Input） =====
 export interface AskInput { question: string; collectionId?: string }
 export interface EvaluationInput { collectionId?: string; questionSetId?: number }
+/** 評価セットの行の［評価を実行］（FR-101）。pipelineId か all のどちらか */
+export interface SetEvaluationInput { pipelineId?: string; all?: boolean }
 export interface QuestionInput { questionId: string; category: QuestionCategory; question: string; points: string[]; evidence: Evidence[]; note: string }
 /** docIds を渡したときは［詳しく設定する］（文書と counts を自分で選ぶ）。渡さないときは total（24／48）を 12 の種類に等分し、文書は自動で選ぶ */
 export interface GenerateInput { name: string; total?: 24 | 48; docIds?: string[]; counts?: Partial<Record<QuestionCategory, number>> }
@@ -214,5 +219,6 @@ export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; si
 
 // ===== 共通（処理の受付・エラーの本文 ApiErrorBody など） =====
 export interface JobAccepted { jobId: number; collectionId?: string }
+export interface EvaluationsAccepted { jobIds: number[] }
 export interface ApiErrorBody { error: string; details?: string[] }
 export interface LlmModelInput { llmModel: LlmModel }

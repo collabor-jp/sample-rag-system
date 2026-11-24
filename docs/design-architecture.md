@@ -117,7 +117,7 @@ sequenceDiagram
 
 ### 評価の処理（FR-31）
 
-1. ［このパイプラインを評価する］で、選んだ評価セット（省くと既定のもの）を確かめる：確定していなければ断り（MSG-E59）、根拠を照らして要確認の質問があれば断る（MSG-E60。BR-33）。処理「評価」（全体は評価セットの問題数。処理の `questionSetId` に記録）を受け付ける。始めるときに `eval_runs` に実行を「実行中」で作る（`runId` = 最大値 + 1、そのときの文書の組の指紋 `corpusDigest` と `questionSetId` を記録する）
+1. ［評価を実行］（SC-02。SC-03 の評価セットの行からも。FR-101）で、選んだ評価セット（省くと既定のもの）を確かめる：確定していなければ断り（MSG-E59）、根拠を照らして要確認の質問があれば断る（MSG-E60。BR-33）。処理「評価」（全体は評価セットの問題数。処理の `questionSetId` に記録）を受け付ける。始めるときに `eval_runs` に実行を「実行中」で作る（`runId` = 最大値 + 1、そのときの文書の組の指紋 `corpusDigest` と `questionSetId` を記録する）
 2. 評価セットの質問（`questions`）を読み、1 問ずつ、そのパイプラインとコレクションで質問の処理（上と同じ）を呼ぶ（回答の LLM 1 回〜）
 3. 採点の LLM を 1 回呼び、回答が「回答の要点」（`|` で区切った項目）をすべて満たすかを判定し、正答／誤答と採点の理由を得る。K（未記載）は「情報がありません」と答えたら正答【推測：画面イメージの「LLM が採点する正答率」と評価セットの列から推測】
 4. 忠実性の LLM を 1 回呼び、回答の主張のうち根拠に書かれているものの割合を得る（ここまでで 1 問あたり約 3 回、golden_set の 48 問で約 140 回）
@@ -125,7 +125,7 @@ sequenceDiagram
 6. 1 問ごとに `eval_results` に記録し、進み具合を +1。すべての質問が終わったら集計を `eval_runs` に書いて完了にする。途中で失敗したら、その実行を「失敗」にして、集計には使わない（記録は消さない。BR-05）
 
 - 評価の処理は、評価セットの答えを、検索と回答の処理に渡さない（質問の文だけを渡す。BR-12）
-- 比べる（前提との差・パイプラインの評価・評価項目毎の結果）のは、選んだ評価セットで、今の文書の組（`corpusDigest`）で評価した実行どうし（BR-32）
+- 比べる（前提との差・パイプラインの評価・パイプラインの評価を比較）のは、選んだ評価セットで、今の文書の組（`corpusDigest`）で評価した実行どうし（BR-32）
 
 ### 質問の作成の処理（FR-38。B-057）
 
@@ -154,7 +154,7 @@ sequenceDiagram
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1180〜1220 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1194〜1234 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -248,8 +248,8 @@ sequenceDiagram
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
 | 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果。指標と比較は選んだ評価セット・今の文書の組の実行） | `?collectionId=&questionSetId=` | 200 `EvaluationView` | 404・422 |
 | 11 | `POST /api/pipelines/:pipelineId/evaluations` | 選んだ評価セット（省くと既定のもの）で評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422（MSG-E59・E60） |
-| 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの評価項目毎の結果（選んだ評価セット・今の文書の組の実行だけ。BR-32） | `?keys=flat_500:flat_500,parent_child:pc_child&questionSetId=1`（keys は 1〜6 個。省くと既定の選択。評価セットは確定したもの。省くと既定のもの） | 200 `ComparisonView` | 400（MSG-E25）・404 |
-| 12a | `GET /api/question-sets` | 評価セットの一覧・件数・評価で選べるもの（FR-35） | — | 200 `QuestionSetListView` | — |
+| 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの「パイプラインの評価を比較」（選んだ評価セット・今の文書の組の実行だけ。BR-32） | `?keys=flat_500:flat_500,parent_child:pc_child&questionSetId=1`（keys は 1〜6 個。省くと既定の選択。評価セットは確定したもの。省くと既定のもの） | 200 `ComparisonView` | 400（MSG-E25）・404 |
+| 12a | `GET /api/question-sets` | 評価セットの一覧・件数・評価で選べるもの（FR-35。`options` は確定したものすべてで、`evaluated` が真のものだけを SC-03 のセレクトに出す。B-061） | — | 200 `QuestionSetListView` | — |
 | 12b | `POST /api/question-sets/import` | CSV を確定した評価セットとして取り込む（FR-36） | `{ "path": "/Users/…/golden_set.csv" }`（`BROWSE_ROOT` の下の .csv） | 201 `QuestionSetDetailView` | 400（MSG-E02・E56）・403・422（MSG-E61） |
 | 12c | `POST /api/question-sets/generate` | 質問の作成を受け付ける（FR-38） | `GenerateInput` | 202 `JobAccepted` | 400（MSG-E48・E65）・403・404・409（MSG-E66） |
 | 12d | `GET /api/question-sets/:id` | 評価セットの明細（FR-39） | — | 200 `QuestionSetDetailView` | 404 |
@@ -262,6 +262,7 @@ sequenceDiagram
 | 12k | `POST /api/question-sets/:id/questions/:questionId/k-confirm` | K 未記載の要確認を、担当が「書かれていない」と確かめたものにする | — | 200 `QuestionSetDetailView` | 403・404・422（MSG-E57） |
 | 12l | `GET /api/question-sets/:id/questions/:questionId/context` | 正解の根拠（`evidence=0` などの番号）か、K の答えがありそうな箇所（`evidence=k`）の前後を、文書の今の中身から返す | `?evidence=0` | 200 `ContextView` | 404 |
 | 12m | `GET /api/question-sets/:id/export` | 評価セットを golden_set.csv と同じ列・UTF-8（BOM 付き）の CSV で返す（FR-100。`Content-Disposition: attachment`、ファイル名「〈名前〉_v〈版〉.csv」。サーバーのファイルには書かない） | — | 200 `text/csv` | 404 |
+| 12n | `POST /api/question-sets/:id/evaluations` | その評価セットで評価を受け付ける（FR-101）。`pipelineId` は 1 つのパイプライン（既定のコレクション）、`all: true` は評価できる（必要なコレクションが準備済みの）既定と独自のパイプラインすべてを、1 件ずつ受け付ける（BR-04） | `{ "pipelineId": "flat_500" }` か `{ "all": true }` | 202 `EvaluationsAccepted` | 400（MSG-E02）・403・404・409（MSG-E05）・422（MSG-E21・E22・E12・E59・E60・E68） |
 | 13 | `GET /api/jobs` | 処理の一覧 | `?kind=評価&pipelineId=` | 200 `JobView[]` | 400・404 |
 | 13b | `GET /api/jobs/:jobId/logs` | 処理のログ（FR-73） | `?after=12`（この番号より後の行だけ。省くと最初から） | 200 `JobLogView[]` | 400・404 |
 | 14 | `GET /api/collections` | コレクションの一覧・文書ストアの件数・埋め込みの設定 | — | 200 `CollectionListView` | — |

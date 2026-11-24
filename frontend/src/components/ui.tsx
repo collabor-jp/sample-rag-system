@@ -1,8 +1,8 @@
 import { useId, useState, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
 import type { Delta, DocumentStatus, JobStatus } from '../../../shared/types';
 
-export function Pill({ cls, children, testId, mono }: { cls: string; children: ReactNode; testId?: string; mono?: boolean }) {
-  return <span className={`badge ${cls}${mono ? ' mono' : ''}`} data-testid={testId}>{children}</span>;
+export function Pill({ cls, children, testId, mono, title }: { cls: string; children: ReactNode; testId?: string; mono?: boolean; title?: string }) {
+  return <span className={`badge ${cls}${mono ? ' mono' : ''}`} data-testid={testId} title={title}>{children}</span>;
 }
 
 const READY_CLS: Record<string, string> = {

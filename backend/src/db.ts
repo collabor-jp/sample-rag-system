@@ -598,6 +598,9 @@ export function latestRuns(questionSetId: number | null, corpusDigest: string): 
     WHERE x.pipeline_id = r.pipeline_id AND x.collection_id IS r.collection_id AND x.status = '完了' AND x.question_set_id IS r.question_set_id AND x.corpus_digest = r.corpus_digest)`)
     .all(questionSetId, corpusDigest)).map((x) => ({ ...x, collectionId: x.collectionId ?? '' }));
 }
+export function countDoneRunsOfSet(questionSetId: number): number {
+  return (db.prepare("SELECT COUNT(*) AS n FROM eval_runs WHERE question_set_id = ? AND status = '完了'").get(questionSetId) as { n: number }).n;
+}
 export function countRunsOfSet(questionSetId: number): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM eval_runs WHERE question_set_id = ?').get(questionSetId) as { n: number }).n;
 }

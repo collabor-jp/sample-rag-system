@@ -145,13 +145,13 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
           <label className="lbl" htmlFor="ev-qs">評価セット（質問と想定回答）</label>
           <select id="ev-qs" className="field" style={{ minHeight: 44, minWidth: 280 }} value={sel?.questionSetId ?? ''} data-testid="ev-qs"
             onChange={(e) => ctx.setNav({ questionSetId: Number(e.target.value), compareKeys: null })}>
-            {(sets?.options ?? []).map((o) => <option key={o.questionSetId} value={o.questionSetId}>{o.label}（{sets?.sets.find((x) => x.questionSetId === o.questionSetId)?.questionCount ?? 0} 問{o.checkCount ? `・要確認 ${o.checkCount}` : ''}）</option>)}
+            {(sets?.options ?? []).map((o) => <option key={o.questionSetId} value={o.questionSetId}>{o.optionLabel}</option>)}
           </select>
         </div>
         <p style={{ margin: '0 auto 0 0', flex: '1 1 320px', fontSize: 13, color: '#5E554A', lineHeight: 1.6 }} data-testid="eval-lead">
           {sel ? `「${sel.label}」の ${n} 問すべてで測り、同じ評価セット・今の文書の組で評価した前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 ${n * 3} 回呼び出します。` : '確定した評価セットがありません。パイプラインの評価のタブで評価セットを作るか取り込んでください。'}
         </p>
-        <button type="button" className="btn btn-primary" style={{ minHeight: 44 }} disabled={busy || blocked} onClick={() => { void run(); }} data-testid="run-eval">このパイプラインを評価する</button>
+        <button type="button" className="btn btn-primary" style={{ minHeight: 44 }} disabled={busy || blocked} onClick={() => { void run(); }} data-testid="run-eval">評価を実行</button>
       </div>
       {sel && sel.checkCount > 0 && (
         <p role="alert" style={{ margin: 0, padding: '10px 12px', borderRadius: 8, background: '#F6E1D9', color: '#9A3418', fontSize: 13, lineHeight: 1.6 }} data-testid="eval-blocked">
