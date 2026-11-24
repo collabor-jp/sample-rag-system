@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ChunkCountView, ChunkSize, CollectionInput, CollectionListView, CollectionPreview, CollectionView, JobAccepted, LoadMode } from '../../../shared/types';
 import { api, qs } from '../api';
 import { Pill, Segment, readyCls } from '../components/ui';
@@ -13,18 +13,19 @@ function storeOf(c: CollectionView): { store: string; name: string } {
   return { store: 'Chroma', name: c.collectionId };
 }
 
-/** SC-06 コレクション（Main.dc.html 170〜245 行） */
+/** SC-06 コレクション（Main.dc.html 228〜306 行） */
 export function CollectionScreen({ ctx }: { ctx: Ctx }) {
   const [sub, setSub] = useState<'coll' | 'chunks'>('coll');
+  const seg = <div><Segment label="コレクション" items={[['coll', '一覧'], ['chunks', 'チャンク数', '文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。']]} value={sub} onChange={setSub} testId="coll-seg" /></div>;
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Segment label="コレクション" items={[['coll', '一覧'], ['chunks', 'チャンク数', '文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。']]} value={sub} onChange={setSub} testId="coll-seg" />
-      {sub === 'coll' ? <CollList ctx={ctx} /> : <ChunkCounts ctx={ctx} />}
+      {sub === 'coll' ? <CollList ctx={ctx} seg={seg} /> : <>{seg}<ChunkCounts ctx={ctx} /></>}
     </section>
   );
 }
 
-function CollList({ ctx }: { ctx: Ctx }) {
+/** 一覧。上の 1 行に、セグメント（seg）と今の埋め込みのモデルを並べる */
+function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
   const [list, setList] = useState<CollectionListView | null>(null);
   const [form, setForm] = useState<CollectionInput>({ load: 'converted', split: 'heading', size: 1500, meta: true, fts: true });
   const [preview, setPreview] = useState<CollectionPreview | null>(null);
@@ -55,13 +56,12 @@ function CollList({ ctx }: { ctx: Ctx }) {
   const e = list?.embedding;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'flex-end', gap: '12px 24px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24 }}>
+        {seg}
+        <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 10, fontSize: 13, whiteSpace: 'nowrap' }}>
           <span className="lbl">今の埋め込みのモデル（設定のタブ）</span>
-          <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 10 }}>
-            <span className="mono" style={{ fontSize: 13, fontWeight: 500 }} data-testid="coll-embedding">{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
-            <button type="button" className="btn-link" style={{ minHeight: 0, padding: 0 }} onClick={() => ctx.goto('conn')} data-testid="open-settings">設定で変える</button>
-          </span>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 500 }} data-testid="coll-embedding">{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
+          <button type="button" className="btn-link" style={{ minHeight: 0, padding: 0 }} onClick={() => ctx.goto('conn')} data-testid="open-settings">設定で変える</button>
         </div>
       </div>
       <div className="card" style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'flex-end' }}>

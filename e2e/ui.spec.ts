@@ -766,6 +766,14 @@ test('AC-88 埋め込みを large に変えると確認の後でモデル不一�
   await tab(page, 'coll');
   await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-small · 1536 次元');
   await expect(page.getByTestId('coll-row-md_500_fts').getByTestId('coll-recorded')).toHaveText('—（ベクトルなし）');
+  // 今の埋め込みのモデルは、「一覧｜チャンク数」のセグメントと同じ 1 行の右に出る（「一覧」のときだけ）
+  const segBox = (await page.getByTestId('coll-seg').boundingBox())!;
+  const embBox = (await page.getByTestId('coll-embedding').boundingBox())!;
+  expect(Math.abs((segBox.y + segBox.height / 2) - (embBox.y + embBox.height / 2))).toBeLessThan(segBox.height / 2);
+  expect(embBox.x).toBeGreaterThan(segBox.x + segBox.width);
+  await page.getByTestId('coll-seg-chunks').click();
+  await expect(page.getByTestId('coll-embedding')).toHaveCount(0);
+  await page.getByTestId('coll-seg-coll').click();
   await page.getByTestId('open-settings').click();
   await expect(page.getByTestId('settings-embedding-model')).toHaveValue('text-embedding-3-small');
   // ［キャンセル］では何も変わらない

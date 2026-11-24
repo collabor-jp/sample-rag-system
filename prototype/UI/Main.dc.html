@@ -227,8 +227,17 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <!-- ============ コレクション ============ -->
 <sc-if value="{{isColl}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 16px">
-<div role="tablist" aria-label="コレクション" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 24px">
+<div role="tablist" aria-label="コレクション" style="display: inline-flex; flex: none; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{dataSubs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" title="{{t.tip}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+<sc-if value="{{dataColl}}" hint-placeholder-val="{{ false }}">
+<div style="display: inline-flex; align-items: baseline; gap: 10px; font-size: 13px; white-space: nowrap">
+<span class="lbl">今の埋め込みのモデル（設定のタブ）</span>
+<span class="mono" style="font-size: 13px; font-weight: 500">OpenAI / {{embModel}} · {{embDims}} 次元</span>
+<button class="btn-link" style="min-height: 0; padding: 0" onClick="{{openConn}}">設定で変える</button>
+</div>
+</sc-if>
 </div>
 <sc-if value="{{dataChunks}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
@@ -252,12 +261,6 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 
 <sc-if value="{{dataColl}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 12px 24px">
-<div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
-<span class="lbl">今の埋め込みのモデル（設定のタブ）</span>
-<span style="display: inline-flex; align-items: baseline; gap: 10px"><span class="mono" style="font-size: 13px; font-weight: 500">OpenAI / {{embModel}} · {{embDims}} 次元</span><button class="btn-link" style="min-height: 0; padding: 0" onClick="{{openConn}}">設定で変える</button></span>
-</div>
-</div>
 <div class="card" style="padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end">
 <h3 style="margin: 0; font-size: 15px; flex: 1 0 100%">コレクションを追加</h3>
 <div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-load">読み込み</label><select id="nc-load" class="field" style="min-height: 40px" value="{{newColl.load}}" onChange="{{newColl.onLoad}}"><option value="txt">txt のみ</option><option value="parsed">txt＋パース</option></select></div>
