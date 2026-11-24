@@ -8,7 +8,7 @@ import type {
 import { ROOT } from './env';
 import { hashDir, job, Stack, waitIdle } from './helpers';
 
-// 評価の質問セット（B-057）。別の組のデータ（Stack）で確かめ、ほかのテストの評価の記録を変えない
+// 評価セット（B-057）。別の組のデータ（Stack）で確かめ、ほかのテストの評価の記録を変えない
 test.describe.configure({ mode: 'default' });
 
 const errorOf = async (r: { json(): Promise<unknown> }) => ((await r.json()) as { error: string }).error;
@@ -36,8 +36,8 @@ async function evaluate(s: Stack, data: Record<string, unknown>) {
   await waitIdle(s.api);
 }
 
-test.describe('評価の質問セット', () => {
-  test('AC-103 既定の質問セット／AC-104 CSV の取り込み／AC-105 質問の作成／AC-100・AC-102 確定・新しい版・要確認／AC-101 同じ質問セット・文書の組だけを比べる／AC-106 直す・前後', async () => {
+test.describe('評価セット', () => {
+  test('AC-103 既定の評価セット／AC-104 CSV のインポート／AC-105 質問の作成／AC-100・AC-102 確定・新しい版・要確認／AC-101 同じ評価セット・文書の組だけを比べる／AC-106 直す・前後／AC-108 エクスポート', async () => {
     const s = await new Stack('qs-api', 3209, 8209).start();
     const B = path.join(s.dir, 'browse');
     try {
@@ -57,14 +57,14 @@ test.describe('評価の質問セット', () => {
       expect(cx.found).toBe(true);
       expect(cx.match).toBe('5 万円以上 10 万円未満');
 
-      // 評価の実行には質問セットと文書の組が記録される
+      // 評価の実行には評価セットと文書の組が記録される
       await evaluate(s, {});
       let ev = (await (await s.api.get('/api/pipelines/flat_500/evaluation')).json()) as EvaluationView;
       expect(ev.runs[0].questionSetLabel).toBe('golden_set 版 1');
       expect(ev.runs[0].isCurrentCorpus).toBe(true);
       expect(ev.questions).toHaveLength(48);
 
-      // AC-104 CSV の取り込み。列が足りない CSV は断り、同じ名前は次の版。CSV は変わらない
+      // AC-104 CSV のインポート。列が足りない CSV は断り、同じ名前は次の版。CSV は変わらない
       fs.writeFileSync(path.join(B, '列が足りない.csv'), '質問ID,質問の種類,質問\nA1,A 手順,どうする？\n');
       fs.copyFileSync(path.join(s.dir, 'eval', 'golden_set.csv'), path.join(B, 'golden_set.csv'));
       const before = hashDir(B)['golden_set.csv'];
@@ -72,7 +72,7 @@ test.describe('評価の質問セット', () => {
       expect(fsv.files.map((f) => f.name).sort()).toEqual(['golden_set.csv', '列が足りない.csv']);
       let r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, '列が足りない.csv') } });
       expect(r.status()).toBe(422);
-      expect(await errorOf(r)).toBe('CSV を取り込めません：列「基礎の単元で答えられるか」がありません／列「正解の根拠」がありません／列「回答の要点」がありません／列「備考」がありません');
+      expect(await errorOf(r)).toBe('CSV をインポートできません：列「基礎の単元で答えられるか」がありません／列「正解の根拠」がありません／列「回答の要点」がありません／列「備考」がありません');
       r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, 'golden_set.csv') } });
       expect(r.status(), await r.text()).toBe(201);
       const g2 = (await r.json()) as QuestionSetDetailView;
@@ -86,7 +86,7 @@ test.describe('評価の質問セット', () => {
       const gj = await generate(s, { name: '下期', total: 24 });
       expect(gj.status, gj.message).toBe('完了');
       const logs = ((await (await s.api.get(`/api/jobs/${gj.jobId}/logs`)).json()) as JobLogView[]).map((x) => x.text).join('\n');
-      expect(logs).toContain('下書きの質問セット「下期 版 1」 24 問');
+      expect(logs).toContain('下書きの評価セット「下期 版 1」 24 問');
       expect(logs).not.toContain('私用に使ってもよいですか');
       let d = await detail(s, (await byLabel(s, '下期 版 1'))!.questionSetId);
       expect([d.status, d.origin, d.autoDocs, d.questionCount]).toEqual(['下書き', 'LLM', true, 24]);
@@ -115,7 +115,7 @@ test.describe('評価の質問セット', () => {
       expect(r.status()).toBe(400);
       r = await s.api.post(`/api/question-sets/${id}/questions`, { data: { ...a1, questionId: 'A2' } });
       expect(r.status()).toBe(422);
-      expect(await errorOf(r)).toBe('質問ID「A2」は、この評価の質問セットにすでにあります。');
+      expect(await errorOf(r)).toBe('質問ID「A2」は、この評価セットにすでにあります。');
       r = await s.api.put(`/api/question-sets/${id}/questions/A1`, { data: { ...a1, question: '直した質問ですか。' } });
       expect(r.status()).toBe(200);
       r = await s.api.post(`/api/question-sets/${id}/questions`, { data: { ...a1, questionId: 'A9', evidence: [{ docId: a1.evidence[0].docId, quote: 'この文は文書にない' }] } });
@@ -129,24 +129,24 @@ test.describe('評価の質問セット', () => {
       // AC-100 下書きでは評価できない。確定すると変えられない。新しい版は版 2 の下書きで、版 1 は変わらない
       r = await s.api.post('/api/pipelines/flat_500/evaluations', { data: { questionSetId: id } });
       expect(r.status()).toBe(422);
-      expect(await errorOf(r)).toBe('下書きの評価の質問セットでは評価できません。［確定する］で確定してください。');
+      expect(await errorOf(r)).toBe('下書きの評価セットでは評価できません。［確定する］で確定してください。');
       d = (await (await s.api.post(`/api/question-sets/${id}/confirm`)).json()) as QuestionSetDetailView;
       expect(d.status).toBe('確定');
       r = await s.api.put(`/api/question-sets/${id}/questions/A1`, { data: { ...a1 } });
       expect(r.status()).toBe(422);
-      expect(await errorOf(r)).toBe('確定した評価の質問セットは変えられません。直すときは［新しい版にする］で下書きを作ってください。');
+      expect(await errorOf(r)).toBe('確定した評価セットは変えられません。直すときは［編集］で下書きを作ってください。');
       r = await s.api.post(`/api/question-sets/${id}/versions`);
       expect(r.status()).toBe(201);
       const v2 = (await r.json()) as QuestionSetDetailView;
       expect([v2.label, v2.status, v2.questionCount]).toEqual(['下期 版 2', '下書き', 24]);
       expect((await detail(s, id)).status).toBe('確定');
-      // 評価に使った質問セットは削除できない。使っていない下書きは削除できる
+      // 評価に使った評価セットは削除できない。使っていない下書きは削除できる
       r = await s.api.delete(`/api/question-sets/${golden}`);
       expect(r.status()).toBe(422);
-      expect(await errorOf(r)).toBe('評価に使った評価の質問セットは削除できません。評価の記録が残るためです。');
+      expect(await errorOf(r)).toBe('評価に使った評価セットは削除できません。評価の記録が残るためです。');
       expect((await s.api.delete(`/api/question-sets/${v2.questionSetId}`)).status()).toBe(204);
 
-      // AC-101 比べるのは同じ質問セット・今の文書の組の実行だけ
+      // AC-101 比べるのは同じ評価セット・今の文書の組の実行だけ
       let cv = (await (await s.api.get(`/api/comparison?questionSetId=${id}`)).json()) as ComparisonView;
       expect(cv.all).toHaveLength(0);
       await evaluate(s, { questionSetId: id });
@@ -157,13 +157,13 @@ test.describe('評価の質問セット', () => {
       expect(ev.questions).toHaveLength(24);
       expect(ev.runs.map((x) => x.questionSetLabel)).toEqual(['下期 版 1', 'golden_set 版 1']);
 
-      // AC-102 正解の根拠の文書を削除すると要確認になり、その質問セットでは評価できない。文書の組も変わる
+      // AC-102 正解の根拠の文書を削除すると要確認になり、その評価セットでは評価できない。文書の組も変わる
       expect((await s.api.delete(`/api/documents/${encodeURIComponent('corpus/様式集.pdf')}`)).status()).toBe(200);
       const gd = await detail(s, golden);
       expect(gd.questions.filter((q) => q.check === '要確認').map((q) => q.questionId)).toEqual(['A2', 'G2']);
       r = await s.api.post('/api/pipelines/flat_500/evaluations', { data: { questionSetId: golden } });
       expect(r.status()).toBe(422);
-      expect(await errorOf(r)).toContain('評価の質問セット「golden_set 版 1」に、要確認の質問が 2 問あります（A2・G2）');
+      expect(await errorOf(r)).toContain('評価セット「golden_set 版 1」に、要確認の質問が 2 問あります（A2・G2）');
       cv = (await (await s.api.get(`/api/comparison?questionSetId=${golden}`)).json()) as ComparisonView;
       expect(cv.all).toHaveLength(0);
       // 入れ直すと文書の組が戻り、前の実行がまた比べられる
@@ -180,12 +180,32 @@ test.describe('評価の質問セット', () => {
       expect([m.autoDocs, m.questionCount]).toEqual([false, 2]);
       r = await s.api.post('/api/question-sets/generate', { data: { name: 'x', docIds: [], counts: { 'A 手順': 1 } } });
       expect(r.status()).toBe(400);
+
+      // AC-108 エクスポート：golden_set.csv と同じ列の CSV がダウンロードで返り、それをインポートすると同じ 48 問ができる。下書きもエクスポートできる
+      r = await s.api.get(`/api/question-sets/${golden}/export`);
+      expect(r.status()).toBe(200);
+      expect(r.headers()['content-type']).toContain('text/csv');
+      expect(r.headers()['content-disposition']).toBe("attachment; filename*=UTF-8''golden_set_v1.csv");
+      const out = await r.body();
+      expect([...out.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+      const lines = out.toString('utf8').slice(1).trim().split('\r\n');
+      expect(lines[0]).toBe('質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考');
+      expect(lines).toHaveLength(49);
+      fs.writeFileSync(path.join(B, 'golden_set_v1.csv'), out);
+      r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, 'golden_set_v1.csv') } });
+      expect(r.status(), await r.text()).toBe(201);
+      const rt = (await r.json()) as QuestionSetDetailView;
+      expect([rt.label, rt.status, rt.questionCount]).toEqual(['golden_set_v1 版 1', '確定', 48]);
+      const cols = (x: QuestionSetDetailView) => x.questions.map((q) => [q.questionId, q.category, q.isBasic, q.question, q.points, q.evidence, q.note]);
+      expect(cols(rt)).toEqual(cols(await detail(s, golden)));
+      expect((await s.api.get(`/api/question-sets/${m.questionSetId}/export`)).status()).toBe(200);
+      expect((await s.api.get('/api/question-sets/99999/export')).status()).toBe(404);
     } finally {
       await s.stop();
     }
   });
 
-  test('AC-103 B-057 より前のデータベースでは、評価の実行が既定の質問セットに結び付く', async () => {
+  test('AC-103 B-057 より前のデータベースでは、評価の実行が既定の評価セットに結び付く', async () => {
     const s = await new Stack('qs-migrate', 3211, 8211).start();
     try {
       await s.api.post('/api/documents/ingest');
@@ -194,7 +214,7 @@ test.describe('評価の質問セット', () => {
       await waitIdle(s.api);
       await evaluate(s, {});
       await s.stopBackend();
-      // 質問セットの表を消し、評価の実行の質問セットを空にして、B-057 より前の形に近づける
+      // 評価セットの表を消し、評価の実行の評価セットを空にして、B-057 より前の形に近づける
       const db = path.join(s.dir, 'rag.db');
       const out = spawnSync(process.execPath, ['-e', `
         const D = require('${ROOT}/backend/node_modules/better-sqlite3');
@@ -215,9 +235,9 @@ test.describe('評価の質問セット', () => {
   });
 });
 
-test.describe('評価の質問セットの画面', () => {
+test.describe('評価セットの画面', () => {
   const tab = (page: Page, k: string) => page.getByTestId(`tab-${k}`).click();
-  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV を取り込む／FR-31 評価の質問セットを選ぶ', async ({ browser }) => {
+  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ', async ({ browser }) => {
     const s = await new Stack('qs-ui', 3210, 8210, 5277).start();
     try {
       await prepare(s);
@@ -257,15 +277,20 @@ test.describe('評価の質問セットの画面', () => {
       await page.getByTestId('qs-context-dialog').getByRole('button', { name: '閉じる' }).click();
       await page.getByTestId('qs-back').click();
 
-      // CSV を取り込む（フォルダーをたどるダイアログに CSV だけが出る）
+      // CSV をインポートする（フォルダーをたどるダイアログに CSV だけが出る）
       await page.getByTestId('qs-import').click();
       await page.locator('[data-testid="picker-file"][data-name="追加.csv"]').click();
-      await expect(page.getByTestId('picker-selection')).toContainText('評価の質問セット「追加」');
+      await expect(page.getByTestId('picker-selection')).toContainText('評価セット「追加」');
       await page.getByTestId('picker-ok').click();
       await expect(page.locator('[data-testid="qs-row"][data-label="追加 版 1"]')).toBeVisible();
-      await expect(page.getByTestId('footer-message')).toContainText('（48 問・確定）として取り込みました');
+      await expect(page.getByTestId('footer-message')).toContainText('（48 問・確定）としてインポートしました');
+      // AC-108 エクスポート：行の［エクスポート］で、ダウンロードに「〈名前〉_v〈版〉.csv」が保存される
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-testid="qs-row"][data-label="追加 版 1"]').getByTestId('qs-export').click()]);
+      expect(dl.suggestedFilename()).toBe('追加_v1.csv');
+      expect(fs.readFileSync((await dl.path())!, 'utf8').split('\r\n')[0]).toBe('\uFEFF質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考');
+      await expect(page.getByTestId('footer-message')).toContainText('評価セット「追加」版 1（48 問）を「追加_v1.csv」にエクスポートしました');
 
-      // パイプラインの評価：選んだ質問セットで評価する
+      // パイプラインの評価：選んだ評価セットで評価する
       await page.getByTestId('cmp-qs').selectOption({ label: '下期 版 1' });
       await expect(page.getByTestId('compare-empty')).toBeVisible();
       await tab(page, 'method');

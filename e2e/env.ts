@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// テストの一時ディレクトリ。data/ の文書と質問セットの複製を置き、data/ 本体は使わない
+// テストの一時ディレクトリ。data/ の文書と評価セットの複製を置き、data/ 本体は使わない
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const TMP = path.join(os.tmpdir(), 'eir-e2e');
 export const MAIN = {
@@ -18,7 +18,7 @@ export const MAIN = {
 };
 export const FAKE_SECRET = 'sk-ant-test-DO-NOT-LEAK-7d1f';
 
-/** data/ の文書と質問セットを、一時ディレクトリに写す */
+/** data/ の文書と評価セットを、一時ディレクトリに写す */
 export function prepareDir(dir: string): void {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'eval'), { recursive: true });

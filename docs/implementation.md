@@ -19,7 +19,7 @@
 | Markdown 変換：Excel・表の読み込み | `exceljs` | シートの名前と表を読める。B-09 の表のテーブルにも使う |
 | Markdown 変換：PowerPoint | `jszip` ＋ `fast-xml-parser` | pptx は XML の ZIP で、スライドと発表者のノートを読める専用のライブラリが少ないため |
 | Markdown 変換：PDF | `unpdf` | 依存が少なく、ページごとの文字と位置を取れる（ページの上の表題・番号を除く） |
-| CSV | `csv-parse` | 評価の質問セットの引用符・改行を含む列を正しく読む |
+| CSV | `csv-parse` | 評価セットの引用符・改行を含む列を正しく読む |
 | グラフ（B-11） | `graphology` ＋ `graphology-communities-louvain` | エンティティと関係のグラフと、Louvain 法でのコミュニティ分け |
 
 - ライブラリのバージョンは、作成時点の最新の安定版を `package.json` と `package-lock.json` に固定する。独自の判断で上げない
@@ -51,8 +51,8 @@ equipment_inventory_rag/
 │       ├── store.ts               # 業務ルール・状態と準備の判定・名称の解決・計算で求める値・トランザクションの指示
 │       ├── jobs.ts                # 処理の受付と 1 件ずつの実行・取り消し
 │       ├── ingest.ts              # 文書をコレクションに入れる・消す
-│       ├── eval.ts                # 評価の質問セットの質問での評価・指標の計算
-│       ├── questionSets.ts        # 評価の質問セット：CSV の取り込み（golden_set.csv を読むのはここだけ）・照合・前後・質問の作成（B-057）
+│       ├── eval.ts                # 評価セットの質問での評価・指標の計算
+│       ├── questionSets.ts        # 評価セット：CSV のインポート（golden_set.csv を読むのはここだけ）・照合・前後・質問の作成（B-057）
 │       ├── ai.ts                  # 埋め込みと LLM（openai／fake）
 │       ├── vector.ts              # Chroma の接続と操作
 │       ├── db.ts                  # データベースの接続・テーブルの作成・SQL
@@ -81,7 +81,7 @@ equipment_inventory_rag/
 ├── data/
 │   ├── corpus/                    # 文書（架空。読むだけ。既定の読み込み元「corpus」）
 │   ├── business/                  # 架空の業務用データセット（8 フォルダー・60 ファイル。読み込み元の追加の確認用。読むだけ。B-056）
-│   ├── eval/golden_set.csv        # 評価の質問セット（読むだけ）
+│   ├── eval/golden_set.csv        # 評価セット（読むだけ）
 │   ├── converted/                 # Markdown 変換した文書（アプリが作る）
 │   ├── vectordb/                  # Chroma（アプリが作る）
 │   └── rag.db                     # SQLite3（アプリが作る）
@@ -89,7 +89,7 @@ equipment_inventory_rag/
 ├── e2e/
 │   ├── api.spec.ts
 │   ├── ui.spec.ts
-│   ├── questionSets.spec.ts       # 評価の質問セット（B-057）
+│   ├── questionSets.spec.ts       # 評価セット（B-057）
 │   ├── llm.spec.ts                # 実際の LLM で確かめる（LLM_E2E=1 のときだけ）
 │   └── helpers.ts                 # 一時のデータの用意・文書の書き換え・大量のデータの生成
 ├── frontend/
@@ -130,7 +130,7 @@ equipment_inventory_rag/
 | backend/ | `npm run build` | `tsc` |
 | frontend/ | `npm run dev` | `vite`（`http://localhost:5173`、`strictPort: true`） |
 | frontend/ | `npm run build` | `tsc --noEmit && vite build` |
-| プロジェクト直下 | `npx playwright test` | `webServer` で、一時のディレクトリ（`DB_PATH`・`CONVERTED_DIR`・Chroma の `--path`）と文書・質問セットの複製（`CORPUS_DIR`・`EVAL_PATH`）、`AI_PROVIDER=fake` を使う Chroma（8001）・バックエンド・フロントエンドを起動し、`e2e/` のテストを実行して止める |
+| プロジェクト直下 | `npx playwright test` | `webServer` で、一時のディレクトリ（`DB_PATH`・`CONVERTED_DIR`・Chroma の `--path`）と文書・評価セットの複製（`CORPUS_DIR`・`EVAL_PATH`）、`AI_PROVIDER=fake` を使う Chroma（8001）・バックエンド・フロントエンドを起動し、`e2e/` のテストを実行して止める |
 
 - ポートが使われているときは、別のポートで起動せず、使っているプロセスを止めてから起動する
 - 「アプリを起動」「アプリを停止」のひと言で操作できるよう、手順は `CLAUDE.md` の「実行・動作確認」に書く
@@ -159,11 +159,11 @@ equipment_inventory_rag/
 | テストのファイル | 確かめる受け入れ条件 |
 |---|---|
 | `e2e/api.spec.ts` | AC-02・AC-03・AC-04・AC-05・AC-06・AC-07・AC-08・AC-10・AC-12・AC-14・AC-15・AC-16・AC-17・AC-18・AC-19・AC-20・AC-21・AC-23・AC-24・AC-25・AC-27・AC-38・AC-39・AC-40・AC-41・AC-42・AC-43・AC-44・AC-45・AC-46・AC-47・AC-48・AC-49・AC-50・AC-53・AC-56・AC-63・AC-64・AC-65・AC-66・AC-72・AC-73・AC-74・AC-75・AC-77・AC-84・AC-85・AC-87・AC-89・AC-90・AC-92・AC-93・AC-94・AC-95・AC-96・AC-97・AC-99 |
-| `e2e/questionSets.spec.ts` | AC-100・AC-101・AC-102・AC-103・AC-104・AC-105・AC-106（評価の質問セット。別の組のデータ〔Stack〕で、API と画面を確かめる。B-057） |
+| `e2e/questionSets.spec.ts` | AC-100・AC-101・AC-102・AC-103・AC-104・AC-105・AC-106・AC-108（評価セット。別の組のデータ〔Stack〕で、API と画面を確かめる。B-057・B-060） |
 | `e2e/ui.spec.ts` | AC-22・AC-107・AC-91・AC-98・AC-26・AC-28・AC-29・AC-30・AC-32・AC-33・AC-34・AC-35・AC-36・AC-37・AC-51・AC-52・AC-54・AC-55・AC-57・AC-58・AC-59・AC-60・AC-61・AC-62・AC-68・AC-70・AC-71・AC-76・AC-11・AC-13・AC-78・AC-79・AC-80・AC-81・AC-82・AC-83・AC-86・AC-88（独自のパイプラインは、1 つもない状態から上から順に作るので、画面のテストにまとめる） |
 | `e2e/llm.spec.ts`（`LLM_E2E=1` のときだけ） | AC-01・AC-09・AC-69 |
 | `tsc --noEmit` / `npm run build` | AC-67 |
 
-- AC-12 は、テストの中で `backend/src/` のファイルを読み、`golden_set.csv` を含むのが `questionSets.ts` だけで、質問セットの表を参照するのが `db.ts`・`eval.ts`・`questionSets.ts`・`store.ts` だけ（`pipelines/` は参照しない）であることを確かめる
+- AC-12 は、テストの中で `backend/src/` のファイルを読み、`golden_set.csv` を含むのが `questionSets.ts` だけで、評価セットの表を参照するのが `db.ts`・`eval.ts`・`questionSets.ts`・`store.ts` だけ（`pipelines/` は参照しない）であることを確かめる
 - AC-65 は、テストの中でバックエンドと Chroma の待ち受けのアドレスを、PC の `127.0.0.1` 以外のアドレスに接続して断られることで確かめる
 - AC-66 は、テストの中でバックエンドの標準出力を集め、質問の文・根拠の抜粋・`.env` のキーの値が含まれないことを確かめる

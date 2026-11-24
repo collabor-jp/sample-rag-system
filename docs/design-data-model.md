@@ -18,7 +18,7 @@ erDiagram
 ```
 
 - 既定のパイプラインは定数（`backend/src/pipelines/index.ts`。`docs/design-architecture.md`「パイプラインの定義」）で、テーブルには持たない。独自のパイプライン（B-041）は `custom_pipelines` に持つ。`eval_runs.pipeline_id` と `custom_pipelines.base_id` は、定数か `custom_pipelines` にある ID だけを書く（BR-24。業務ロジックで確かめる）
-- 評価の質問セットは `question_sets`・`questions` に持つ（B-057）。`data/eval/golden_set.csv` などの CSV は、取り込むとき（初めて起動したとき・［CSV を取り込む］）に読むだけで、書き換えない（BR-06）。質問セットの表を参照するのは、評価と質問セットの処理だけ（BR-12）
+- 評価セットは `question_sets`・`questions` に持つ（B-057）。`data/eval/golden_set.csv` などの CSV は、取り込むとき（初めて起動したとき・［インポート］）に読むだけで、書き換えない（BR-06）。評価セットの表を参照するのは、評価と評価セットの処理だけ（BR-12）
 - Chroma（`data/vectordb/`）のコレクションは、`collections` のベクトルを持つ行と同じ名前で作り、各ベクトルの ID は `nodes.node_id` と同じにする。本文は持たない
 
 | テーブル | 型名 | 区分 | アプリからの操作 | サンプルの件数 |
@@ -35,7 +35,7 @@ erDiagram
 | question_sets | `QuestionSetRecord` | マスタ | 追加・更新（下書き → 確定）・削除（評価に使っていないものだけ。BR-31） | 1（golden_set 版 1） |
 | questions | `QuestionRecord` | マスタ | 追加・更新・削除（下書きのものだけ。BR-31） | 48（golden_set） |
 | eval_runs | `EvalRunRecord` | トランザクション | 追加・更新（集計を書き込む）。削除しない | 0 から |
-| eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 質問セットの問題数 |
+| eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 評価セットの問題数 |
 | `<コレクション>_fts`（例：md_500_fts） | — | 検索用（FTS5 の仮想テーブル） | 追加・削除 | md_500 と同じ件数 |
 | xl_tables と xl_*（表ごと） | `XlTableRecord` | 検索用 | 作り直し（B-09 の作成・再計算・Excel の投入） | 5 本の Excel のシートごと |
 | graph_entities・graph_relations・graph_communities | `GraphEntityRecord` ほか | 検索用 | 作り直し（B-11 の作成・再計算・投入） | — |
@@ -150,7 +150,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | パイプライン | `pipelineId` | 文字列 | 任意 | 評価のとき | parent_child |
 | コレクション | `collectionId` | 文字列 | 任意 | 外部キー → collections。作成・再計算・評価のとき | pc_child |
 | 読み込み元 | `sourceId` | 整数 | 任意 | 読み込み元ごとの投入のとき（B-056）。読み込み元を解除しても残す（外部キーにしない） | 2 |
-| 評価の質問セット | `questionSetId` | 整数 | 任意 | 評価のとき（B-057）。質問セットを消しても残す（外部キーにしない。評価に使ったものは消せない） | 1 |
+| 評価セット | `questionSetId` | 整数 | 任意 | 評価のとき（B-057）。評価セットを消しても残す（外部キーにしない。評価に使ったものは消せない） | 1 |
 | 質問の作成の入力 | `questionParamsJson` | 文字列 | 任意 | 質問の作成のとき。名前・自動で選ぶか・種類ごとの問題数・選んだ文書の JSON | {"name":"下期","auto":true,…} |
 | 状態 | `status` | 文字列 | 必須 | 待ち／実行中／完了／失敗 | 完了 |
 | 済んだ件数 | `done` | 整数 | 必須 | 0 ≦ done ≦ total（BR-23） | 48 |
@@ -168,13 +168,13 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | レベル | `level` | 文字列 | 必須 | INFO／WARN／ERROR／STACK（スタックトレースの 1 行） | WARN |
 | 内容 | `text` | 文字列 | 必須 | 質問・回答・チャンクの本文を入れない。API キーは伏せ字（BR-16） | 完了 チャンク 0 件・0 秒・埋め込み 0 回・LLM 0 回 |
 
-### 評価の質問セット（question_sets）
+### 評価セット（question_sets）
 
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
 |---|---|---|---|---|---|
-| 質問セットの番号 | `questionSetId` | 整数 | 必須 | 主キー。最大値 + 1 | 1 |
+| 評価セットの番号 | `questionSetId` | 整数 | 必須 | 主キー。最大値 + 1 | 1 |
 | 名前 | `name` | 文字列 | 必須 | 空でない。（名前・版）で一意 | golden_set |
-| 版 | `version` | 整数 | 必須 | 1 以上。同じ名前の最大 + 1（取り込み・作成・［新しい版にする］） | 1 |
+| 版 | `version` | 整数 | 必須 | 1 以上。同じ名前の最大 + 1（取り込み・作成・［編集］） | 1 |
 | 作り方 | `origin` | 文字列 | 必須 | csv／llm（画面では CSV／LLM） | csv |
 | 状態 | `status` | 文字列 | 必須 | 下書き／確定。確定したら質問を変えない（BR-31） | 確定 |
 | 作り方の説明 | `source` | 文字列 | 必須 | CSV の場所、「自動で選んだ文書 n 本から作成」、「〜版 n から」 | data/eval/golden_set.csv（初めて起動したときに取り込み） |
@@ -182,11 +182,11 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 自動で選んだか | `autoDocs` | 真偽 | 必須 | 質問の作成で、文書を自動で選んだら 1 | 0 |
 | 作成日時 | `createdAt` | 日時 | 必須 | | 2026-11-24 10:00:00 |
 
-### 評価の質問セットの質問（questions）
+### 評価セットの質問（questions）
 
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
 |---|---|---|---|---|---|
-| 質問セット | `questionSetId` | 整数 | 必須 | 外部キー → question_sets。（質問セット・質問 ID）で主キー | 1 |
+| 評価セット | `questionSetId` | 整数 | 必須 | 外部キー → question_sets。（評価セット・質問 ID）で主キー | 1 |
 | 並び | `seq` | 整数 | 必須 | 1 から | 1 |
 | 質問 ID | `questionId` | 文字列 | 必須 | 空でない。20 字まで | A1 |
 | 質問の種類 | `category` | 文字列 | 必須 | 12 の質問の種類のどれか | A 手順 |
@@ -208,7 +208,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 状態 | `status` | 文字列 | 必須 | 実行中／完了／失敗 | 完了 |
 | LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（FR-95） | claude-haiku-5-5 |
 | 文書の組の指紋 | `corpusDigest` | 文字列 | 必須 | 登録した文書の ID とハッシュを並べた SHA-256。文書を入れ替えた前後の実行を見分け、比べるのは同じ指紋の実行どうし（BR-32） | 9c1e… |
-| 評価の質問セット | `questionSetId` | 整数 | 任意 | 外部キー → question_sets。B-057 より前の実行は、初めて起動したときに取り込んだ golden_set 版 1 に結び付ける（FR-37）。取り込めなかったときだけ NULL | 1 |
+| 評価セット | `questionSetId` | 整数 | 任意 | 外部キー → question_sets。B-057 より前の実行は、初めて起動したときに取り込んだ golden_set 版 1 に結び付ける（FR-37）。取り込めなかったときだけ NULL | 1 |
 | 開始・終了 | `startedAt`・`finishedAt` | 日時 | 開始は必須 | 開始 ≦ 終了 | 2026-11-07 11:03:11 |
 | 正答率・基礎の問・根拠の取得率 | `accuracy`・`basicAccuracy`・`recall` | 小数 | 完了のとき | 0〜100（%） | 54.2 |
 | MRR・忠実性 | `mrr`・`faithfulness` | 小数 | 完了のとき | 0〜1 | 0.64 |
@@ -219,7 +219,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
 |---|---|---|---|---|---|
 | 実行の番号 | `runId` | 整数 | 必須 | 外部キー → eval_runs。（runId, questionId）で主キー（BR-25） | 10 |
-| 質問 ID | `questionId` | 文字列 | 必須 | 評価に使った質問セット（`eval_runs.questionSetId`）の質問 ID | L1 |
+| 質問 ID | `questionId` | 文字列 | 必須 | 評価に使った評価セット（`eval_runs.questionSetId`）の質問 ID | L1 |
 | 質問の種類 | `category` | 文字列 | 必須 | 12 の質問の種類のどれか | L 食い違い |
 | 基礎の問 | `isBasic` | 真偽 | 必須 | 質問の基礎の問（`questions.isBasic`）を写す | 1 |
 | 正答 | `correct` | 真偽 | 必須 | | 1 |
@@ -518,13 +518,13 @@ export interface CustomPipelineSettings { collectionId: string; filter: CustomFi
 export interface CustomPipelineRecord extends CustomPipelineSettings { pipelineId: string; name: string; baseId: string; createdAt: string }
 export interface JobRecord {
   jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null;
-  /** 評価に使う質問セット（評価）。questionParamsJson は質問の作成の入力（GenerateInput の JSON） */
+  /** 評価に使う評価セット（評価）。questionParamsJson は質問の作成の入力（GenerateInput の JSON） */
   questionSetId: number | null; questionParamsJson: string | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
 export interface EvalRunRecord {
   runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
-  /** B-057 より前の実行で、既定の質問セットを取り込めなかったときだけ NULL */
+  /** B-057 より前の実行で、既定の評価セットを取り込めなかったときだけ NULL */
   questionSetId: number | null;
   startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
   mrr: number | null; faithfulness: number | null; avgLatencySec: number | null; avgLlmCalls: number | null; avgTokens: number | null;
@@ -534,7 +534,7 @@ export interface EvalResultRecord {
   recall: number | null; reciprocalRank: number | null; faithfulness: number; latencySec: number; llmCalls: number; tokens: number;
   answer: string; sourcesJson: string;
 }
-/** 評価の質問セット（B-057）。名前と版の組で 1 件。確定したものは変えない（BR-31） */
+/** 評価セット（B-057）。名前と版の組で 1 件。確定したものは変えない（BR-31） */
 export type QuestionSetOrigin = 'csv' | 'llm';
 export type QuestionSetStatus = '下書き' | '確定';
 export interface QuestionSetRecord {
@@ -665,12 +665,12 @@ export interface LlmModelInput { llmModel: LlmModel }
 - チャンクを入れる順：文書 × 作成済みのコレクションごとに、古いチャンクを `nodes_backup` に写して消し（BR-07）、分割・埋め込み・保存する。flat_* のコレクションには txt だけを入れる
 - 文書の削除（FR-04）：その文書のチャンクを、すべてのコレクションの `nodes`・FTS5・Chroma から消し、`documents` の `sha256`・`ingestedAt` を NULL にする（行は残す）。`data/converted/` の Markdown も消さない（文書ではなくアプリが作ったものだが、もう一度投入すれば上書きされる）
 
-### 評価の質問セットの取り込み（B-057）
+### 評価セットの取り込み（B-057）
 
-- CSV（初めて起動したときの `data/eval/golden_set.csv`〔環境変数 `EVAL_PATH`〕と、［CSV を取り込む］で選んだもの）は、取り込むときに読むだけで書き換えない（BR-06）。UTF-8（BOM 付きでもよい）、見出しは「質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考」
-- 検査の順：形式（見出しの列）→ 値の型（質問の種類が 12 のどれか、基礎が「はい」「いいえ」、質問が 1〜1,000 字）→ 主キーの重複（質問 ID）→ 件数（1〜200 問）。問題はまとめて返し、1 件でもあれば取り込まない（422・MSG-E61）。48 問・種類ごとに 4 問の条件は、B-057 で外した（業務データの一部から作る質問セットを受け付けるため）
+- CSV（初めて起動したときの `data/eval/golden_set.csv`〔環境変数 `EVAL_PATH`〕と、［インポート］で選んだもの）は、取り込むときに読むだけで書き換えない（BR-06）。UTF-8（BOM 付きでもよい）、見出しは「質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考」
+- 検査の順：形式（見出しの列）→ 値の型（質問の種類が 12 のどれか、基礎が「はい」「いいえ」、質問が 1〜1,000 字）→ 主キーの重複（質問 ID）→ 件数（1〜200 問）。問題はまとめて返し、1 件でもあれば取り込まない（422・MSG-E61）。48 問・種類ごとに 4 問の条件は、B-057 で外した（業務データの一部から作る評価セットを受け付けるため）
 - 「正解の根拠」は `|` で区切り、各項目を `文書の ID#抜き出し文` に分ける。「回答の要点」は `|` で区切る
-- 取り込んだものは「確定」の質問セットにする。名前はファイル名（拡張子を除く）で、同じ名前があれば次の版にする。既定のもの（FR-37）は、質問セットの表を初めて作るときだけ取り込み、それまでの評価の実行（`question_set_id` が NULL）を結び付ける
+- 取り込んだものは「確定」の評価セットにする。名前はファイル名（拡張子を除く）で、同じ名前があれば次の版にする。既定のもの（FR-37）は、評価セットの表を初めて作るときだけ取り込み、それまでの評価の実行（`question_set_id` が NULL）を結び付ける
 - 根拠の照合（BR-33）：登録した文書（利用中・利用中（要再登録））で今ファイルがあるものの、今のファイルを Markdown 変換した本文（空白を除く）に、抜き出し文（空白を除く）が含まれるかを見る。変換した本文は、ファイルの SHA-256 が同じあいだバックエンドで覚えておく
 
 ### 接続の設定（.env）
@@ -681,7 +681,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 
 - 書き出しの機能は持たない（企画書にない。Excel をデータの置き場にしない。企画書 6.）
 - 控え（バックアップ）の機能は持たない（企画書 8. の今回の扱い。`docs/backlog.md` B-005）。必要なときは、アプリを止めてから `data/rag.db` と `data/vectordb/` を一緒に写す（2 つは対になっていて、片方だけ戻すとチャンクとベクトルが食い違う）
-- 初期の状態に戻す：アプリを止めて `data/rag.db`・`data/vectordb/`・`data/converted/` を消し、起動すると空の状態から作り直す（文書と質問セットは消えない）。評価の記録も消えるので、利用者に確かめてから行う
+- 初期の状態に戻す：アプリを止めて `data/rag.db`・`data/vectordb/`・`data/converted/` を消し、起動すると空の状態から作り直す（文書と評価セットは消えない）。評価の記録も消えるので、利用者に確かめてから行う
 - 引き継ぎ：文書の入れ替えは備品管理担当が、読み込み元のフォルダーにファイルを置いて投入する（読み込み元の場所は PC ごとに違うので、別の PC に写したときは読み込み元を追加し直す）。パイプラインを採った理由の残し方は未決（`docs/PRD.md`「未決事項」）
 
 ### 日付の扱い
@@ -699,14 +699,14 @@ export interface LlmModelInput { llmModel: LlmModel }
 | 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
 | コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。ベクトルを持ち、`embeddingModel`・`dimensions` が `.env` と違えば「モデル不一致」。それ以外は「準備済み」 | SC-01・SC-06・帯（BR-02） |
 | パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかがモデル不一致なら「モデル不一致」、未作成なら「コレクション未作成」、すべて準備済みなら「準備済み」 | SC-01（BR-10） |
-| 正答率（`accuracy`） | 正答の数 ÷ 質問セットの問題数 × 100。種類ごとはその種類の正答の数 ÷ その種類の問題数 × 100、基礎の問は基礎の正答の数 ÷ 基礎の問の数 × 100（golden_set では 48・4・12） | SC-01〜SC-03 |
+| 正答率（`accuracy`） | 正答の数 ÷ 評価セットの問題数 × 100。種類ごとはその種類の正答の数 ÷ その種類の問題数 × 100、基礎の問は基礎の正答の数 ÷ 基礎の問の数 × 100（golden_set では 48・4・12） | SC-01〜SC-03 |
 | 根拠の取得率（`recall`） | 1 問ごとに、正解の根拠のうち答えに使った根拠と重なった数 ÷ 正解の根拠の数。全体は K 以外の質問の平均 × 100 | SC-02・SC-03 |
 | 根拠の順位（`mrr`） | 1 問ごとに、正解の根拠と最初に重なった根拠の順位の逆数（重ならなければ 0）。全体は K 以外の質問の平均 | SC-02・SC-03 |
-| 忠実性（`faithfulness`） | 1 問ごとの値（LLM が判定）の、質問セットのすべての質問の平均 | SC-02・SC-03 |
-| 前提との差（`delta`） | このパイプラインの値 − 同じコレクションの前提のパイプラインの、同じ質問セット・今の文書の組の最新の完了した実行の値（BR-11・BR-32）。割合は「+n.npt」、秒・回は少ないほど良い | SC-02 |
+| 忠実性（`faithfulness`） | 1 問ごとの値（LLM が判定）の、評価セットのすべての質問の平均 | SC-02・SC-03 |
+| 前提との差（`delta`） | このパイプラインの値 − 同じコレクションの前提のパイプラインの、同じ評価セット・今の文書の組の最新の完了した実行の値（BR-11・BR-32）。割合は「+n.npt」、秒・回は少ないほど良い | SC-02 |
 | 正誤の変化（`change`） | 最新の実行と、前提の最新の実行の同じ質問の正答を比べる | SC-02 |
 | いちばん良い値（`best`） | 行ごとに、選んだパイプラインの値の最大（正答率・取得率・MRR）か最小（応答時間・呼び出し・トークン数）。全部同じなら付けない | SC-03 |
 | 文書の組の指紋（`corpusDigest`） | 登録した文書の `docId` と `sha256` を `docId` の順に並べた文の SHA-256 | 評価の実行（文書を入れ替えた前後を見分ける）。比べるのは今の指紋の実行だけ（BR-32） |
 | 要確認（`checkCount`・`check`） | 正解の根拠の文書が登録した文書にないか、抜き出し文が今の中身にない質問。K 未記載は `kCheckJson` が found の質問（BR-33） | SC-03・評価と確定の受付 |
-| パイプラインの表の正答率 | 既定の質問セット（確定したもののうち最初に作ったもの）で評価した最新の実行の正答率 | SC-01・SC-07 |
+| パイプラインの表の正答率 | 既定の評価セット（確定したもののうち最初に作ったもの）で評価した最新の実行の正答率 | SC-01・SC-07 |
 | 進み具合（`progressPct`） | `done ÷ total × 100` を整数に丸める | SC-04 |

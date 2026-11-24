@@ -9,15 +9,15 @@ import type { Source } from './pipelines/common.js';
 import { type PipelineDef, runAsk } from './pipelines/index.js';
 import { CATEGORIES, parseEvidence } from './questionSets.js';
 
-// 評価の質問セットの答え（正解の根拠・回答の要点）を読むのは、このファイルと questionSets.ts だけ（BR-12）
+// 評価セットの答え（正解の根拠・回答の要点）を読むのは、このファイルと questionSets.ts だけ（BR-12）
 export { CATEGORIES, EVAL_PATH, evalFileName } from './questionSets.js';
 
 export interface Question { id: string; category: QuestionCategory; isBasic: boolean; question: string; evidence: { docId: string; quote: string }[]; points: string[] }
 
-/** 評価に使う質問セットの質問（確定したもの。受け付けるときに確かめ済み） */
+/** 評価に使う評価セットの質問（確定したもの。受け付けるときに確かめ済み） */
 export function loadQuestions(questionSetId: number): Question[] {
   const qs = D.questionsOf(questionSetId);
-  if (!qs.length) throw new JobError('評価の質問セットに質問がありません。');
+  if (!qs.length) throw new JobError('評価セットに質問がありません。');
   return qs.map((q) => ({
     id: q.questionId, category: q.category, isBasic: q.isBasic, question: q.question,
     evidence: JSON.parse(q.evidenceJson) as { docId: string; quote: string }[], points: JSON.parse(q.pointsJson) as string[],
@@ -52,7 +52,7 @@ export async function runEvaluation(jobId: number, p: PipelineDef, collectionId:
   const qs = loadQuestions(questionSetId);
   const runId = D.insertRun({ pipelineId: p.id, collectionId, jobId, corpusDigest: corpusDigest(), llmModel: getLlmModel(), questionSetId });
   // 質問・回答・根拠の本文はログに書かず、質問の番号だけを書く（AC-66）
-  log(`評価の質問セット ${qs.length} 問・LLM のモデル ${getLlmModel()}・評価の実行 ${runId}`);
+  log(`評価セット ${qs.length} 問・LLM のモデル ${getLlmModel()}・評価の実行 ${runId}`);
   const res: { correct: boolean; isBasic: boolean; recall: number | null; rr: number | null; faith: number; lat: number; calls: number; tok: number }[] = [];
   try {
     onProgress(0, qs.length);

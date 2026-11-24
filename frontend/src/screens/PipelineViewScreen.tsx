@@ -5,7 +5,7 @@ import { Pill, Segment, deltaCls } from '../components/ui';
 import type { Ctx } from '../ctx';
 import { dec2, dt, pct } from '../format';
 
-// 質問の例（画面の定数。評価の質問セットからは読まない。BR-12）
+// 質問の例（画面の定数。評価セットからは読まない。BR-12）
 const PRESETS = [
   'ノートPCをなくしたら最初に何をする？',
   '社用車を借りられる期間は？',
@@ -142,21 +142,21 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'flex-end' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label className="lbl" htmlFor="ev-qs">評価の質問セット</label>
+          <label className="lbl" htmlFor="ev-qs">評価セット（質問と想定回答）</label>
           <select id="ev-qs" className="field" style={{ minHeight: 44, minWidth: 280 }} value={sel?.questionSetId ?? ''} data-testid="ev-qs"
             onChange={(e) => ctx.setNav({ questionSetId: Number(e.target.value), compareKeys: null })}>
             {(sets?.options ?? []).map((o) => <option key={o.questionSetId} value={o.questionSetId}>{o.label}（{sets?.sets.find((x) => x.questionSetId === o.questionSetId)?.questionCount ?? 0} 問{o.checkCount ? `・要確認 ${o.checkCount}` : ''}）</option>)}
           </select>
         </div>
         <p style={{ margin: '0 auto 0 0', flex: '1 1 320px', fontSize: 13, color: '#5E554A', lineHeight: 1.6 }} data-testid="eval-lead">
-          {sel ? `「${sel.label}」の ${n} 問すべてで測り、同じ質問セット・今の文書の組で評価した前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 ${n * 3} 回呼び出します。` : '確定した質問セットがありません。パイプラインの評価のタブで質問セットを作るか取り込んでください。'}
+          {sel ? `「${sel.label}」の ${n} 問すべてで測り、同じ評価セット・今の文書の組で評価した前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 ${n * 3} 回呼び出します。` : '確定した評価セットがありません。パイプラインの評価のタブで評価セットを作るか取り込んでください。'}
         </p>
         <button type="button" className="btn btn-primary" style={{ minHeight: 44 }} disabled={busy || blocked} onClick={() => { void run(); }} data-testid="run-eval">このパイプラインを評価する</button>
       </div>
       {sel && sel.checkCount > 0 && (
         <p role="alert" style={{ margin: 0, padding: '10px 12px', borderRadius: 8, background: '#F6E1D9', color: '#9A3418', fontSize: 13, lineHeight: 1.6 }} data-testid="eval-blocked">
-          「{sel.label}」に要確認の質問が {sel.checkCount} 問あるため、評価できません。正解の根拠の文が文書の今の中身に見つからないか、答えがありそうな K 未記載の質問があります。［新しい版にする］で直してから評価してください。{' '}
-          <button type="button" className="btn-link" style={{ minHeight: 0, padding: 0 }} onClick={() => ctx.goto('compare', { questionSetOpen: sel.questionSetId })}>質問セットを開く</button>
+          「{sel.label}」に要確認の質問が {sel.checkCount} 問あるため、評価できません。正解の根拠の文が文書の今の中身に見つからないか、答えがありそうな K 未記載の質問があります。［編集］で直してから評価してください。{' '}
+          <button type="button" className="btn-link" style={{ minHeight: 0, padding: 0 }} onClick={() => ctx.goto('compare', { questionSetOpen: sel.questionSetId })}>評価セットを開く</button>
         </p>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
@@ -171,7 +171,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
         <div className="card tblbox" style={{ flex: '1 1 440px', minWidth: 0 }}>
           <div style={{ padding: '16px 20px 8px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>
-            <div style={{ marginRight: 'auto' }}><h3 style={{ margin: '0 0 4px', fontSize: 15 }}>前提のパイプラインとの比較（質問の種類ごと）</h3><p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>{ev?.questionSet ? `質問セット「${ev.questionSet.label}」・今の文書の組で評価した実行どうし。` : ''}パイプラインの評価タブと同じ表です。正答率と、そのポイント差</p></div>
+            <div style={{ marginRight: 'auto' }}><h3 style={{ margin: '0 0 4px', fontSize: 15 }}>前提のパイプラインとの比較（質問の種類ごと）</h3><p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>{ev?.questionSet ? `評価セット「${ev.questionSet.label}」・今の文書の組で評価した実行どうし。` : ''}パイプラインの評価タブと同じ表です。正答率と、そのポイント差</p></div>
             {hasCmp && <button type="button" className="btn-link" onClick={openCompare} data-testid="open-compare">パイプラインの評価タブで開く</button>}
           </div>
           {hasCmp ? (
@@ -193,7 +193,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
         <div className="card tblbox" style={{ flex: '1 1 440px', minWidth: 0 }}>
           <div style={{ padding: '16px 20px 8px' }}><h3 style={{ margin: 0, fontSize: 15 }}>このパイプラインの実行</h3></div>
           <table className="tbl">
-            <thead><tr><th>実行</th><th>日時</th><th>LLM</th><th>質問セット</th><th>文書の組</th><th className="num">正答率</th><th className="num">基礎の問</th><th className="num">根拠の取得率</th><th className="num">MRR</th><th className="num">忠実性</th></tr></thead>
+            <thead><tr><th>実行</th><th>日時</th><th>LLM</th><th>評価セット</th><th>文書の組</th><th className="num">正答率</th><th className="num">基礎の問</th><th className="num">根拠の取得率</th><th className="num">MRR</th><th className="num">忠実性</th></tr></thead>
             <tbody>
               {(ev?.runs ?? []).map((r) => (
                 <tr key={r.runId} data-testid="run-row">

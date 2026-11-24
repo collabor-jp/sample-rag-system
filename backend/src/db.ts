@@ -224,7 +224,7 @@ CREATE TABLE IF NOT EXISTS graph_relations (
 `;
 // 読み込み元の表を初めて作るとき（新しいデータベースか、B-056 より前のもの）だけ、既定の読み込み元を入れる（FR-09）
 export const sourcesTableIsNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sources'").get();
-// 質問セットの表を初めて作るときだけ、既定の質問セット（golden_set）を取り込む（FR-37）
+// 評価セットの表を初めて作るときだけ、既定の評価セット（golden_set）を取り込む（FR-37）
 export const questionSetsTableIsNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'question_sets'").get();
 /** SCHEMA の定義で表を作り直し、共通の列を写す（CHECK を変えるため。記録は残す） */
 function rebuildTable(name: string): void {
@@ -245,11 +245,11 @@ function rebuildTable(name: string): void {
 db.exec(SCHEMA);
 // B-056 より前のデータベースの jobs に、読み込み元の列を足す
 if (!(db.prepare('PRAGMA table_info(jobs)').all() as { name: string }[]).some((c) => c.name === 'source_id')) db.exec('ALTER TABLE jobs ADD COLUMN source_id INTEGER');
-// B-057 より前の jobs は、種類に「質問の作成」がなく、質問セットの列もない
+// B-057 より前の jobs は、種類に「質問の作成」がなく、評価セットの列もない
 if (!(db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'jobs'").get() as { sql: string }).sql.includes('質問の作成')) rebuildTable('jobs');
 // router（B-12）は自分のコレクションを持たないので、eval_runs.collection_id を NULL にできる形に移す（記録は残す）
 if ((db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string; notnull: number }[]).find((c) => c.name === 'collection_id')?.notnull === 1) rebuildTable('eval_runs');
-// B-057 より前の eval_runs に、質問セットの列を足す
+// B-057 より前の eval_runs に、評価セットの列を足す
 if (!(db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string }[]).some((c) => c.name === 'question_set_id')) {
   db.exec('ALTER TABLE eval_runs ADD COLUMN question_set_id INTEGER REFERENCES question_sets(question_set_id)');
 }
@@ -592,7 +592,7 @@ export function runsOf(pipelineId: string, collectionId: string): EvalRunRecord[
 export function countRunsOf(pipelineId: string): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM eval_runs WHERE pipeline_id = ?').get(pipelineId) as { n: number }).n;
 }
-/** 同じ質問セット・同じ文書の組で評価した、組み合わせごとの最新の完了した実行（BR-32） */
+/** 同じ評価セット・同じ文書の組で評価した、組み合わせごとの最新の完了した実行（BR-32） */
 export function latestRuns(questionSetId: number | null, corpusDigest: string): EvalRunRecord[] {
   return all<EvalRunRecord>(db.prepare(`SELECT * FROM eval_runs r WHERE status = '完了' AND question_set_id IS ? AND corpus_digest = ? AND run_id = (SELECT MAX(run_id) FROM eval_runs x
     WHERE x.pipeline_id = r.pipeline_id AND x.collection_id IS r.collection_id AND x.status = '完了' AND x.question_set_id IS r.question_set_id AND x.corpus_digest = r.corpus_digest)`)
@@ -601,12 +601,12 @@ export function latestRuns(questionSetId: number | null, corpusDigest: string): 
 export function countRunsOfSet(questionSetId: number): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM eval_runs WHERE question_set_id = ?').get(questionSetId) as { n: number }).n;
 }
-/** B-057 より前の評価の実行を、既定の質問セットで評価したものにする（FR-37） */
+/** B-057 より前の評価の実行を、既定の評価セットで評価したものにする（FR-37） */
 export function attachRunsToSet(questionSetId: number): void {
   db.prepare('UPDATE eval_runs SET question_set_id = ? WHERE question_set_id IS NULL').run(questionSetId);
 }
 
-// ===== 評価の質問セット（B-057） =====
+// ===== 評価セット（B-057） =====
 const toSet = (r: Row | undefined) => { const x = toCamel<Omit<QuestionSetRecord, 'autoDocs'> & { autoDocs: number }>(r); return x ? { ...x, autoDocs: !!x.autoDocs } as QuestionSetRecord : undefined; };
 const toQuestion = (r: Row) => { const x = toCamel<Omit<QuestionRecord, 'isBasic'> & { isBasic: number }>(r) as Omit<QuestionRecord, 'isBasic'> & { isBasic: number }; return { ...x, isBasic: !!x.isBasic } as QuestionRecord; };
 export function listQuestionSets(): QuestionSetRecord[] {
@@ -627,7 +627,7 @@ export function countQuestions(id: number): number {
 type NewQuestion = Omit<QuestionRecord, 'questionSetId' | 'seq'>;
 const insertQ = (id: number, seq: number, q: NewQuestion) => db.prepare(`INSERT INTO questions (question_set_id, seq, question_id, category, is_basic, question, points_json, evidence_json, note, k_check_json)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, seq, q.questionId, q.category, q.isBasic ? 1 : 0, q.question, q.pointsJson, q.evidenceJson, q.note, q.kCheckJson);
-/** 質問セットと質問を 1 つのトランザクションで入れる。版は同じ名前の最大 + 1 */
+/** 評価セットと質問を 1 つのトランザクションで入れる。版は同じ名前の最大 + 1 */
 export function insertQuestionSet(s: Omit<QuestionSetRecord, 'questionSetId' | 'version' | 'createdAt'>, qs: NewQuestion[]): QuestionSetRecord {
   return tx(() => {
     const id = ((db.prepare('SELECT MAX(question_set_id) AS m FROM question_sets').get() as { m: number | null }).m ?? 0) + 1;
@@ -659,7 +659,7 @@ export function setKCheck(id: number, questionId: string, json: string): void {
 export function deleteQuestion(id: number, questionId: string): void {
   db.prepare('DELETE FROM questions WHERE question_set_id = ? AND question_id = ?').run(id, questionId);
 }
-/** 評価の実行中・待ちの処理があるか（その質問セットを削除しない。BR-31） */
+/** 評価の実行中・待ちの処理があるか（その評価セットを削除しない。BR-31） */
 export function hasActiveEvalJobs(): boolean {
   return !!db.prepare("SELECT 1 FROM jobs WHERE kind = '評価' AND status IN ('待ち','実行中')").get();
 }

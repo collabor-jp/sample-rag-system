@@ -38,11 +38,16 @@ routes.delete('/custom-pipelines/:pipelineId', (req, res) => { S.deleteCustom(pa
 
 routes.get('/comparison', (req, res) => { res.json(S.comparisonView(req.query.keys, req.query.questionSetId)); });
 
-// 評価の質問セット（B-057）
+// 評価セット（B-057）
 routes.get('/question-sets', async (_req, res) => { res.json(await Q.listView()); });
 routes.post('/question-sets/import', async (req, res) => { res.status(201).json(await Q.importCsv(body(req).path)); });
 routes.post('/question-sets/generate', (req, res) => { res.status(202).json(Q.startGenerate(body(req))); });
 routes.get('/question-sets/:id', async (req, res) => { res.json(await Q.detailView(param(req, 'id'))); });
+routes.get('/question-sets/:id/export', (req, res) => {
+  const { fileName, body: csv } = Q.exportCsv(param(req, 'id'));
+  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`);
+  res.type('text/csv; charset=utf-8').send(csv);
+});
 routes.delete('/question-sets/:id', (req, res) => { Q.deleteSet(param(req, 'id')); res.status(204).end(); });
 routes.post('/question-sets/:id/versions', async (req, res) => { res.status(201).json(await Q.newVersion(param(req, 'id'))); });
 routes.post('/question-sets/:id/confirm', async (req, res) => { res.json(await Q.confirmSet(param(req, 'id'))); });

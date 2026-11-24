@@ -24,10 +24,10 @@
 - 業務ルール・状態と準備の判定・名称の解決・計算で求める値は `backend/src/store.ts` に集約する
 - SQL とトランザクションは `backend/src/db.ts` に集約する。SQL の値は必ずプレースホルダ（`?`）で渡し、文字列をつないで SQL を作らない。テーブル名を変えて使う FTS5・表のテーブル（`xl_NN`）は、`collections`・`xl_tables` にある名前だけを、決まった形（英小文字・数字・`_`）を確かめてから使う
 - B-09 で LLM が作った SELECT 文は、`routedSql.ts` で 1 つの SELECT 文であることを確かめ、読み取り専用の接続で実行する（`docs/security.md`「受け付ける入力」）
-- ファイルの取り込み・Markdown 変換・形式の検査は `backend/src/convert/*.ts` に、評価の質問セットの読み込みは `backend/src/eval.ts` に集約する
+- ファイルの取り込み・Markdown 変換・形式の検査は `backend/src/convert/*.ts` に、評価セットの読み込みは `backend/src/eval.ts` に集約する
 - `routes.ts` は URL と業務ロジックの対応、入力の形の検査、ステータスコードへの変換だけを行う
 - LLM・埋め込みは `backend/src/ai.ts` を通して呼ぶ（呼び出し回数・トークン数を数えるため、仮の AI に差し替えるため）。Chroma は `backend/src/vector.ts` を通す
-- 評価の質問セットの答え（正解の根拠・回答の要点）を、パイプラインのコードやプロンプトに書かない（BR-12）。質問の例（SC-02）は画面の定数として持つ
+- 評価セットの答え（正解の根拠・回答の要点）を、パイプラインのコードやプロンプトに書かない（BR-12）。質問の例（SC-02）は画面の定数として持つ
 - 画面は `frontend/src/api.ts` を通して API を呼ぶ。画面側で ID から名称を引かず、指標や差・いちばん良い値を計算しない
 - エラーの文言は `backend/src/messages.ts` にまとめる
 

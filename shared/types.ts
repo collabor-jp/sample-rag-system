@@ -41,7 +41,7 @@ export interface CustomPipelineSettings { collectionId: string; filter: CustomFi
 export interface CustomPipelineRecord extends CustomPipelineSettings { pipelineId: string; name: string; baseId: string; createdAt: string }
 export interface JobRecord {
   jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null;
-  /** 評価に使う質問セット（評価）。questionParamsJson は質問の作成の入力（GenerateInput の JSON） */
+  /** 評価に使う評価セット（評価）。questionParamsJson は質問の作成の入力（GenerateInput の JSON） */
   questionSetId: number | null; questionParamsJson: string | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
@@ -50,7 +50,7 @@ export type JobLogLevel = 'INFO' | 'WARN' | 'ERROR' | 'STACK';
 export interface JobLogRecord { jobId: number; seq: number; at: string; level: JobLogLevel; text: string }
 export interface EvalRunRecord {
   runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
-  /** B-057 より前の実行で、既定の質問セットを取り込めなかったときだけ NULL */
+  /** B-057 より前の実行で、既定の評価セットを取り込めなかったときだけ NULL */
   questionSetId: number | null;
   startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
   mrr: number | null; faithfulness: number | null; avgLatencySec: number | null; avgLlmCalls: number | null; avgTokens: number | null;
@@ -60,7 +60,7 @@ export interface EvalResultRecord {
   recall: number | null; reciprocalRank: number | null; faithfulness: number; latencySec: number; llmCalls: number; tokens: number;
   answer: string; sourcesJson: string;
 }
-/** 評価の質問セット（B-057）。名前と版の組で 1 件。確定したものは変えない（BR-31） */
+/** 評価セット（B-057）。名前と版の組で 1 件。確定したものは変えない（BR-31） */
 export type QuestionSetOrigin = 'csv' | 'llm';
 export type QuestionSetStatus = '下書き' | '確定';
 export interface QuestionSetRecord {
@@ -161,7 +161,7 @@ export interface QuestionSetRowView {
 export interface QuestionSetOption { questionSetId: number; label: string; checkCount: number }
 export interface QuestionSetListView {
   summary: { total: number; fixed: number; draft: number; check: number }; sets: QuestionSetRowView[];
-  /** 評価・比較で選べる質問セット（確定したもの） */
+  /** 評価・比較で選べる評価セット（確定したもの） */
   options: QuestionSetOption[];
 }
 export interface QuestionView {

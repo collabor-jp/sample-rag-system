@@ -1,11 +1,11 @@
 # 1. プロジェクト概要
 
-本プロジェクトは、総務課の備品管理担当が、社員からの備品の問い合わせに社内文書の根拠を添えて答えるための Web アプリ（備品管理 RAG）である。あわせて、このシステムを作り、改善する人が、パイプラインを評価の質問セットで評価して比べられるようにする。
+本プロジェクトは、総務課の備品管理担当が、社員からの備品の問い合わせに社内文書の根拠を添えて答えるための Web アプリ（備品管理 RAG）である。あわせて、このシステムを作り、改善する人が、パイプラインを評価セットで評価して比べられるようにする。
 ここには要点だけを書き、詳細は docs/PRD.md を正本とする。
 
 ## 目的
 
-備品管理担当が質問すると、社内文書の該当箇所を根拠に添えた答えがすぐに返り、その答えの確かさを、同じ評価の質問セット（既定は golden_set の 48 問。業務データの一部から作った質問セットも使える）で測りながらパイプラインを育てられるようにする。
+備品管理担当が質問すると、社内文書の該当箇所を根拠に添えた答えがすぐに返り、その答えの確かさを、同じ評価セット（既定は golden_set の 48 問。業務データの一部から作った評価セットも使える）で測りながらパイプラインを育てられるようにする。
 
 詳細：docs/PRD.md「背景と課題」「目的」
 
@@ -23,7 +23,7 @@
 - 業務ルールの判定はすべてバックエンドで行い、画面側には書かない
 - 回答は根拠の中身だけで作り、根拠に書かれていないことは「情報がありません」と答える。必ず根拠を添える（BR-01・BR-03）
 - 規程を正とし、今の版で答える。旧版は削除せずに残す。規程と現場の運用が食い違うときは規程で答え、違いも示す（BR-08・BR-09）
-- `data/corpus/` の文書と評価の質問セット（`data/eval/golden_set.csv`）は書き換えない。質問セットの答えを仕組みに埋め込まない。評価の記録は消さない（BR-05・BR-06・BR-12）
+- `data/corpus/` の文書と評価セット（`data/eval/golden_set.csv`）は書き換えない。評価セットの答えを仕組みに埋め込まない。評価の記録は消さない（BR-05・BR-06・BR-12）
 - 埋め込みのモデルが違うコレクション（モデル不一致）は使わない。処理（投入・作成・再計算・評価）は 1 件ずつ順に実行する（BR-02・BR-04）
 
 # 2. システム構成
@@ -34,7 +34,7 @@
 - バックエンド：Node.js + TypeScript（Express）、REST API（`/api/...`）、開発時の実行は `tsx watch`
 - ベクトルのデータベース：Chroma（`chromadb`。`127.0.0.1:8000`、データは `data/vectordb/`）
 - 埋め込み：OpenAI（`openai`。text-embedding-3-small）。LLM：Anthropic の Claude（`@anthropic-ai/sdk`。Haiku 5.5・Sonnet 5.5・Opus 5.5 を画面で切り替える）。テストは仮の AI（`AI_PROVIDER=fake`）
-- Markdown 変換：`mammoth`＋`turndown`（Word）・`exceljs`（Excel）・`jszip`＋`fast-xml-parser`（PowerPoint）・`unpdf`（PDF）。評価の質問セットは `csv-parse`、GraphRAG は `graphology`＋`graphology-communities-louvain`
+- Markdown 変換：`mammoth`＋`turndown`（Word）・`exceljs`（Excel）・`jszip`＋`fast-xml-parser`（PowerPoint）・`unpdf`（PDF）。評価セットは `csv-parse`、GraphRAG は `graphology`＋`graphology-communities-louvain`
 - データベース：SQLite3（`better-sqlite3`）。データは `data/rag.db` の 1 ファイル（画面イメージのデータ管理の表示に合わせた名前）
 - テスト：Playwright（`@playwright/test`）
 - 実行環境：担当の PC 1 台、Google Chrome 最新版（幅 1280px 以上）。バックエンド 3001（`127.0.0.1` で待ち受け）・フロントエンド 5173・Chroma 8000（`127.0.0.1` で待ち受け）
@@ -54,7 +54,7 @@
 ```
 equipment_inventory_rag/
 ├── backend/     # Express + TypeScript
-├── data/        # 文書（corpus/）・評価の質問セット（eval/）・Markdown 変換（converted/）・データベース（rag.db）・Chroma（vectordb/）
+├── data/        # 文書（corpus/）・評価セット（eval/）・Markdown 変換（converted/）・データベース（rag.db）・Chroma（vectordb/）
 ├── docs/        # 要件定義・設計・バックログ・質疑の記録 → 内訳は「要件定義書・設計書」
 ├── e2e/         # Playwright のテスト
 ├── frontend/    # React + TypeScript
@@ -233,7 +233,7 @@ equipment_inventory_rag/
 ## データ
 
 - データの正：`data/rag.db`（SQLite3）と `data/vectordb/`（Chroma）。2 つは対になっている。バックエンドは環境変数 `DB_PATH`・`CHROMA_URL` があればそれを使う
-- 文書は `data/corpus/`、評価の質問セットは `data/eval/golden_set.csv`（どちらも架空のサンプルで、読むだけ）。初めて起動すると、テーブルと既定のコレクションの記録（未作成）ができる。SC-06 で使うコレクションを［作成］し、SC-00 で読み込み元（初めは `data/corpus/` の「corpus」が入っている。`data/business/` の架空の業務用データセットも［フォルダーを追加］で足せる）の［登録］を押すと、文書が入る（どちらも実際の埋め込みを呼ぶので、費用がかかる）
+- 文書は `data/corpus/`、評価セットは `data/eval/golden_set.csv`（どちらも架空のサンプルで、読むだけ）。初めて起動すると、テーブルと既定のコレクションの記録（未作成）ができる。SC-06 で使うコレクションを［作成］し、SC-00 で読み込み元（初めは `data/corpus/` の「corpus」が入っている。`data/business/` の架空の業務用データセットも［フォルダーを追加］で足せる）の［登録］を押すと、文書が入る（どちらも実際の埋め込みを呼ぶので、費用がかかる）
 - 初期の状態に戻す：アプリを止めて `data/rag.db`・`data/vectordb/`・`data/converted/` を消し、起動し直す（評価の記録も消えるので、実行前に確認する）
 - 控え・引き継ぎ：控えの機能は持たない。必要なときは、アプリを止めてから `data/rag.db` と `data/vectordb/` を一緒に写す（docs/design-data-model.md「書き出し・控え・引き継ぎ」）
 

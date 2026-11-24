@@ -8,7 +8,7 @@ import { SourcePicker } from '../components/SourcePicker';
 import { Pill } from '../components/ui';
 import type { Ctx } from '../ctx';
 
-// 評価の質問セット（SC-03 のいちばん上。Main.dc.html の「評価の質問セット」のカード・明細・ダイアログ。B-057）
+// 評価セット（SC-03 のいちばん上。Main.dc.html の「評価セット（質問と想定回答）」のカード・明細・ダイアログ。B-057）
 
 const CATS: QuestionCategory[] = ['A 手順', 'B 条件・例外', 'C 版・時点', 'D 広さの違い', 'E 言い換え', 'F 表の読み取り',
   'G 番号・名前', 'H 表の条件検索', 'I 横断のまとめ', 'J 関係', 'K 未記載', 'L 食い違い'];
@@ -24,6 +24,20 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
   const [del, setDel] = useState<{ id: number; label: string; n: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const open = (id: number) => ctx.setNav({ questionSetOpen: id });
+  /** ダウンロードで保存する（FR-100。サーバーのフォルダーには書かない） */
+  const exportCsv = async (id: number, name: string, version: number, n: number) => {
+    try {
+      const res = await fetch(`/api/question-sets/${id}/export`);
+      if (!res.ok) { const b = (await res.json().catch(() => ({}))) as { error?: string }; throw new Error(b.error ?? `処理に失敗しました。（HTTP ${res.status}）`); }
+      const fileName = `${name}_v${version}.csv`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      ctx.ok(`評価セット「${name}」版 ${version}（${n} 問）を「${fileName}」にエクスポートしました（列は golden_set.csv と同じ）。`);
+    } catch (e) { ctx.err(e); }
+  };
   const newVersion = async (id: number) => {
     try { const d = await api.post<QuestionSetDetailView>(`/api/question-sets/${id}/versions`); ctx.ok(`「${d.label}」の下書きを作りました。もとの版と、その評価の記録は変わりません。`); reload(); open(d.questionSetId); } catch (e) { ctx.err(e); }
   };
@@ -37,9 +51,9 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
     <div className="card" style={{ display: 'flex', flexDirection: 'column' }} data-testid="qs-card">
       <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', borderBottom: '1px solid #DDD6CA' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>評価の質問セット</h2>
+          <h2 style={{ margin: 0, fontSize: 15 }}>評価セット（質問と想定回答）</h2>
           {s && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} data-testid="qs-summary">
-            <Pill cls="b-mute">質問セット<strong className="num" style={{ fontWeight: 700 }}>{s.total}</strong></Pill>
+            <Pill cls="b-mute">評価セット<strong className="num" style={{ fontWeight: 700 }}>{s.total}</strong></Pill>
             <Pill cls="b-ok">確定<strong className="num" style={{ fontWeight: 700 }}>{s.fixed}</strong></Pill>
             <Pill cls="b-warn">下書き<strong className="num" style={{ fontWeight: 700 }}>{s.draft}</strong></Pill>
             <Pill cls={s.check ? 'b-err' : 'b-mute'}>要確認の質問<strong className="num" style={{ fontWeight: 700 }}>{s.check}</strong></Pill>
@@ -47,15 +61,15 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
         </div>
         <div style={{ flex: '0 0 auto', display: 'flex', gap: 8 }}>
           <button type="button" className="btn btn-primary" onClick={() => setGen(true)} data-testid="qs-generate">質問を作る</button>
-          <button type="button" className="btn btn-primary" onClick={() => setCsv(true)} data-testid="qs-import">CSV を取り込む</button>
+          <button type="button" className="btn btn-primary" onClick={() => setCsv(true)} data-testid="qs-import">インポート</button>
         </div>
       </div>
       <p style={{ margin: 0, padding: '10px 16px', fontSize: 12, lineHeight: 1.6, color: '#5E554A', borderBottom: '1px solid #E9E3D9' }}>
-        データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで［質問を作る］か、［CSV を取り込む］で質問セットを作ります。評価は、登録した文書の全量で行います。評価に使えるのは「確定」の質問セットだけです。確定した質問セットは変えず、直すときは［新しい版にする］で下書きを作ります。「要確認」は、正解の根拠の文が、登録した文書の今の中身に見つからない質問で、残っていると評価・確定ができません。
+        データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで［質問を作る］か、［インポート］（CSV）で評価セットを作ります。インポートすると、評価セットの行が 1 つ増えます。評価は、登録した文書の全量で行います。評価に使えるのは「確定」の評価セットだけです。確定した評価セットは変えず、［編集］で次の版の下書きを作って直します。［エクスポート］で、評価セットを golden_set.csv と同じ列の CSV に書き出せます。「要確認」は、正解の根拠の文が、登録した文書の今の中身に見つからない質問で、残っていると評価・確定ができません。
       </p>
       <div className="tblbox">
         <table className="tbl">
-          <thead><tr><th>質問セット</th><th className="num">版</th><th>作り方</th><th>状態</th><th className="num">問題数</th><th>要確認</th><th className="num">評価</th><th>作成日時</th><th><span style={{ position: 'absolute', left: -9999 }}>操作</span></th></tr></thead>
+          <thead><tr><th>評価セット</th><th className="num">版</th><th>作り方</th><th>状態</th><th className="num">問題数</th><th>要確認</th><th className="num">評価</th><th>作成日時</th><th><span style={{ position: 'absolute', left: -9999 }}>操作</span></th></tr></thead>
           <tbody>
             {(list?.sets ?? []).map((r) => (
               <tr key={r.questionSetId} data-testid="qs-row" data-label={r.label}>
@@ -73,7 +87,8 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                   <div style={{ display: 'inline-flex', gap: 6 }}>
                     <button type="button" className="btn btn-sm" onClick={() => open(r.questionSetId)} aria-label={`${r.label} を開く`} data-testid="qs-open">開く</button>
-                    <button type="button" className="btn btn-sm" disabled={!r.canNewVersion} title={r.canNewVersion ? undefined : '下書きは、そのまま直せます'} onClick={() => { void newVersion(r.questionSetId); }} data-testid="qs-new-version">新しい版にする</button>
+                    <button type="button" className="btn btn-sm" disabled={!r.canNewVersion} title={r.canNewVersion ? '次の版の下書きを作って直します。この版と評価の記録は残ります' : '下書きは、そのまま直せます'} onClick={() => { void newVersion(r.questionSetId); }} data-testid="qs-new-version">編集</button>
+                    <button type="button" className="btn btn-sm" onClick={() => { void exportCsv(r.questionSetId, r.name, r.version, r.questionCount); }} aria-label={`${r.label} をエクスポート`} data-testid="qs-export">エクスポート</button>
                     <button type="button" className="btn btn-sm btn-danger" disabled={!r.canDelete} title={r.deleteReason ?? undefined}
                       onClick={() => setDel({ id: r.questionSetId, label: r.label, n: r.questionCount })} data-testid="qs-delete">削除</button>
                   </div>
@@ -85,8 +100,8 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
       </div>
       {gen && <GenerateDialog ctx={ctx} onClose={() => setGen(false)} onDone={() => { setGen(false); reload(); }} />}
       {csv && <SourcePicker kind="csv" onCancel={() => setCsv(false)}
-        onImported={(d) => { setCsv(false); ctx.ok(`CSV を、評価の質問セット「${d.label}」（${d.questionCount} 問・確定）として取り込みました。CSV のファイルは変えていません。`); reload(); }} />}
-      {del && <ConfirmDialog title="質問セットを削除しますか" body={`「${del.label}」（${del.n} 問）を削除します。まだ評価に使っていないので、評価の記録は消えません。取り込んだ CSV のファイルは消えません。`}
+        onImported={(d) => { setCsv(false); ctx.ok(`CSV を、評価セット「${d.label}」（${d.questionCount} 問・確定）としてインポートしました。CSV のファイルは変えていません。`); reload(); }} />}
+      {del && <ConfirmDialog title="評価セットを削除しますか" body={`「${del.label}」（${del.n} 問）を削除します。まだ評価に使っていないので、評価の記録は消えません。インポートした CSV のファイルは消えません。`}
         okLabel="削除する" busy={busy} onOk={() => { void remove(); }} onCancel={() => setDel(null)} />}
     </div>
   );
@@ -132,9 +147,9 @@ function GenerateDialog({ ctx, onClose, onDone }: { ctx: Ctx; onClose: () => voi
     <div style={overlay}>
       <div role="dialog" aria-modal="true" aria-labelledby="dlgqg" className="card" style={{ ...dialog, maxWidth: 760 }} data-testid="qs-generate-dialog">
         <h2 id="dlgqg" style={{ margin: 0, fontSize: 17 }}>質問を作る</h2>
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: '#5E554A' }}>登録した業務データの文書から、評価の質問セットの下書きを作ります（処理「質問の作成」）。どの文書から作るかと、質問の種類ごとの問題数は自動で決めます。できた下書きは、確かめて直してから［確定する］で評価に使えるようにします。</p>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: '#5E554A' }}>登録した業務データの文書から、評価セットの下書きを作ります（処理「質問の作成」）。どの文書から作るかと、質問の種類ごとの問題数は自動で決めます。できた下書きは、確かめて直してから［確定する］で評価に使えるようにします。</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label className="lbl" htmlFor="qg-name">質問セットの名前</label>
+          <label className="lbl" htmlFor="qg-name">評価セットの名前</label>
           <input id="qg-name" type="text" className="field" style={{ minHeight: 40 }} value={name} onChange={(e) => setName(e.target.value)} placeholder="例: 2026年度下期" data-testid="qg-name" />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -197,7 +212,7 @@ function GenerateDialog({ ctx, onClose, onDone }: { ctx: Ctx; onClose: () => voi
 
 interface EditState { questionId: string; category: QuestionCategory; question: string; points: string; evidence: string; note: string; isNew: boolean; orig: string }
 
-/** 質問セットの明細（FR-39） */
+/** 評価セットの明細（FR-39） */
 export function QuestionSetDetail({ ctx, id, onChanged }: { ctx: Ctx; id: number; onChanged: () => void }) {
   const [d, setD] = useState<QuestionSetDetailView | null>(null);
   const [edit, setEdit] = useState<EditState | null>(null);
@@ -244,7 +259,7 @@ export function QuestionSetDetail({ ctx, id, onChanged }: { ctx: Ctx; id: number
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-testid="qs-detail">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#5E554A' }}>
-        <button type="button" className="btn-link" onClick={close} data-testid="qs-back">パイプラインの評価</button><span aria-hidden="true">›</span><span>評価の質問セット</span><span aria-hidden="true">›</span><span>{d.label}</span>
+        <button type="button" className="btn-link" onClick={close} data-testid="qs-back">パイプラインの評価</button><span aria-hidden="true">›</span><span>評価セット（質問と想定回答）</span><span aria-hidden="true">›</span><span>{d.label}</span>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', alignItems: 'center' }}>
         <h2 style={{ margin: 0, fontSize: 20 }}>{d.name}</h2>
@@ -256,14 +271,14 @@ export function QuestionSetDetail({ ctx, id, onChanged }: { ctx: Ctx; id: number
           {d.canEdit && <>
             <button type="button" className="btn" onClick={() => { setEditErr(''); setEdit({ questionId: '', category: 'A 手順', question: '', points: '', evidence: '', note: '', isNew: true, orig: '' }); }} data-testid="qs-add">質問を足す</button>
             <button type="button" className="btn btn-primary" disabled={!d.canConfirm || busy} title={d.confirmReason ?? undefined}
-              onClick={() => { void act(() => api.post(`${base}/confirm`), (v) => `「${v.label}」を確定しました。評価の質問セットとして選べます。これからは変えられません。`); }} data-testid="qs-confirm">確定する</button>
+              onClick={() => { void act(() => api.post(`${base}/confirm`), (v) => `「${v.label}」を確定しました。評価セットとして選べます。これからは変えられません。`); }} data-testid="qs-confirm">確定する</button>
           </>}
-          {d.canNewVersion && <button type="button" className="btn btn-primary" onClick={() => { void act(() => api.post(`${base}/versions`), (v) => `「${v.label}」の下書きを作りました。もとの版と、その評価の記録は変わりません。`).then((v) => { if (v) ctx.setNav({ questionSetOpen: v.questionSetId }); }); }} data-testid="qs-detail-new-version">新しい版にする</button>}
+          {d.canNewVersion && <button type="button" className="btn btn-primary" onClick={() => { void act(() => api.post(`${base}/versions`), (v) => `「${v.label}」の下書きを作りました。もとの版と、その評価の記録は変わりません。`).then((v) => { if (v) ctx.setNav({ questionSetOpen: v.questionSetId }); }); }} data-testid="qs-detail-new-version">編集</button>}
         </div>
       </div>
       <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: '#433B32' }}>
         {d.canEdit ? '下書きです。質問・回答の要点・正解の根拠を確かめて直し、［確定する］を押します。確定すると評価に使えるようになり、それからは変えられません。'
-          : `確定した質問セットは変えられません（BR-31）。直すときは［新しい版にする］で、版 ${d.nextVersion} の下書きを作ります。この版と、この版で評価した記録は残ります。`}
+          : `確定した評価セットは変えられません（BR-31）。直すときは［編集］で、版 ${d.nextVersion} の下書きを作ります。この版と、この版で評価した記録は残ります。`}
       </p>
       {d.docs.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }} data-testid="qs-docs">
@@ -271,7 +286,7 @@ export function QuestionSetDetail({ ctx, id, onChanged }: { ctx: Ctx; id: number
           {d.docs.map((x) => <span key={x} className="badge b-mute mono">{x}</span>)}
         </div>
       )}
-      {d.checkCount > 0 && <p role="alert" style={alertStyle} data-testid="qs-check-alert">要確認の質問が {d.checkCount} 問あります。正解の根拠の文が、登録した文書の今の中身に見つからないか、答えがありそうな K 未記載の質問があります。{d.canEdit ? '［直す］で直すか、質問を消してください。要確認の質問が残っているあいだは確定できません。' : 'この版では評価できません。［新しい版にする］で直してください。'}</p>}
+      {d.checkCount > 0 && <p role="alert" style={alertStyle} data-testid="qs-check-alert">要確認の質問が {d.checkCount} 問あります。正解の根拠の文が、登録した文書の今の中身に見つからないか、答えがありそうな K 未記載の質問があります。{d.canEdit ? '［直す］で直すか、質問を消してください。要確認の質問が残っているあいだは確定できません。' : 'この版では評価できません。［編集］で直してください。'}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
         <span className="lbl" style={{ marginRight: 4 }}>質問の種類ごとの問題数</span>
         {d.categories.map((c) => <Pill key={c.category} cls={c.count ? 'b-info' : 'b-mute'}>{c.category} <strong className="num">{c.count}</strong></Pill>)}

@@ -27,7 +27,7 @@ function Grid() {
   );
 }
 
-/** SC-03 パイプラインの評価：評価の質問セット（B-057）・パイプラインの評価・パイプラインの評価項目毎の結果 */
+/** SC-03 パイプラインの評価：評価セット（B-057）・パイプラインの評価・パイプラインの評価項目毎の結果 */
 export function CompareScreen({ ctx }: { ctx: Ctx }) {
   const [cv, setCv] = useState<ComparisonView | null>(null);
   const [list, setList] = useState<QuestionSetListView | null>(null);
@@ -41,7 +41,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
   useEffect(() => { api.get<QuestionSetListView>('/api/question-sets').then(setList).catch(ctx.err); }, [ctx.tick, listTick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     api.get<ComparisonView>(`/api/comparison${qs({ keys: keys && keys.length ? keys.join(',') : undefined, questionSetId: qsId })}`).then(setCv).catch((e) => {
-      // 選んでいた質問セットを消したときは、既定のものに戻す
+      // 選んでいた評価セットを消したときは、既定のものに戻す
       if (qsId !== null) ctx.setNav({ questionSetId: null, compareKeys: null }); else ctx.err(e);
     });
   }, [keys ? keys.join(',') : '', qsId, ctx.tick, listTick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -78,7 +78,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
         </div>
         <div style={{ padding: '4px 20px 14px', display: 'flex', flexWrap: 'wrap', gap: '12px 24px', alignItems: 'flex-end', borderBottom: '1px solid #E9E3D9' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <label className="lbl" htmlFor="cmp-qs">評価の質問セット</label>
+            <label className="lbl" htmlFor="cmp-qs">評価セット（質問と想定回答）</label>
             <select id="cmp-qs" className="field" style={{ minHeight: 40, minWidth: 280 }} value={selQs?.questionSetId ?? ''} data-testid="cmp-qs"
               onChange={(e) => ctx.setNav({ questionSetId: Number(e.target.value), compareKeys: null })}>
               {options.map((o) => <option key={o.questionSetId} value={o.questionSetId}>{o.label}{o.checkCount ? `（要確認 ${o.checkCount}）` : ''}</option>)}
@@ -88,9 +88,9 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
             <span className="lbl">文書の組</span>
             <span style={{ fontSize: 14 }} data-testid="cmp-corpus">今の登録した文書 {cv?.corpus.docCount ?? 0} 件 <span className="mono" style={{ color: '#5E554A' }}>（指紋 {cv?.corpus.digest ?? '—'}）</span></span>
           </div>
-          <p style={{ margin: 0, flex: '1 1 320px', fontSize: 12, color: '#5E554A', lineHeight: 1.6 }}>この質問セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価項目毎の結果」も、この質問セットで比べます。文書を足したり入れ直したりした後は、評価し直すまで出ません。</p>
+          <p style={{ margin: 0, flex: '1 1 320px', fontSize: 12, color: '#5E554A', lineHeight: 1.6 }}>この評価セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価項目毎の結果」も、この評価セットで比べます。文書を足したり入れ直したりした後は、評価し直すまで出ません。</p>
         </div>
-        {all.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }} data-testid="compare-empty">この質問セットと今の文書の組で評価したパイプラインは、まだありません。</p>}
+        {all.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }} data-testid="compare-empty">この評価セットと今の文書の組で評価したパイプラインは、まだありません。</p>}
         {evView === 'table' && all.length > 0 && (
           <div className="tblbox">
             <table className="tbl">
@@ -146,7 +146,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
           <Segment label="表示" items={[['table', '表'], ['chart', 'グラフ']]} value={cmpView} onChange={setCmpView} testId="cmp-view" />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="lbl">比べるパイプライン（最大 6 つ。<span data-testid="cmp-count">{selectedKeys.length}</span> 件を選択中。質問セット「{selQs?.label ?? '—'}」の結果）</span>
+          <span className="lbl">比べるパイプライン（最大 6 つ。<span data-testid="cmp-count">{selectedKeys.length}</span> 件を選択中。評価セット「{selQs?.label ?? '—'}」の結果）</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {all.map((r) => {
               const k = keyOf(r); const idx = selectedKeys.indexOf(k); const on = idx >= 0;
@@ -201,7 +201,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
                 {cv.chart.map((g) => { const [l, n] = g.category.split(' '); return <div key={g.category} style={{ textAlign: 'center', fontSize: 11, lineHeight: 1.35, color: '#433B32', padding: '0 2px' }}><strong>{l}</strong><br /><span style={{ color: '#5E554A' }}>{n}</span></div>; })}
               </div>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>golden_set では各質問の種類が 4 問なので、正答率は 0・25・50・75・100% のどれかになります。質問セットによって、質問の種類ごとの問題数は違います。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>golden_set では各質問の種類が 4 問なので、正答率は 0・25・50・75・100% のどれかになります。評価セットによって、質問の種類ごとの問題数は違います。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
           </div>
         )}
       </div>

@@ -206,7 +206,7 @@ export function fsView(raw: unknown, kind?: unknown): FsListView {
   const root = resolveUnderRoot(CONFIG.browseRoot) as string;
   const parent = dir === root ? null : path.dirname(dir);
   if (kind !== 'csv') return { path: dir, parent, ...listFolder(dir) };
-  // 評価の質問セットの CSV を取り込むとき（FR-36）は、CSV だけを出す
+  // 評価セットの CSV をインポートするとき（FR-36）は、CSV だけを出す
   const csvIn = (d: string) => { try { return fs.readdirSync(d).filter((n) => /\.csv$/i.test(n) && !n.startsWith('.') && !isSymlink(path.join(d, n)) && fs.statSync(path.join(d, n)).isFile()).sort((a, b) => a.localeCompare(b, 'ja')); } catch { return []; } };
   const { dirs } = listFolder(dir);
   return { path: dir, parent, dirs: dirs.map((d) => ({ ...d, fileCount: csvIn(d.path).length })), files: csvIn(dir).map((n) => ({ name: n, path: path.join(dir, n), docType: 'csv' as const })) };
@@ -246,12 +246,12 @@ export async function removeSource(rawId: string): Promise<{ removedDocs: number
 }
 
 // ===== パイプライン =====
-/** パイプラインの表の正答率：既定の質問セット（確定したもののうち最初）で評価した最新の実行 */
+/** パイプラインの表の正答率：既定の評価セット（確定したもののうち最初）で評価した最新の実行 */
 const latestRun = (k: PipelineKey): EvalRunRecord | undefined => { const qs = defaultSet()?.questionSetId ?? null; return D.runsOf(k.pipelineId, k.collectionId).find((r) => r.questionSetId === qs); };
-/** 比べる実行：同じ質問セット・今の文書の組で評価した最新の実行（BR-32） */
+/** 比べる実行：同じ評価セット・今の文書の組で評価した最新の実行（BR-32） */
 const latestComparable = (k: PipelineKey, qs: number | null, digest: string): EvalRunRecord | undefined =>
   D.runsOf(k.pipelineId, k.collectionId).find((r) => r.questionSetId === qs && r.corpusDigest === digest);
-/** 評価・比較で使う質問セット（省いたときは既定のもの）。確定していないものは選べない */
+/** 評価・比較で使う評価セット（省いたときは既定のもの）。確定していないものは選べない */
 function pickSet(raw: unknown) {
   if (raw === undefined || raw === null || raw === '') return defaultSet();
   const s = D.getQuestionSet(Number(raw));
@@ -718,8 +718,8 @@ const SQLITE_DESC: Record<string, [string, string]> = {
   job_logs: ['処理', '処理ごとのログ（受付・段階・結果・エラーとスタックトレース。FR-73）。質問・回答・チャンクの本文と API キーは入れない（BR-16）。'],
   eval_runs: ['評価', '評価の実行と、その集計（BR-05）。'],
   eval_results: ['評価', '質問ごとの結果（回答・根拠・採点の理由）。'],
-  question_sets: ['評価', '評価の質問セット。名前と版の組で 1 件。作り方（csv／llm）・状態（下書き／確定）・使った文書を持つ。確定したものは変えない（BR-31）。'],
-  questions: ['評価', '評価の質問セットの質問。質問の種類・質問・回答の要点・正解の根拠・基礎の問・K 未記載の確認。検索と回答の処理からは読まない（BR-12）。'],
+  question_sets: ['評価', '評価セット。名前と版の組で 1 件。作り方（csv／llm）・状態（下書き／確定）・使った文書を持つ。確定したものは変えない（BR-31）。'],
+  questions: ['評価', '評価セットの質問。質問の種類・質問・回答の要点・正解の根拠・基礎の問・K 未記載の確認。検索と回答の処理からは読まない（BR-12）。'],
   settings: ['設定', '使用中のパイプラインと LLM のモデル。'],
   xl_tables: ['検索用', 'Excel の表を読み込んだテーブルの台帳（B-09）。'],
   graph_entities: ['検索用', 'エンティティ（B-11）。'],
@@ -728,7 +728,7 @@ const SQLITE_DESC: Record<string, [string, string]> = {
 };
 const SQLITE_GROUPS = ['文書', '文書ストア', 'コレクションの記録', '処理', '評価', '設定', '検索用'];
 const FILE_ITEMS = () => [
-  { kind: '文書', name: '読み込み元' }, { kind: '評価の質問セット', name: evalFileName() }, { kind: 'Markdown 変換した文書', name: 'converted/' },
+  { kind: '文書', name: '読み込み元' }, { kind: '評価セット', name: evalFileName() }, { kind: 'Markdown 変換した文書', name: 'converted/' },
 ];
 const listDir = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.')) : []);
 /** converted/ の Markdown（B-056 からは converted/〈フォルダー名〉/ の下） */
@@ -763,7 +763,7 @@ export function storeTree(): StoreTreeView {
   const chroma = orderedCollections().filter(hasVectors).map((c) => ({ kind: 'コレクション', name: c.collectionId, rows: c.builtAt ? D.countNodes(c.collectionId) : null, disabled: !c.builtAt }));
   return {
     stores: [
-      { store: 'ファイル', path: 'data/', groups: group('ファイル', files, ['文書', '評価の質問セット', 'Markdown 変換した文書']) },
+      { store: 'ファイル', path: 'data/', groups: group('ファイル', files, ['文書', '評価セット', 'Markdown 変換した文書']) },
       { store: 'SQLite3', path: 'data/rag.db', groups: group('SQLite3', sqliteItems(), SQLITE_GROUPS) },
       { store: 'Chroma', path: 'data/vectordb/', groups: group('Chroma', chroma, ['コレクション']) },
       { store: '環境変数', path: '.env', groups: [{ label: '接続の設定', items: [{ store: '環境変数', kind: '接続の設定', name: '.env', rows: envRows().length, disabled: false }] }] },
@@ -786,7 +786,7 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
     }
     if (name === evalFileName()) {
       const qs = csvQuestionList();
-      return { ...base, kind: '評価の質問セット', rows: qs.length, description: '初めて起動したときに「golden_set」版 1 として取り込んだ CSV（FR-37）。評価に使うのはデータベースの質問セット（question_sets・questions）。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。',
+      return { ...base, kind: '評価セット', rows: qs.length, description: '初めて起動したときに「golden_set」版 1 としてインポートした CSV（FR-37）。評価に使うのはデータベースの評価セット（question_sets・questions）。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。',
         columns: ['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問'], data: qs.map((q) => [q.id, q.category, q.isBasic ? 'はい' : 'いいえ', cut(q.question)]) };
     }
     if (name === 'converted/') {

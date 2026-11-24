@@ -14,7 +14,7 @@ import { docPath, scanDocuments, type ScannedDoc } from './ingest.js';
 import { enqueue } from './jobs.js';
 import { MSG } from './messages.js';
 
-// 評価の質問セット（B-057）。質問セットの答え（正解の根拠・回答の要点）を読むのは、このファイルと eval.ts だけ（BR-12）
+// 評価セット（B-057）。評価セットの答え（正解の根拠・回答の要点）を読むのは、このファイルと eval.ts だけ（BR-12）
 
 export const CATEGORIES: QuestionCategory[] = ['A 手順', 'B 条件・例外', 'C 版・時点', 'D 広さの違い', 'E 言い換え', 'F 表の読み取り',
   'G 番号・名前', 'H 表の条件検索', 'I 横断のまとめ', 'J 関係', 'K 未記載', 'L 食い違い'];
@@ -24,7 +24,7 @@ const isPair = (c: QuestionCategory) => ['I 横断のまとめ', 'J 関係', 'L 
 /** 既定の読み込み元（FR-09）。自動で選ぶ文書からは外す（質問は業務データから作る） */
 const DEFAULT_SOURCE_FOLDER = 'corpus';
 
-/** 既定の質問セットの CSV（環境変数 EVAL_PATH。既定は data/eval/golden_set.csv） */
+/** 既定の評価セットの CSV（環境変数 EVAL_PATH。既定は data/eval/golden_set.csv） */
 export const EVAL_PATH = path.resolve(process.env.EVAL_PATH ?? path.join(ROOT, 'data/eval/golden_set.csv'));
 export const evalFileName = () => `eval/${path.basename(EVAL_PATH)}`;
 
@@ -89,7 +89,7 @@ export function ensureDefaultQuestionSet(): void {
   if (!D.questionSetsTableIsNew || D.listQuestionSets().length || !fs.existsSync(EVAL_PATH)) return;
   const { questions, problems } = parseQuestionCsv(fs.readFileSync(EVAL_PATH, 'utf8'));
   if (problems.length) {
-    console.warn(`[question-sets] 既定の質問セットを取り込めませんでした（問題 ${problems.length} 件）`);
+    console.warn(`[question-sets] 既定の評価セットを取り込めませんでした（問題 ${problems.length} 件）`);
     return;
   }
   const set = D.insertQuestionSet({
@@ -107,6 +107,20 @@ export async function importCsv(raw: unknown): Promise<QuestionSetDetailView> {
   if (problems.length) throw ruleViolation(MSG.E61(problems.slice(0, 10).join('／') + (problems.length > 10 ? `ほか ${problems.length - 10} 件` : '')));
   const set = D.insertQuestionSet({ name: path.basename(real).replace(/\.csv$/i, ''), origin: 'csv', status: '確定', source: real, docsJson: '[]', autoDocs: false }, questions);
   return detailView(set.questionSetId);
+}
+
+/** CSV の 1 つの欄（, " 改行を含むときは引用符で囲む） */
+const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+
+/** 評価セットを golden_set.csv と同じ列の CSV にする（FR-100）。ファイルには書かず、ダウンロードの中身だけを返す */
+export function exportCsv(rawId: unknown): { fileName: string; body: string } {
+  const s = getSet(rawId);
+  const rows = D.questionsOf(s.questionSetId).map((q) => [
+    q.questionId, q.category, q.isBasic ? 'はい' : 'いいえ', q.question,
+    evidenceOf(q).map((e) => `${e.docId}#${e.quote}`).join(' | '), (JSON.parse(q.pointsJson) as string[]).join(' | '), q.note,
+  ]);
+  const body = '\uFEFF' + [HEADER, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return { fileName: `${s.name}_v${s.version}.csv`, body };
 }
 
 // ===== 登録した文書の今の中身（BR-33） =====
@@ -149,7 +163,7 @@ async function checkReasons(qs: QuestionRecord[], docs = registeredDocs()): Prom
   return out;
 }
 
-/** 評価を受け付ける前に確かめる（BR-31・BR-33）。評価に使う質問セットを返す */
+/** 評価を受け付ける前に確かめる（BR-31・BR-33）。評価に使う評価セットを返す */
 export async function setForEvaluation(raw: unknown): Promise<QuestionSetRecord> {
   const set = raw === undefined || raw === null || raw === '' ? defaultSet() : getSet(raw);
   if (!set) throw notFound();
@@ -159,7 +173,7 @@ export async function setForEvaluation(raw: unknown): Promise<QuestionSetRecord>
   return set;
 }
 
-/** 質問セットを省いたときに使うもの：確定したもののうち、いちばん先に作ったもの */
+/** 評価セットを省いたときに使うもの：確定したもののうち、いちばん先に作ったもの */
 export const defaultSet = (): QuestionSetRecord | undefined => D.listQuestionSets().find((s) => s.status === '確定');
 function getSet(raw: unknown): QuestionSetRecord {
   const id = Number(raw);
@@ -298,7 +312,7 @@ export async function confirmSet(rawId: unknown): Promise<QuestionSetDetailView>
   return detailView(s.questionSetId);
 }
 
-/** 確定した質問セットを写して、版を 1 つ上げた下書きを作る（もとの版は変えない。BR-31） */
+/** 確定した評価セットを写して、版を 1 つ上げた下書きを作る（もとの版は変えない。BR-31） */
 export async function newVersion(rawId: unknown): Promise<QuestionSetDetailView> {
   const s = getSet(rawId);
   if (s.status !== '確定') throw ruleViolation(MSG.E57);
@@ -363,7 +377,7 @@ async function kSearch(question: string, meter?: Meter): Promise<KCheck> {
   if (!top.length) return { state: 'none' };
   const r = parseJson<{ found?: boolean; index?: number; text?: string }>(await complete({
     task: 'kcheck', meter, maxTokens: 512,
-    system: 'あなたは評価の質問セットの確認係です。質問への答えが、次の段落のどれかに書かれているかを判定し、JSON だけで返してください。{"found": true または false, "index": 答えのある段落の番号, "text": "答えになっている文（段落からそのまま抜き出す）"}',
+    system: 'あなたは評価セットの確認係です。質問への答えが、次の段落のどれかに書かれているかを判定し、JSON だけで返してください。{"found": true または false, "index": 答えのある段落の番号, "text": "答えになっている文（段落からそのまま抜き出す）"}',
     user: `# 質問\n${question}\n\n# 段落\n${top.map((p, i) => `[${i + 1}] ${p.docId}\n${p.text}`).join('\n\n')}`,
   }), {});
   const hit = r.found && Number.isInteger(r.index) ? top[(r.index as number) - 1] : undefined;
@@ -425,7 +439,7 @@ export async function runGenerate(paramsJson: string, progress: (done: number, t
     const list = await Promise.all(pool.map(async (d) => `- ${d.record.docId}：${headingsOf((await docText(d)).text).join(' / ') || d.record.title}`));
     const r = parseJson<{ plan?: Record<string, unknown> }>(await complete({
       task: 'qplan', meter, maxTokens: 4096,
-      system: '評価の質問セットを作るために、質問の種類ごとに、質問 1 問あたり 1〜2 本の文書を選んでください（I 横断のまとめ・J 関係・L 食い違いは 2 本。C 版・時点は版が複数ある文書、F・H は表のある文書、L は規程と現場の運用メモの組を優先）。文書の ID は一覧のとおりに書き、JSON だけで返してください。{"plan": {"A 手順": [["文書の ID"], ["文書の ID"]], ...}}',
+      system: '評価セットを作るために、質問の種類ごとに、質問 1 問あたり 1〜2 本の文書を選んでください（I 横断のまとめ・J 関係・L 食い違いは 2 本。C 版・時点は版が複数ある文書、F・H は表のある文書、L は規程と現場の運用メモの組を優先）。文書の ID は一覧のとおりに書き、JSON だけで返してください。{"plan": {"A 手順": [["文書の ID"], ["文書の ID"]], ...}}',
       user: `# 問題数\n${cats.map((c) => `${c}：${params.counts[c]}`).join('\n')}\n\n# 文書\n${list.join('\n')}`,
     }), {});
     for (const c of cats) {
@@ -483,5 +497,5 @@ export async function runGenerate(paramsJson: string, progress: (done: number, t
     name: params.name, origin: 'llm', status: '下書き', source: `${params.auto ? '自動で選んだ文書' : '選んだ文書'} ${used.length} 本から作成`,
     docsJson: JSON.stringify(used), autoDocs: params.auto,
   }, out);
-  log(`下書きの質問セット「${labelOf(set)}」 ${out.length} 問・文書 ${used.length} 本`);
+  log(`下書きの評価セット「${labelOf(set)}」 ${out.length} 問・文書 ${used.length} 本`);
 }

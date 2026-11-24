@@ -338,7 +338,7 @@ test('AC-21 存在しないパイプライン・コレクション・文書・�
   }
 });
 
-test('AC-12 golden_set.csv を読むのは questionSets.ts だけで、質問セットの表は評価・質問セットの処理だけが参照し、pipelines/ は参照しない', async () => {
+test('AC-12 golden_set.csv を読むのは questionSets.ts だけで、評価セットの表は評価・評価セットの処理だけが参照し、pipelines/ は参照しない', async () => {
   const files: { rel: string; text: string }[] = [];
   const walk = (dir: string) => {
     for (const f of fs.readdirSync(dir)) {
@@ -563,7 +563,7 @@ test('AC-63 チャンク約 2,000 件・評価の実行 50 回のデータで、
   await waitIdle(api);
 });
 
-test('AC-06 投入・削除・評価の前後で、文書と評価の質問セットの内容が変わらない', async () => {
+test('AC-06 投入・削除・評価の前後で、文書と評価セットの内容が変わらない', async () => {
   expect(hashDir(MAIN.corpus)).toEqual(corpusHashes);
   expect(hashDir(path.dirname(MAIN.evalPath))['golden_set.csv']).toBe(evalHash);
   // data/ 本体とも一致する
