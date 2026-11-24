@@ -1558,7 +1558,7 @@ class Component extends DCLogic {
       question: '', result: null, unknown: false, onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
-      conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
+      conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
       qsets: QSETS0(), qsSel: 'golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', docVer: 0
     };
   }
@@ -1939,7 +1939,7 @@ class Component extends DCLogic {
         var list = s.sources.concat([src]).sort(function (a, b) { return a.path < b.path ? -1 : 1; });
         var n = srcDocs(src).length;
         var op = Object.assign({}, s.openSrc); op[src.path] = true;
-        self.setState({ sources: list, openSrc: op, picker: null, status: '「' + (src.kind === 'folder' ? src.name : src.folder + '/' + src.name) + '」を読み込み元に追加しました（文書 ' + n + ' 件・未登録）。［登録］で投入します。' });
+        self.setState({ sources: list, openSrc: op, picker: null, lastDir: src.kind === 'folder' && p.path !== HOME ? p.path.slice(0, p.path.lastIndexOf('/')) : p.path, status: '「' + (src.kind === 'folder' ? src.name : src.folder + '/' + src.name) + '」を読み込み元に追加しました（文書 ' + n + ' 件・未登録）。［登録］で投入します。' });
       };
       var nFiles = ls.files.length;
       return { on: true, entries: entries, empty: !entries.length, path: p.path, atHome: p.path === HOME, err: p.err,
@@ -2286,8 +2286,8 @@ class Component extends DCLogic {
       mismatchOn: mm,
       docSummary: docSummary, docRows: docRows, collOptions: collOptions, docColl: s.docColl,
       srcRows: srcRows, hasSources: srcRows.length > 0, noSources: srcRows.length === 0,
-      addFolder: function () { self.setState({ picker: { mode: 'folder', path: BASE, sel: '', err: '' } }); },
-      addFile: function () { self.setState({ picker: { mode: 'file', path: BASE, sel: '', err: '' } }); },
+      addFolder: function () { self.setState({ picker: { mode: 'folder', path: self.state.lastDir || HOME, sel: '', err: '' } }); },
+      addFile: function () { self.setState({ picker: { mode: 'file', path: self.state.lastDir || HOME, sel: '', err: '' } }); },
       showPicker: pkv.on, pkTitle: pkv.title, pkHint: pkv.hint, pkPath: pkv.path, pkAtHome: pkv.atHome, pkEntries: pkv.entries, pkEmpty: pkv.empty,
       pkHasErr: !!pkv.err, pkErr: pkv.err, pkSelText: pkv.selText, pkOkLabel: pkv.okLabel, pkCannotOk: pkv.cannotOk, pkOk: pkv.ok, pkUp: pkv.up,
       pkCancel: function () { self.setState({ picker: null }); },

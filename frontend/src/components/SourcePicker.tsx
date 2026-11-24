@@ -3,6 +3,9 @@ import type { DocumentSourceView, FsListView, QuestionSetDetailView, SourceKind 
 import { api, ApiError } from '../api';
 import { Pill } from './ui';
 
+/** 読み込み元の追加のダイアログを次に開く場所（前に追加したものの 1 つ上。B-059）。画面の中だけで覚え、ページを読み込み直すとホームフォルダーに戻る */
+let lastDir: string | null = null;
+
 /**
  * 読み込み元を追加するダイアログ（B-056）と、評価の質問セットの CSV を取り込むダイアログ（kind が csv。B-057）。
  * ブラウザのファイルの選択ではパスが渡らないので、PC のフォルダーはバックエンドがたどって返す（GET /api/fs）
@@ -17,7 +20,7 @@ export function SourcePicker({ kind, onAdded, onImported, onCancel }: {
   const isFolder = kind === 'folder';
   const isCsv = kind === 'csv';
 
-  const go = async (path?: string) => {
+  const go = async (path?: string): Promise<boolean> => {
     try {
       const q = new URLSearchParams();
       if (path) q.set('path', path);
@@ -25,9 +28,11 @@ export function SourcePicker({ kind, onAdded, onImported, onCancel }: {
       setView(await api.get<FsListView>(`/api/fs${q.toString() ? `?${q.toString()}` : ''}`));
       setSel(null);
       setErr('');
-    } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); }
+      return true;
+    } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); return false; }
   };
-  useEffect(() => { void go(); }, []);
+  // 前の場所が消えていたら、ホームフォルダーから開く
+  useEffect(() => { void (async () => { if (isCsv || !lastDir || !(await go(lastDir))) await go(); })(); }, []);
 
   const ok = async () => {
     const path = isFolder ? view?.path : sel;
@@ -35,7 +40,11 @@ export function SourcePicker({ kind, onAdded, onImported, onCancel }: {
     setBusy(true);
     try {
       if (isCsv) onImported?.(await api.post<QuestionSetDetailView>('/api/question-sets/import', { path }));
-      else onAdded?.(await api.post<DocumentSourceView>('/api/sources', { kind, path }));
+      else {
+        const src = await api.post<DocumentSourceView>('/api/sources', { kind, path });
+        lastDir = isFolder ? (view?.parent ?? view?.path ?? null) : (view?.path ?? null);
+        onAdded?.(src);
+      }
     } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); } finally { setBusy(false); }
   };
 

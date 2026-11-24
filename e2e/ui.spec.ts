@@ -99,7 +99,7 @@ test('AC-26 ［削除する］でチャンクが消えて「未登録」にな�
   await expect(footer(page)).toHaveCount(1);
 });
 
-test('AC-92 追加のダイアログでフォルダーを開いて追加すると、その下の文書が未登録で出る／AC-97 ［解除する］で一覧から外れる', async ({ page }) => {
+test('AC-92 追加のダイアログでフォルダーを開いて追加すると、その下の文書が未登録で出る／AC-107 次は前の場所の 1 つ上から開く／AC-97 ［解除する］で一覧から外れる', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('add-folder').click();
   const dlg = page.getByTestId('source-picker');
@@ -116,12 +116,22 @@ test('AC-92 追加のダイアログでフォルダーを開いて追加する�
   await expect(src.getByTestId('source-toggle')).toHaveAttribute('aria-expanded', 'true');
   await expect(src).toContainText('未登録 8');
   await expect(src.getByTestId('source-ingest')).toBeEnabled();
+  // AC-107：次に開くと、前に追加したフォルダーの親のフォルダーから表示される
   // 同じフォルダーをもう一度追加しようとすると、ダイアログの中にエラーが出る
   await page.getByTestId('add-folder').click();
-  await dlg.locator('[data-testid="picker-dir"][data-name="docs"]').click();
+  await expect(page.getByTestId('picker-path')).toHaveText(/[\\/]docs$/);
+  await expect(page.getByTestId('picker-up')).toBeEnabled();
   await dlg.locator('[data-testid="picker-dir"][data-name="05_お知らせ"]').click();
   await page.getByTestId('picker-ok').click();
   await expect(page.getByTestId('picker-error')).toHaveText('「05_お知らせ」は、すでに読み込み元に入っています。');
+  await page.getByTestId('picker-cancel').click();
+  // AC-107：［ファイルを追加］も同じ場所から開き、ページを読み込み直すとホームフォルダーから開く
+  await page.getByTestId('add-file').click();
+  await expect(page.getByTestId('picker-path')).toHaveText(/[\\/]docs$/);
+  await page.getByTestId('picker-cancel').click();
+  await page.reload();
+  await page.getByTestId('add-folder').click();
+  await expect(page.getByTestId('picker-up')).toBeDisabled();
   await page.getByTestId('picker-cancel').click();
   // 解除
   await src.getByTestId('source-remove').click();
