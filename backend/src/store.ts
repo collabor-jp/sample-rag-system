@@ -143,19 +143,19 @@ export function documentsView(): DocumentListView {
   const docs = scanCorpus().sort((a, b) => TYPE_ORDER.indexOf(a.record.docType) - TYPE_ORDER.indexOf(b.record.docType) || a.record.docId.localeCompare(b.record.docId, 'ja'));
   return {
     summary: {
-      total: docs.length, registered: docs.filter((d) => d.status === '登録済み').length,
-      stale: docs.filter((d) => d.status === '要再登録').length, unregistered: docs.filter((d) => d.status === '未登録').length,
+      total: docs.length, registered: docs.filter((d) => d.status === '利用中').length,
+      stale: docs.filter((d) => d.status === '利用中（要再登録）').length, unregistered: docs.filter((d) => d.status === '未登録').length,
     },
     documents: docs.map(docView),
   };
 }
 
 export function startIngest(): JobAccepted {
-  const targets = scanCorpus().filter((s) => s.status !== '登録済み');
+  const targets = scanCorpus().filter((s) => s.status !== '利用中');
   if (!targets.length) throw ruleViolation(MSG.E11);
   const bad = D.listCollections().find(isMismatch);
   if (bad) throw ruleViolation(mismatchMsg(bad));
-  const target = targets.length === 1 ? targets[0].record.docId.replace(/^corpus\//, '') : `未登録・要再登録の文書（${targets.length} 件）`;
+  const target = targets.length === 1 ? targets[0].record.docId.replace(/^corpus\//, '') : `未登録・利用中（要再登録）の文書（${targets.length} 件）`;
   return { jobId: enqueue('投入', target, null, null, targets.length, 'POST /api/documents/ingest').jobId };
 }
 

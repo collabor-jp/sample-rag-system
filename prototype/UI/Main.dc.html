@@ -1146,7 +1146,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     var docs = {};
-    DOCS0.forEach(function (d) { docs[d[0]] = { status: d[0] === 'よくある問い合わせと回答.txt' ? '要再登録' : '登録済み', on: true, at: d[1] === 'txt' ? '2026-10-26 10:06' : '2026-10-30 09:12' }; });
+    DOCS0.forEach(function (d) { docs[d[0]] = { status: d[0] === 'よくある問い合わせと回答.txt' ? '利用中（要再登録）' : '利用中', on: true, at: d[1] === 'txt' ? '2026-10-26 10:06' : '2026-10-30 09:12' }; });
     this.nextJob = 27;
     this.done = {};
     this.state = {
@@ -1207,9 +1207,9 @@ class Component extends DCLogic {
   }
   ingestDocs(names) {
     var self = this;
-    this.addJob('投入', names.length === 1 ? names[0] : '未登録・要再登録の文書（' + names.length + ' 件）', '', names.length * 7, 1, function () {
+    this.addJob('投入', names.length === 1 ? names[0] : '未登録・利用中（要再登録）の文書（' + names.length + ' 件）', '', names.length * 7, 1, function () {
       var docs = Object.assign({}, self.state.docs);
-      names.forEach(function (n) { docs[n] = { status: '登録済み', on: true, at: stamp().slice(0, 16) }; });
+      names.forEach(function (n) { docs[n] = { status: '利用中', on: true, at: stamp().slice(0, 16) }; });
       return { docs: docs, status: '投入が完了しました（' + names.length + ' 件 × すべてのコレクション）。' };
     });
   }
@@ -1278,14 +1278,14 @@ class Component extends DCLogic {
     // ---- docs & collections
     var collCount = {};
     COLLS.forEach(function (c) { collCount[c.id] = 0; });
-    var counts = { '登録済み': 0, '要再登録': 0, '未登録': 0 };
+    var counts = { '利用中': 0, '利用中（要再登録）': 0, '未登録': 0 };
     var docRows = DOCS0.map(function (d) {
       var x = s.docs[d[0]];
       counts[x.status]++;
       if (x.on) COLLS.forEach(function (c) { if (self.collMade(c.id)) collCount[c.id] += countIn(d, c.id); });
       return {
         name: d[0], fmt: d[1], status: x.status,
-        badgeCls: { '登録済み': 'badge b-ok', '要再登録': 'badge b-warn', '未登録': 'badge b-info' }[x.status],
+        badgeCls: { '利用中': 'badge b-ok', '利用中（要再登録）': 'badge b-warn', '未登録': 'badge b-info' }[x.status],
         parse: d[1] === 'txt' ? '不要' : '変換済み', parseCls: d[1] === 'txt' ? 'badge b-mute' : 'badge b-ok',
         count: x.on ? (countIn(d, s.docColl) || '—（対象外）') : '—', at: x.at || '—', cannotDelete: x.status === '未登録',
         reingestLabel: d[0] + ' を再投入', deleteLabel: d[0] + ' を削除',
@@ -1293,7 +1293,7 @@ class Component extends DCLogic {
         askDelete: function () { self.setState({ deleteTarget: d[0] }); }
       };
     });
-    var docSummary = [{ label: '文書', value: DOCS0.length }, { label: '登録済み', value: counts['登録済み'] }, { label: '要再登録', value: counts['要再登録'] }, { label: '未登録', value: counts['未登録'] }];
+    var docSummary = [{ label: '文書', value: DOCS0.length }, { label: '利用中', value: counts['利用中'] }, { label: '利用中（要再登録）', value: counts['利用中（要再登録）'] }, { label: '未登録', value: counts['未登録'] }];
     var chunkCols = [];
     VEC_COLLS.forEach(function (c) { if (!self.collMade(c)) return; chunkCols.push(c); var f = COLL_DEFS[c] && COLL_DEFS[c].fts; if (f && f !== 'pc' && self.collMade(f)) chunkCols.push(f); if (c === 'pc_child' && self.collMade('pc_parent')) chunkCols.push('pc_parent'); });
     var collOptions = VEC_COLLS.map(function (id) { return { id: id }; });
@@ -1626,8 +1626,8 @@ class Component extends DCLogic {
       docSummary: docSummary, docRows: docRows, collOptions: collOptions, docColl: s.docColl,
       onDocColl: function (e) { self.setState({ docColl: e.target.value }); },
       ingestPending: function () {
-        var names = DOCS0.filter(function (d) { var x = self.state.docs[d[0]].status; return x === '未登録' || x === '要再登録'; }).map(function (d) { return d[0]; });
-        if (!names.length) { self.setState({ status: '投入する文書はありません（未登録・要再登録の文書がありません）。' }); return; }
+        var names = DOCS0.filter(function (d) { var x = self.state.docs[d[0]].status; return x === '未登録' || x === '利用中（要再登録）'; }).map(function (d) { return d[0]; });
+        if (!names.length) { self.setState({ status: '投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。' }); return; }
         if (self.mismatch()) { self.setState({ status: self.blockMsg(M('flat_1500')) }); return; }
         self.ingestDocs(names);
       },

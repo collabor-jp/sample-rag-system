@@ -392,7 +392,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS md_500_fts USING fts5(node_id UNINDEXED, text
 ```typescript
 // ===== 保存するデータの 1 件に対応する型（キーは 4.2. の「キー」） =====
 export type DocType = 'txt' | 'docx' | 'xlsx' | 'pptx' | 'pdf';
-export type DocumentStatus = '登録済み' | '要再登録' | '未登録';
+export type DocumentStatus = '利用中' | '利用中（要再登録）' | '未登録';
 export type JobKind = '投入' | '作成' | '再計算' | '評価';
 export type JobStatus = '待ち' | '実行中' | '完了' | '失敗';
 export type LoadMode = 'txt' | 'converted';
@@ -568,7 +568,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 
 | 値 | 求め方 | 使う場所 |
 |---|---|---|
-| 利用状態（`status`） | `ingestedAt` が NULL なら「未登録」。今のファイルの SHA-256 が `sha256` と違えば「要再登録」。同じなら「登録済み」 | SC-00、投入の対象（FR-02・FR-05） |
+| 利用状態（`status`） | `ingestedAt` が NULL なら「未登録」。今のファイルの SHA-256 が `sha256` と違えば「利用中（要再登録）」。同じなら「利用中」 | SC-00、投入の対象（FR-02・FR-05） |
 | Markdown 変換（`markdown`） | txt は「不要」、`convertedPath` があれば「変換済み」、なければ「—」 | SC-00 |
 | 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
 | コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。ベクトルを持ち、`embeddingModel`・`dimensions` が `.env` と違えば「モデル不一致」。それ以外は「準備済み」 | SC-01・SC-06・帯（BR-02） |

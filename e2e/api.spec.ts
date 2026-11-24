@@ -131,10 +131,10 @@ test('AC-40 md_500 のチャンクの先頭に [文書の題名 > 見出しの�
   expect(res.deep / res.docx).toBeGreaterThan(0.8);
 });
 
-test('AC-08 第 2 版と第 3 版がともに登録済みのとき、md_filter で今日の時点の質問をすると、根拠に第 2 版が出ない', async () => {
+test('AC-08 第 2 版と第 3 版がともに利用中のとき、md_filter で今日の時点の質問をすると、根拠に第 2 版が出ない', async () => {
   const d = await documents(api);
-  expect(d.documents.find((x) => x.name === '備品貸出規程（第2版）.pdf')?.status).toBe('登録済み');
-  expect(d.documents.find((x) => x.name === '備品貸出規程（第3版）.docx')?.status).toBe('登録済み');
+  expect(d.documents.find((x) => x.name === '備品貸出規程（第2版）.pdf')?.status).toBe('利用中');
+  expect(d.documents.find((x) => x.name === '備品貸出規程（第3版）.docx')?.status).toBe('利用中');
   for (const q of ['ノートPCの貸出期間の上限は何日ですか。', '共用備品の貸出期間は、何回まで延長できますか。', '備品貸出規程の貸出期間の上限は？']) {
     const a = await askOk('md_filter', q);
     expect(a.sources.some((s) => s.docName === '備品貸出規程（第2版）.pdf')).toBe(false);
@@ -365,15 +365,15 @@ test('AC-16 データ管理の API は取得だけで、API キーの値が応�
   expect(all).not.toContain('DO-NOT-LEAK');
 });
 
-test('AC-24 未登録・要再登録の文書がないとき、投入は MSG-E11 で断られ、処理を受け付けない', async () => {
+test('AC-24 未登録・利用中（要再登録）の文書がないとき、投入は MSG-E11 で断られ、処理を受け付けない', async () => {
   const before = ((await (await api.get('/api/jobs')).json()) as JobView[]).length;
   const r = await api.post('/api/documents/ingest');
   expect(r.status()).toBe(422);
-  expect(await errorOf(r)).toBe('投入する文書はありません（未登録・要再登録の文書がありません）。');
+  expect(await errorOf(r)).toBe('投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。');
   expect(((await (await api.get('/api/jobs')).json()) as JobView[]).length).toBe(before);
 });
 
-test('AC-23 未登録・要再登録の文書だけが作成済みのすべてのコレクションに入り「登録済み」になる。登録済みの文書のチャンクは変わらない', async () => {
+test('AC-23 未登録・利用中（要再登録）の文書だけが作成済みのすべてのコレクションに入り「利用中」になる。利用中の文書のチャンクは変わらない', async () => {
   const target = '引継ぎメモ_東京工場.txt';
   const other = 'よくある問い合わせと回答.txt';
   const beforeT = await chunkCount(api, 'md_500', target);
@@ -388,7 +388,7 @@ test('AC-23 未登録・要再登録の文書だけが作成済みのすべて�
   expect((await api.post('/api/documents/ingest')).status()).toBe(202);
   await waitIdle(api);
   const d = await documents(api);
-  expect(d.documents.find((x) => x.name === target)?.status).toBe('登録済み');
+  expect(d.documents.find((x) => x.name === target)?.status).toBe('利用中');
   const v = (await (await api.get('/api/collections/chunk-counts')).json()) as ChunkCountView;
   const row = v.rows.find((r) => r.name === target);
   // txt の文書は、作成済みのすべてのコレクション（文書をまたぐもの以外）に入る
@@ -404,7 +404,7 @@ test('AC-23 未登録・要再登録の文書だけが作成済みのすべて�
   expect(otherIdsAfter).toBe(otherIds);
 });
 
-test('AC-27 投入した文書の中身を変えると「要再登録」になり、入れ直すと「登録済み」に戻る／AC-07 同じ文書を 2 回投入してもチャンク数が同じ', async () => {
+test('AC-27 投入した文書の中身を変えると「利用中（要再登録）」になり、入れ直すと「利用中」に戻る／AC-07 同じ文書を 2 回投入してもチャンク数が同じ', async () => {
   const name = 'お知らせ_年次棚卸の実施日程.txt';
   const file = path.join(MAIN.corpus, name);
   const original = fs.readFileSync(file);
@@ -412,15 +412,15 @@ test('AC-27 投入した文書の中身を変えると「要再登録」にな�
   const before = await counts();
   try {
     fs.writeFileSync(file, Buffer.concat([original, Buffer.from('\n追記：テストで書き足した行。\n')]));
-    expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('要再登録');
+    expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('利用中（要再登録）');
     expect((await api.post('/api/documents/ingest')).status()).toBe(202);
     await waitIdle(api);
-    expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('登録済み');
+    expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('利用中');
   } finally {
     fs.writeFileSync(file, original);
   }
-  // 元の中身に戻すと「要再登録」になり、入れ直しても（2 回目の投入）チャンクが重ならない
-  expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('要再登録');
+  // 元の中身に戻すと「利用中（要再登録）」になり、入れ直しても（2 回目の投入）チャンクが重ならない
+  expect((await documents(api)).documents.find((x) => x.name === name)?.status).toBe('利用中（要再登録）');
   expect((await api.post('/api/documents/ingest')).status()).toBe(202);
   await waitIdle(api);
   expect(await counts()).toEqual(before);
@@ -652,7 +652,7 @@ test.describe('別の構成で起動するもの', () => {
       expect(j.message).toBe('埋め込みの呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
       // AC-85 ログの終わりに、エラーの文とスタックトレース、取り消したことが出る。キーの値は出ない
       const logs = (await (await s.api.get(`/api/jobs/${jobId}/logs`)).json()) as JobLogView[];
-      expect(logs[0].text).toBe(`受付 POST /api/documents/ingest（処理 ${jobId}・投入・未登録・要再登録の文書（2 件））`);
+      expect(logs[0].text).toBe(`受付 POST /api/documents/ingest（処理 ${jobId}・投入・未登録・利用中（要再登録）の文書（2 件））`);
       expect(logs.some((l) => l.level === 'ERROR' && l.text === `失敗 ${j.message}`)).toBe(true);
       expect(logs.filter((l) => l.level === 'STACK').length).toBeGreaterThan(0);
       expect(logs[logs.length - 1].text).toBe('取り消し この処理で変えたデータを、処理の前に戻しました');

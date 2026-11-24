@@ -37,7 +37,7 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
   };
 
   const s = list?.summary;
-  const cards: [string, number | undefined][] = [['文書', s?.total], ['登録済み', s?.registered], ['要再登録', s?.stale], ['未登録', s?.unregistered]];
+  const cards: [string, number | undefined][] = [['文書', s?.total], ['利用中', s?.registered], ['利用中（要再登録）', s?.stale], ['未登録', s?.unregistered]];
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 12 }}>

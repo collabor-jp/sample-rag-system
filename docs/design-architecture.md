@@ -70,7 +70,7 @@ sequenceDiagram
   FE->>API: ① POST /api/documents/ingest
   API->>ST: ② 投入の受付
   ST->>DB: ③ 利用状態を求める（data/corpus/ の SHA-256 と documents を比べる）
-  ST-->>API: ④ 未登録・要再登録がない／モデル不一致なら 422（MSG-E11・E12）
+  ST-->>API: ④ 未登録・利用中（要再登録）がない／モデル不一致なら 422（MSG-E11・E12）
   ST->>JOB: ⑤ 処理「投入」を待ちで記録（jobId = 最大値 + 1）
   API-->>FE: ⑥ 202 { jobId }（MSG-01）
   JOB->>ING: ⑦ 順番が来たら実行（実行中）
@@ -79,7 +79,7 @@ sequenceDiagram
     loop 作成済みのコレクションごと
       ING->>DB: ⑨ その文書の古いチャンクの ID を取る（BR-07）
       ING->>AI: ⑩ 分割したチャンクを埋め込む（B-08・B-10・B-11 は LLM も呼ぶ）
-      ING->>DB: ⑪ トランザクション：古い nodes を消し、新しい nodes を入れ、documents を「登録済み」に
+      ING->>DB: ⑪ トランザクション：古い nodes を消し、新しい nodes を入れ、documents を「利用中」に
       ING->>V: ⑫ 古いベクトルを消し、新しいベクトルを入れる（失敗したら新しい ID を消して⑪を取り消す）
       ING->>JOB: ⑬ 進み具合 +1
     end
@@ -220,7 +220,7 @@ sequenceDiagram
 | 1 | `GET /api/status` | ヘッダー・帯（埋め込みの設定・LLM のモデル・モデル不一致・実行中の処理） | — | 200 `StatusView` | — |
 | 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる（FR-99） | `{ "target": "llm" }`（`llm`／`embedding`。省くと両方） | 200 `ConnectionCheckResult` | 400 |
 | 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
-| 4 | `POST /api/documents/ingest` | 未登録・要再登録の文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
+| 4 | `POST /api/documents/ingest` | 未登録・利用中（要再登録）の文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
 | 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした `corpus/ファイル名`） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
 | 6 | `GET /api/pipelines` | 既定のパイプラインの一覧 | — | 200 `PipelineRowView[]` | — |
 | 7 | `GET /api/pipelines/:pipelineId` | 明細（既定のパイプラインと独自のパイプライン） | — | 200 `PipelineDetailView` | 404 |
@@ -286,7 +286,7 @@ POST /api/pipelines/parent_child/ask
 POST /api/documents/ingest
 202 { "jobId": 27 }
 
-422 { "error": "投入する文書はありません（未登録・要再登録の文書がありません）。" }
+422 { "error": "投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。" }
 ```
 
 コレクションの追加（成功・エラー）

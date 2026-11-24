@@ -10,7 +10,7 @@ const READY_CLS: Record<string, string> = {
 };
 export function readyCls(r: string): string { return READY_CLS[r] ?? 'b-mute'; }
 
-const DOC_CLS: Record<DocumentStatus, string> = { '登録済み': 'b-ok', '要再登録': 'b-warn', '未登録': 'b-info' };
+const DOC_CLS: Record<DocumentStatus, string> = { '利用中': 'b-ok', '利用中（要再登録）': 'b-warn', '未登録': 'b-info' };
 export function docCls(s: DocumentStatus): string { return DOC_CLS[s]; }
 
 const JOB_CLS: Record<JobStatus, string> = { '待ち': 'b-mute', '実行中': 'b-info', '完了': 'b-ok', '失敗': 'b-err' };

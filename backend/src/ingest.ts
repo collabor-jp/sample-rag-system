@@ -45,7 +45,7 @@ export function scanCorpus(): ScannedDoc[] {
     // ファイルを消した文書は、投入していれば一覧に残す【推測】（未登録なら出さない）
     if (!exists && !record.ingestedAt) return [];
     const currentSha = exists ? sha256Of(corpusPath(record.docId)) : null;
-    const status: DocumentStatus = !record.ingestedAt ? '未登録' : currentSha && currentSha !== record.sha256 ? '要再登録' : '登録済み';
+    const status: DocumentStatus = !record.ingestedAt ? '未登録' : currentSha && currentSha !== record.sha256 ? '利用中（要再登録）' : '利用中';
     return [{ record, currentSha, status }];
   });
 }
@@ -545,9 +545,9 @@ async function prepare(doc: DocumentRecord): Promise<Prepared> {
 
 const madePrimaries = () => D.listCollections().filter((c) => !c.baseCollectionId && c.builtAt);
 
-/** 投入の処理（FR-02・FR-03）：未登録・要再登録の文書を、作成済みのすべてのコレクションに入れる */
+/** 投入の処理（FR-02・FR-03）：未登録・利用中（要再登録）の文書を、作成済みのすべてのコレクションに入れる */
 export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: number) => void): Promise<number> {
-  const targets = scanCorpus().filter((s) => s.status !== '登録済み');
+  const targets = scanCorpus().filter((s) => s.status !== '利用中');
   if (!targets.length) return 0;
   const primaries = madePrimaries();
   const perDoc = primaries.filter((c) => !isCrossDoc(c));
@@ -556,8 +556,8 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
   let done = 0;
   const step = () => onProgress(++done, Math.max(units, 1));
   onProgress(0, Math.max(units, 1));
-  ctx.log(`未登録・要再登録の文書 ${targets.length} 件 → 作成済みのコレクション ${primaries.length} 組（${primaries.map((c) => c.collectionId).join('・') || 'なし'}）`);
-  if (!primaries.length) ctx.log('作成済みのコレクションがないので、利用状態だけを「登録済み」にします（コレクションのタブで作成すると、そのとき入ります）', 'WARN');
+  ctx.log(`未登録・利用中（要再登録）の文書 ${targets.length} 件 → 作成済みのコレクション ${primaries.length} 組（${primaries.map((c) => c.collectionId).join('・') || 'なし'}）`);
+  if (!primaries.length) ctx.log('作成済みのコレクションがないので、利用状態だけを「利用中」にします（コレクションのタブで作成すると、そのとき入ります）', 'WARN');
 
   // ① 読み込みと Markdown 変換、施行日
   const prepared: Prepared[] = [];
@@ -611,7 +611,7 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
       await V.updateVectorMeta(c, D.nodesByIds(list).map((n) => ({ id: n.nodeId, metadata: vectorMeta(n, d.docType) })));
     }
   }
-  // ⑥ 利用状態を「登録済み」に
+  // ⑥ 利用状態を「利用中」に
   D.tx(() => { for (const p of prepared) D.saveDocument(p.doc); });
   return prepared.length;
 }
