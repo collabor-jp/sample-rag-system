@@ -286,7 +286,7 @@ test('AC-35 指標 8 つ・前提との比較・実行の一覧・質問ごと�
   const v = (await (await api.get('/api/pipelines/raptor/evaluation')).json()) as EvaluationView;
   if (!v.runs.length) await evaluateApi('raptor');
   await page.getByTestId('breadcrumb-pipelines').click();
-  await page.getByTestId('pipeline-toggle-router').click();
+  await page.getByTestId('pipeline-toggle-raptor').click();
   await page.getByTestId('open-eval').click();
   await expect(page.getByTestId('kpi').nth(1)).toContainText('前提が未評価');
 });
