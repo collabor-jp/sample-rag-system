@@ -14,7 +14,7 @@ import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, badRequest, notFound, notReady, ruleViolation } from './errors.js';
 import { CATEGORIES, evalFileName, questionList, toSourceView } from './eval.js';
-import { deleteDocument, hasVectors, inUseDocs, membersOf, primaryOf, scanCorpus, ownerOfFts } from './ingest.js';
+import { deleteDocument, hasVectors, ingestedDocs, membersOf, primaryOf, scanCorpus, ownerOfFts } from './ingest.js';
 import { enqueue, hasActiveJobs } from './jobs.js';
 import { MSG } from './messages.js';
 import {
@@ -134,7 +134,7 @@ function docView(s: ReturnType<typeof scanCorpus>[number]): DocumentView {
   return {
     docId: d.docId, name: d.docId.replace(/^corpus\//, ''), docType: d.docType, status: s.status,
     markdown: d.docType === 'txt' ? '不要' : d.convertedPath ? '変換済み' : '—', ingestedAt: d.ingestedAt ? d.ingestedAt.slice(0, 16) : null,
-    canDelete: s.status !== '未利用',
+    canDelete: s.status !== '未登録',
   };
 }
 const TYPE_ORDER = ['txt', 'docx', 'xlsx', 'pptx', 'pdf'];
@@ -143,31 +143,31 @@ export function documentsView(): DocumentListView {
   const docs = scanCorpus().sort((a, b) => TYPE_ORDER.indexOf(a.record.docType) - TYPE_ORDER.indexOf(b.record.docType) || a.record.docId.localeCompare(b.record.docId, 'ja'));
   return {
     summary: {
-      total: docs.length, inUse: docs.filter((d) => d.status === '使用中').length,
-      updated: docs.filter((d) => d.status === '更新あり').length, unused: docs.filter((d) => d.status === '未利用').length,
+      total: docs.length, registered: docs.filter((d) => d.status === '登録済み').length,
+      stale: docs.filter((d) => d.status === '要再登録').length, unregistered: docs.filter((d) => d.status === '未登録').length,
     },
     documents: docs.map(docView),
   };
 }
 
 export function startIngest(): JobAccepted {
-  const targets = scanCorpus().filter((s) => s.status !== '使用中');
+  const targets = scanCorpus().filter((s) => s.status !== '登録済み');
   if (!targets.length) throw ruleViolation(MSG.E11);
   const bad = D.listCollections().find(isMismatch);
   if (bad) throw ruleViolation(mismatchMsg(bad));
-  const target = targets.length === 1 ? targets[0].record.docId.replace(/^corpus\//, '') : `未利用・更新ありの文書（${targets.length} 件）`;
+  const target = targets.length === 1 ? targets[0].record.docId.replace(/^corpus\//, '') : `未登録・要再登録の文書（${targets.length} 件）`;
   return { jobId: enqueue('投入', target, null, null, targets.length, 'POST /api/documents/ingest').jobId };
 }
 
 export async function removeDocument(docId: string): Promise<DocumentView> {
   const s = scanCorpus().find((x) => x.record.docId === docId);
   if (!s) throw notFound();
-  if (s.status === '未利用') throw ruleViolation(MSG.E13);
+  if (s.status === '未登録') throw ruleViolation(MSG.E13);
   // 処理の実行中・待ちがあるあいだは削除しない【推測：BR-19】
   if (hasActiveJobs()) throw ruleViolation(MSG.E07);
   await deleteDocument(s.record);
   const after = scanCorpus().find((x) => x.record.docId === docId);
-  return after ? docView(after) : { ...docView(s), status: '未利用', ingestedAt: null, canDelete: false };
+  return after ? docView(after) : { ...docView(s), status: '未登録', ingestedAt: null, canDelete: false };
 }
 
 // ===== パイプライン =====
@@ -336,7 +336,7 @@ function validateQuestion(q: unknown): string {
   return q.trim();
 }
 function ensureRunnable(p: PipelineDef): void {
-  if (!inUseDocs().length) throw notReady(MSG.E05);
+  if (!ingestedDocs().length) throw notReady(MSG.E05);
   const r = readinessOf(p);
   if (r.reason) throw ruleViolation(r.reason);
 }
@@ -589,7 +589,7 @@ export function createCollection(input: Partial<CollectionInput>): JobAccepted {
     if (r.ftsName) D.insertCollection({ collectionId: r.ftsName, kind: 'fts5', loadMode: 'converted', splitMode: 'heading', chunkSize: Number(input.size) as CollectionInput['size'],
       hasMeta: false, ftsCollectionId: null, baseCollectionId: r.name }, false);
   });
-  return { jobId: enqueue('作成', r.name, null, r.name, Math.max(1, inUseDocs().length), 'POST /api/collections').jobId, collectionId: r.name };
+  return { jobId: enqueue('作成', r.name, null, r.name, Math.max(1, ingestedDocs().length), 'POST /api/collections').jobId, collectionId: r.name };
 }
 
 export function startRebuild(collectionId: string): JobAccepted {
@@ -600,7 +600,7 @@ export function startRebuild(collectionId: string): JobAccepted {
   if (owner?.builtAt) return { jobId: enqueue(c.builtAt ? '再計算' : '作成', c.collectionId, null, c.collectionId, 1, api).jobId, collectionId: c.collectionId };
   const primary = primaryOf(c);
   const made = membersOf(primary).every((m) => !!m.builtAt) && !!primary.builtAt;
-  return { jobId: enqueue(made ? '再計算' : '作成', primary.collectionId, null, primary.collectionId, Math.max(1, inUseDocs().length), api).jobId, collectionId: primary.collectionId };
+  return { jobId: enqueue(made ? '再計算' : '作成', primary.collectionId, null, primary.collectionId, Math.max(1, ingestedDocs().length), api).jobId, collectionId: primary.collectionId };
 }
 
 export function chunkCounts(): ChunkCountView {

@@ -32,7 +32,7 @@ export interface ScannedDoc { record: DocumentRecord; currentSha: string | null;
 
 export const titleOf = (fileName: string) => fileName.replace(/\.[^.]+$/, '');
 
-/** data/corpus/ のファイルと documents を突き合わせ、文書の状態を求める（docs/design-data-model.md「計算で求める値」） */
+/** data/corpus/ のファイルと documents を突き合わせ、利用状態を求める（docs/design-data-model.md「計算で求める値」） */
 export function scanCorpus(): ScannedDoc[] {
   const files = fs.existsSync(CONFIG.corpusDir) ? fs.readdirSync(CONFIG.corpusDir) : [];
   for (const f of files) {
@@ -42,15 +42,15 @@ export function scanCorpus(): ScannedDoc[] {
   const present = new Set(files.map((f) => `corpus/${f}`));
   return D.listDocuments().flatMap((record) => {
     const exists = present.has(record.docId);
-    // ファイルを消した文書は、投入していれば一覧に残す【推測】（未利用なら出さない）
+    // ファイルを消した文書は、投入していれば一覧に残す【推測】（未登録なら出さない）
     if (!exists && !record.ingestedAt) return [];
     const currentSha = exists ? sha256Of(corpusPath(record.docId)) : null;
-    const status: DocumentStatus = !record.ingestedAt ? '未利用' : currentSha && currentSha !== record.sha256 ? '更新あり' : '使用中';
+    const status: DocumentStatus = !record.ingestedAt ? '未登録' : currentSha && currentSha !== record.sha256 ? '要再登録' : '登録済み';
     return [{ record, currentSha, status }];
   });
 }
 
-export const inUseDocs = () => D.listDocuments().filter((d) => d.ingestedAt);
+export const ingestedDocs = () => D.listDocuments().filter((d) => d.ingestedAt);
 
 // ===== 施行日・廃止日【推測：docs/PRD.md 未決事項】 =====
 export function effectiveFromOf(md: string): string | null {
@@ -545,9 +545,9 @@ async function prepare(doc: DocumentRecord): Promise<Prepared> {
 
 const madePrimaries = () => D.listCollections().filter((c) => !c.baseCollectionId && c.builtAt);
 
-/** 投入の処理（FR-02・FR-03）：未利用・更新ありの文書を、作成済みのすべてのコレクションに入れる */
+/** 投入の処理（FR-02・FR-03）：未登録・要再登録の文書を、作成済みのすべてのコレクションに入れる */
 export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: number) => void): Promise<number> {
-  const targets = scanCorpus().filter((s) => s.status !== '使用中');
+  const targets = scanCorpus().filter((s) => s.status !== '登録済み');
   if (!targets.length) return 0;
   const primaries = madePrimaries();
   const perDoc = primaries.filter((c) => !isCrossDoc(c));
@@ -556,8 +556,8 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
   let done = 0;
   const step = () => onProgress(++done, Math.max(units, 1));
   onProgress(0, Math.max(units, 1));
-  ctx.log(`未利用・更新ありの文書 ${targets.length} 件 → 作成済みのコレクション ${primaries.length} 組（${primaries.map((c) => c.collectionId).join('・') || 'なし'}）`);
-  if (!primaries.length) ctx.log('作成済みのコレクションがないので、文書の状態だけを「使用中」にします（コレクションのタブで作成すると、そのとき入ります）', 'WARN');
+  ctx.log(`未登録・要再登録の文書 ${targets.length} 件 → 作成済みのコレクション ${primaries.length} 組（${primaries.map((c) => c.collectionId).join('・') || 'なし'}）`);
+  if (!primaries.length) ctx.log('作成済みのコレクションがないので、利用状態だけを「登録済み」にします（コレクションのタブで作成すると、そのとき入ります）', 'WARN');
 
   // ① 読み込みと Markdown 変換、施行日
   const prepared: Prepared[] = [];
@@ -576,7 +576,7 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
   }
   // ② 廃止日（同じ名前の規程の次の版の施行日の前日）
   const targetIds = new Set(prepared.map((p) => p.doc.docId));
-  const others = inUseDocs().filter((d) => !targetIds.has(d.docId));
+  const others = ingestedDocs().filter((d) => !targetIds.has(d.docId));
   const tos = effectiveTos([...others, ...prepared.map((p) => p.doc)]);
   for (const p of prepared) p.doc.effectiveTo = tos.get(p.doc.docId) ?? null;
 
@@ -589,7 +589,7 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
       step();
     }
   }
-  // ④ 文書をまたぐコレクションは、すべての使用中の文書から作り直す
+  // ④ 文書をまたぐコレクションは、すべての登録した文書から作り直す
   if (cross.length) {
     const preps = [...await Promise.all(others.map(prepare)), ...prepared];
     for (const c of cross) {
@@ -611,12 +611,12 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
       await V.updateVectorMeta(c, D.nodesByIds(list).map((n) => ({ id: n.nodeId, metadata: vectorMeta(n, d.docType) })));
     }
   }
-  // ⑥ 文書の状態を「使用中」に
+  // ⑥ 利用状態を「登録済み」に
   D.tx(() => { for (const p of prepared) D.saveDocument(p.doc); });
   return prepared.length;
 }
 
-/** 作成・再計算の処理（FR-62・FR-63）：組をすべての使用中の文書から作り直す */
+/** 作成・再計算の処理（FR-62・FR-63）：組をすべての登録した文書から作り直す */
 export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: (done: number, total: number) => void): Promise<void> {
   const target = D.getCollection(collectionId);
   if (!target) throw new JobError('対象のデータが見つかりません。画面を再読み込みしてください。');
@@ -640,9 +640,9 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
   for (const m of members) {
     if (hasVectors(m) && m.embeddingModel && (m.embeddingModel !== CONFIG.embeddingModel || m.dimensions !== embeddingDims())) await V.dropCollection(m.collectionId);
   }
-  const docs = docsFor(primary, inUseDocs());
-  ctx.log(`使用中の文書 ${docs.length} 件から ${members.map((m) => m.collectionId).join('・')} を作り直します`);
-  if (!docs.length) ctx.log('使用中の文書がありません（データのタブの［文書の登録］で文書を入れると、作成済みのコレクションに入ります）', 'WARN');
+  const docs = docsFor(primary, ingestedDocs());
+  ctx.log(`登録した文書 ${docs.length} 件から ${members.map((m) => m.collectionId).join('・')} を作り直します`);
+  if (!docs.length) ctx.log('登録した文書がありません（データのタブの［文書の登録］で文書を入れると、作成済みのコレクションに入ります）', 'WARN');
   const preps: Prepared[] = [];
   let done = 0;
   const total = Math.max(1, docs.length * 2);

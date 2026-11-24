@@ -161,14 +161,14 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <div class="card tblbox">
 <table class="tbl">
-<thead><tr><th>文書</th><th>形式</th><th>状態</th><th>Markdown変換</th><th>投入日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<thead><tr><th>文書</th><th>形式</th><th>Markdown変換</th><th>利用状態</th><th>投入日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
 <sc-for list="{{docRows}}" as="d" hint-placeholder-count="10">
 <tr>
 <td style="font-weight: 500">{{d.name}}</td>
 <td><span class="mono">{{d.fmt}}</span></td>
-<td><span class="{{d.badgeCls}}">{{d.status}}</span></td>
 <td><span class="{{d.parseCls}}">{{d.parse}}</span></td>
+<td><span class="{{d.badgeCls}}">{{d.status}}</span></td>
 <td class="mono" style="color: #5E554A">{{d.at}}</td>
 <td style="text-align: right; white-space: nowrap">
 <button class="btn btn-sm btn-danger" onClick="{{d.askDelete}}" disabled="{{d.cannotDelete}}" aria-label="{{d.deleteLabel}}">削除</button>
@@ -1087,7 +1087,7 @@ function sampleLog(j) {
   var t0 = j.start || '00:00:00', t1 = j.end || t0, api = { '投入': 'POST /api/documents/ingest', '作成': 'POST /api/collections/' + j.target + '/rebuild', '再計算': 'POST /api/collections/' + j.target + '/rebuild', '評価': 'POST /api/pipelines/' + j.target + '/eval' }[j.kind];
   var a = [L(t0, 'INFO', '受付 ' + api + '（処理 ' + j.id + '・' + j.kind + '・' + j.target + '）'), L(t0, 'INFO', '開始')];
   if (j.id === 27) {
-    a.push(L(t0, 'INFO', '使用中の文書 0 件（データの［文書の登録］で文書を入れると、作成済みのコレクションに入ります）'));
+    a.push(L(t0, 'INFO', '登録した文書 0 件（データの［文書の登録］で文書を入れると、作成済みのコレクションに入ります）'));
     a.push(L(t0, 'INFO', '分割 0 件 → 埋め込み 0 回 → 保存 0 件（flat_200）'));
     a.push(L(t1, 'WARN', '完了 チャンク 0 件・0 秒・埋め込み 0 回・LLM 0 回'));
     return a;
@@ -1101,7 +1101,7 @@ function sampleLog(j) {
     a.push(L(t1, 'INFO', '完了 正答率 75.0%・根拠の取得率 81.3%・LLM 96 回'));
     return a;
   }
-  a.push(L(t0, 'INFO', '使用中の文書 30 件'));
+  a.push(L(t0, 'INFO', '登録した文書 30 件'));
   a.push(L(t0, 'INFO', '[1/30] お知らせ_2026年度からの貸出規程の改訂.txt 変換済み → 分割 18 件 → 埋め込み 1 回 → 保存 18 件'));
   if (j.status === '失敗') {
     a.push(L(t0, 'INFO', '…'));
@@ -1146,7 +1146,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     var docs = {};
-    DOCS0.forEach(function (d) { docs[d[0]] = { status: d[0] === 'よくある問い合わせと回答.txt' ? '更新あり' : '使用中', on: true, at: d[1] === 'txt' ? '2026-10-26 10:06' : '2026-10-30 09:12' }; });
+    DOCS0.forEach(function (d) { docs[d[0]] = { status: d[0] === 'よくある問い合わせと回答.txt' ? '要再登録' : '登録済み', on: true, at: d[1] === 'txt' ? '2026-10-26 10:06' : '2026-10-30 09:12' }; });
     this.nextJob = 27;
     this.done = {};
     this.state = {
@@ -1207,9 +1207,9 @@ class Component extends DCLogic {
   }
   ingestDocs(names) {
     var self = this;
-    this.addJob('投入', names.length === 1 ? names[0] : '未利用・更新ありの文書（' + names.length + ' 件）', '', names.length * 7, 1, function () {
+    this.addJob('投入', names.length === 1 ? names[0] : '未登録・要再登録の文書（' + names.length + ' 件）', '', names.length * 7, 1, function () {
       var docs = Object.assign({}, self.state.docs);
-      names.forEach(function (n) { docs[n] = { status: '使用中', on: true, at: stamp().slice(0, 16) }; });
+      names.forEach(function (n) { docs[n] = { status: '登録済み', on: true, at: stamp().slice(0, 16) }; });
       return { docs: docs, status: '投入が完了しました（' + names.length + ' 件 × すべてのコレクション）。' };
     });
   }
@@ -1278,22 +1278,22 @@ class Component extends DCLogic {
     // ---- docs & collections
     var collCount = {};
     COLLS.forEach(function (c) { collCount[c.id] = 0; });
-    var counts = { '使用中': 0, '更新あり': 0, '未利用': 0 };
+    var counts = { '登録済み': 0, '要再登録': 0, '未登録': 0 };
     var docRows = DOCS0.map(function (d) {
       var x = s.docs[d[0]];
       counts[x.status]++;
       if (x.on) COLLS.forEach(function (c) { if (self.collMade(c.id)) collCount[c.id] += countIn(d, c.id); });
       return {
         name: d[0], fmt: d[1], status: x.status,
-        badgeCls: { '使用中': 'badge b-ok', '更新あり': 'badge b-warn', '未利用': 'badge b-info' }[x.status],
+        badgeCls: { '登録済み': 'badge b-ok', '要再登録': 'badge b-warn', '未登録': 'badge b-info' }[x.status],
         parse: d[1] === 'txt' ? '不要' : '変換済み', parseCls: d[1] === 'txt' ? 'badge b-mute' : 'badge b-ok',
-        count: x.on ? (countIn(d, s.docColl) || '—（対象外）') : '—', at: x.at || '—', cannotDelete: x.status === '未利用',
+        count: x.on ? (countIn(d, s.docColl) || '—（対象外）') : '—', at: x.at || '—', cannotDelete: x.status === '未登録',
         reingestLabel: d[0] + ' を再投入', deleteLabel: d[0] + ' を削除',
         reingest: function () { self.ingestDocs([d[0]]); },
         askDelete: function () { self.setState({ deleteTarget: d[0] }); }
       };
     });
-    var docSummary = [{ label: '文書', value: DOCS0.length }, { label: '使用中', value: counts['使用中'] }, { label: '更新あり', value: counts['更新あり'] }, { label: '未利用', value: counts['未利用'] }];
+    var docSummary = [{ label: '文書', value: DOCS0.length }, { label: '登録済み', value: counts['登録済み'] }, { label: '要再登録', value: counts['要再登録'] }, { label: '未登録', value: counts['未登録'] }];
     var chunkCols = [];
     VEC_COLLS.forEach(function (c) { if (!self.collMade(c)) return; chunkCols.push(c); var f = COLL_DEFS[c] && COLL_DEFS[c].fts; if (f && f !== 'pc' && self.collMade(f)) chunkCols.push(f); if (c === 'pc_child' && self.collMade('pc_parent')) chunkCols.push('pc_parent'); });
     var collOptions = VEC_COLLS.map(function (id) { return { id: id }; });
@@ -1626,8 +1626,8 @@ class Component extends DCLogic {
       docSummary: docSummary, docRows: docRows, collOptions: collOptions, docColl: s.docColl,
       onDocColl: function (e) { self.setState({ docColl: e.target.value }); },
       ingestPending: function () {
-        var names = DOCS0.filter(function (d) { var x = self.state.docs[d[0]].status; return x === '未利用' || x === '更新あり'; }).map(function (d) { return d[0]; });
-        if (!names.length) { self.setState({ status: '投入する文書はありません（未利用・更新ありの文書がありません）。' }); return; }
+        var names = DOCS0.filter(function (d) { var x = self.state.docs[d[0]].status; return x === '未登録' || x === '要再登録'; }).map(function (d) { return d[0]; });
+        if (!names.length) { self.setState({ status: '投入する文書はありません（未登録・要再登録の文書がありません）。' }); return; }
         if (self.mismatch()) { self.setState({ status: self.blockMsg(M('flat_1500')) }); return; }
         self.ingestDocs(names);
       },
@@ -1667,7 +1667,7 @@ class Component extends DCLogic {
           } };
       })(),
       cancelDelete: function () { self.setState({ deleteTarget: '' }); },
-      confirmDelete: function () { var nm = self.state.deleteTarget, docs = Object.assign({}, self.state.docs); docs[nm] = { status: '未利用', on: false, at: '' }; self.setState({ docs: docs, deleteTarget: '', status: '「' + nm + '」を、すべてのコレクションから削除しました。' }); },
+      confirmDelete: function () { var nm = self.state.deleteTarget, docs = Object.assign({}, self.state.docs); docs[nm] = { status: '未登録', on: false, at: '' }; self.setState({ docs: docs, deleteTarget: '', status: '「' + nm + '」を、すべてのコレクションから削除しました。' }); },
       methodRows: methodRows,
       backToList: function () { self.setState({ detail: '' }); },
       dm: dm, subTabs: subTabs,

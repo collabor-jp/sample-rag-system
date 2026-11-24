@@ -19,7 +19,7 @@ test.beforeAll(async ({ playwright }) => {
   api = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:3001' });
   // ui.spec だけを動かしたときにも、文書とコレクションがそろっているようにする
   const d = await documents(api);
-  if (d.summary.inUse + d.summary.updated < 30) {
+  if (d.summary.registered + d.summary.stale < 30) {
     await api.post('/api/documents/ingest');
     await waitIdle(api);
   }
@@ -39,27 +39,39 @@ test('AC-22 data/corpus の 30 文書が一覧に出て、件数のカードの�
   await expect(page.getByTestId('doc-row')).toHaveCount(30);
   const n = async (l: string) => Number(await page.getByTestId(`summary-${l}`).innerText());
   expect(await n('文書')).toBe(30);
-  expect((await n('使用中')) + (await n('更新あり')) + (await n('未利用'))).toBe(30);
+  expect((await n('登録済み')) + (await n('要再登録')) + (await n('未登録'))).toBe(30);
   const first = page.getByTestId('doc-row').first();
   await expect(first).toContainText('txt');
   await expect(first).toContainText('不要');
 });
 
-test('AC-26 ［削除する］でチャンクが消えて「未利用」になり、［キャンセル］では何も変わらず、未利用の［削除］は押せない／AC-61 投入の受付と完了のメッセージがフッターに 1 件だけ出る', async ({ page }) => {
+test('AC-91 データの一覧の列が「文書・形式・Markdown変換・利用状態・投入日時」の順に並び、利用状態が登録済み・要再登録・未登録のどれかになる', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('doc-row')).toHaveCount(30);
+  const heads = await page.locator('table.tbl thead th').allInnerTexts();
+  expect(heads.slice(0, 5)).toEqual(['文書', '形式', 'Markdown変換', '利用状態', '投入日時']);
+  const pills = await page.getByTestId('doc-status').allInnerTexts();
+  expect(pills).toHaveLength(30);
+  for (const p of pills) expect(['登録済み', '要再登録', '未登録']).toContain(p);
+  // 利用状態のピルは 4 列目
+  await expect(page.getByTestId('doc-row').first().locator('td').nth(3).getByTestId('doc-status')).toHaveCount(1);
+});
+
+test('AC-26 ［削除する］でチャンクが消えて「未登録」になり、［キャンセル］では何も変わらず、未登録の［削除］は押せない／AC-61 投入の受付と完了のメッセージがフッターに 1 件だけ出る', async ({ page }) => {
   const name = 'お知らせ_購入の承認権限の変更.txt';
   await page.goto('/');
   const row = page.locator(`[data-testid="doc-row"][data-doc="${name}"]`);
-  await expect(row).toContainText('使用中');
+  await expect(row).toContainText('登録済み');
   await row.getByTestId('doc-delete').click();
   await expect(page.getByRole('dialog')).toContainText(`「${name}」のチャンクを、すべてのコレクションから削除します。data/corpus/ のファイルは消えません。`);
   await page.getByTestId('cancel-delete').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(row).toContainText('使用中');
+  await expect(row).toContainText('登録済み');
   await row.getByTestId('doc-delete').click();
   await page.getByTestId('confirm-delete').click();
   await expect(footer(page)).toHaveText(`「${name}」を、すべてのコレクションから削除しました。`);
   await expect(footer(page)).toHaveAttribute('data-kind', 'ok');
-  await expect(row).toContainText('未利用');
+  await expect(row).toContainText('未登録');
   await expect(row.getByTestId('doc-delete')).toBeDisabled();
   const cc = await (await api.get('/api/collections/chunk-counts')).json() as { rows: { name: string; counts: (number | null)[] }[] };
   expect(cc.rows.find((r) => r.name === name)?.counts.every((c) => !c)).toBe(true);
@@ -67,7 +79,7 @@ test('AC-26 ［削除する］でチャンクが消えて「未利用」にな�
   await page.getByTestId('ingest-button').click();
   await expect(footer(page)).toHaveText('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
   await expect(footer(page)).toHaveText('投入が完了しました（1 件 × すべてのコレクション）。', { timeout: 120_000 });
-  await expect(row).toContainText('使用中');
+  await expect(row).toContainText('登録済み');
   await expect(footer(page)).toHaveCount(1);
 });
 

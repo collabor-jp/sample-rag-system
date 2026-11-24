@@ -1,7 +1,7 @@
 // 画面と API の共通の型。正本は docs/design-data-model.md「4.3. 型定義」。型だけを置く。
 // ===== 保存するデータの 1 件に対応する型（キーは 4.2. の「キー」） =====
 export type DocType = 'txt' | 'docx' | 'xlsx' | 'pptx' | 'pdf';
-export type DocumentStatus = '使用中' | '更新あり' | '未利用';
+export type DocumentStatus = '登録済み' | '要再登録' | '未登録';
 export type JobKind = '投入' | '作成' | '再計算' | '評価';
 export type JobStatus = '待ち' | '実行中' | '完了' | '失敗';
 export type LoadMode = 'txt' | 'converted';
@@ -81,7 +81,7 @@ export interface SettingsView {
   builtVectorCollections: number; busy: boolean;
 }
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
-export interface DocumentListView { summary: { total: number; inUse: number; updated: number; unused: number }; documents: DocumentView[] }
+export interface DocumentListView { summary: { total: number; registered: number; stale: number; unregistered: number }; documents: DocumentView[] }
 export interface StageCell { value: string; changed: boolean }
 export interface ChoiceOption { value: string; label: string; disabled: boolean; reason: string | null }
 export interface PipelineRowView extends PipelineKey {

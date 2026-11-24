@@ -37,7 +37,7 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
   };
 
   const s = list?.summary;
-  const cards: [string, number | undefined][] = [['文書', s?.total], ['使用中', s?.inUse], ['更新あり', s?.updated], ['未利用', s?.unused]];
+  const cards: [string, number | undefined][] = [['文書', s?.total], ['登録済み', s?.registered], ['要再登録', s?.stale], ['未登録', s?.unregistered]];
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 12 }}>
@@ -53,14 +53,14 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
       </div>
       <div className="card tblbox">
         <table className="tbl">
-          <thead><tr><th>文書</th><th>形式</th><th>状態</th><th>Markdown変換</th><th>投入日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
+          <thead><tr><th>文書</th><th>形式</th><th>Markdown変換</th><th>利用状態</th><th>投入日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
           <tbody>
             {(list?.documents ?? []).map((d) => (
               <tr key={d.docId} data-testid="doc-row" data-doc={d.name}>
                 <td style={{ fontWeight: 500 }}>{d.name}</td>
                 <td><span className="mono">{d.docType}</span></td>
-                <td><Pill cls={docCls(d.status)} testId="doc-status">{d.status}</Pill></td>
                 <td>{d.markdown === '—' ? '—' : <Pill cls={d.markdown === '不要' ? 'b-mute' : 'b-ok'}>{d.markdown}</Pill>}</td>
+                <td><Pill cls={docCls(d.status)} testId="doc-status">{d.status}</Pill></td>
                 <td className="mono" style={{ color: '#5E554A' }}>{dt(d.ingestedAt)}</td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                   <button type="button" className="btn btn-sm btn-danger" disabled={!d.canDelete || busy} onClick={() => setTarget(d)}

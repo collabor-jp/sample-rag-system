@@ -8,7 +8,7 @@ import { ROOT } from './config.js';
 import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, JobError } from './errors.js';
-import { inUseDocs } from './ingest.js';
+import { ingestedDocs } from './ingest.js';
 import type { Source } from './pipelines/common.js';
 import { type PipelineDef, runAsk } from './pipelines/index.js';
 
@@ -64,7 +64,7 @@ export function loadQuestions(): Question[] {
 }
 
 export function corpusDigest(): string {
-  const s = inUseDocs().map((d) => `${d.docId}:${d.sha256}`).sort().join('\n');
+  const s = ingestedDocs().map((d) => `${d.docId}:${d.sha256}`).sort().join('\n');
   return crypto.createHash('sha256').update(s).digest('hex');
 }
 

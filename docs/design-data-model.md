@@ -48,13 +48,13 @@ erDiagram
 | 文書の ID | `docId` | 文字列 | 必須 | 主キー。`corpus/` からのパス | corpus/備品貸出規程（第3版）.docx |
 | 形式 | `docType` | 文字列 | 必須 | txt／docx／xlsx／pptx／pdf | docx |
 | 題名 | `title` | 文字列 | 必須 | ファイル名から拡張子を除いたもの | 備品貸出規程（第3版） |
-| 投入したときのハッシュ | `sha256` | 文字列 | 任意 | 64 桁の 16 進。未利用は NULL | 3f9a… |
-| 投入日時 | `ingestedAt` | 日時 | 任意 | 未利用（まだ投入していない・削除した）は NULL | 2026-10-30 09:12:00 |
+| 投入したときのハッシュ | `sha256` | 文字列 | 任意 | 64 桁の 16 進。未登録は NULL | 3f9a… |
+| 投入日時 | `ingestedAt` | 日時 | 任意 | 未登録（まだ投入していない・削除した）は NULL | 2026-10-30 09:12:00 |
 | Markdown 変換の置き場 | `convertedPath` | 文字列 | 任意 | `converted/ファイル名.md`。txt は NULL | converted/備品貸出規程（第3版）.docx.md |
 | 施行日 | `effectiveFrom` | 日付 | 任意 | `YYYY-MM-DD`。規程などで本文から取れたときだけ【推測】 | 2026-04-01 |
 | 廃止日 | `effectiveTo` | 日付 | 任意 | `YYYY-MM-DD`。施行日 ≦ 廃止日。次の版の施行日の前日【推測】 | 2026-03-31 |
 
-- 文書の状態は持たず、求める（4.4.「計算で求める値」）
+- 利用状態は持たず、求める（4.4.「計算で求める値」）
 
 ### コレクションの記録（collections）
 
@@ -159,7 +159,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 処理 | `jobId` | 整数 | 必須 | 外部キー → jobs。一意 | 26 |
 | 状態 | `status` | 文字列 | 必須 | 実行中／完了／失敗 | 完了 |
 | LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（FR-95） | claude-haiku-5-5 |
-| 文書の組の指紋 | `corpusDigest` | 文字列 | 必須 | 使用中の文書の ID とハッシュを並べた SHA-256。文書を入れ替えた前後の実行を見分ける【推測：企画書 8. の今回の扱い】 | 9c1e… |
+| 文書の組の指紋 | `corpusDigest` | 文字列 | 必須 | 登録した文書の ID とハッシュを並べた SHA-256。文書を入れ替えた前後の実行を見分ける【推測：企画書 8. の今回の扱い】 | 9c1e… |
 | 開始・終了 | `startedAt`・`finishedAt` | 日時 | 開始は必須 | 開始 ≦ 終了 | 2026-11-07 11:03:11 |
 | 正答率・基礎 12 問・根拠の取得率 | `accuracy`・`basicAccuracy`・`recall` | 小数 | 完了のとき | 0〜100（%） | 54.2 |
 | MRR・忠実性 | `mrr`・`faithfulness` | 小数 | 完了のとき | 0〜1 | 0.64 |
@@ -392,7 +392,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS md_500_fts USING fts5(node_id UNINDEXED, text
 ```typescript
 // ===== 保存するデータの 1 件に対応する型（キーは 4.2. の「キー」） =====
 export type DocType = 'txt' | 'docx' | 'xlsx' | 'pptx' | 'pdf';
-export type DocumentStatus = '使用中' | '更新あり' | '未利用';
+export type DocumentStatus = '登録済み' | '要再登録' | '未登録';
 export type JobKind = '投入' | '作成' | '再計算' | '評価';
 export type JobStatus = '待ち' | '実行中' | '完了' | '失敗';
 export type LoadMode = 'txt' | 'converted';
@@ -456,7 +456,7 @@ export interface StatusView {
 }
 export interface ConnectionCheckResult { embedding: 'OK' | '失敗'; llm: 'OK' | '失敗'; error: string | null }
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
-export interface DocumentListView { summary: { total: number; inUse: number; updated: number; unused: number }; documents: DocumentView[] }
+export interface DocumentListView { summary: { total: number; registered: number; stale: number; unregistered: number }; documents: DocumentView[] }
 export interface StageCell { value: string; changed: boolean }
 export interface ChoiceOption { value: string; label: string; disabled: boolean; reason: string | null }
 export interface PipelineRowView extends PipelineKey {
@@ -568,7 +568,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 
 | 値 | 求め方 | 使う場所 |
 |---|---|---|
-| 文書の状態（`status`） | `ingestedAt` が NULL なら「未利用」。今のファイルの SHA-256 が `sha256` と違えば「更新あり」。同じなら「使用中」 | SC-00、投入の対象（FR-02・FR-05） |
+| 利用状態（`status`） | `ingestedAt` が NULL なら「未登録」。今のファイルの SHA-256 が `sha256` と違えば「要再登録」。同じなら「登録済み」 | SC-00、投入の対象（FR-02・FR-05） |
 | Markdown 変換（`markdown`） | txt は「不要」、`convertedPath` があれば「変換済み」、なければ「—」 | SC-00 |
 | 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
 | コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。ベクトルを持ち、`embeddingModel`・`dimensions` が `.env` と違えば「モデル不一致」。それ以外は「準備済み」 | SC-01・SC-06・帯（BR-02） |
@@ -580,5 +580,5 @@ export interface LlmModelInput { llmModel: LlmModel }
 | 前提との差（`delta`） | このパイプラインの値 − 同じコレクションの前提のパイプラインの最新の完了した実行の値（BR-11）。割合は「+n.npt」、秒・回は少ないほど良い | SC-02 |
 | 正誤の変化（`change`） | 最新の実行と、前提の最新の実行の同じ質問の正答を比べる | SC-02 |
 | いちばん良い値（`best`） | 行ごとに、選んだパイプラインの値の最大（正答率・取得率・MRR）か最小（応答時間・呼び出し・トークン数）。全部同じなら付けない | SC-03 |
-| 文書の組の指紋（`corpusDigest`） | 使用中の文書の `docId` と `sha256` を `docId` の順に並べた文の SHA-256 | 評価の実行（文書を入れ替えた前後を見分ける） |
+| 文書の組の指紋（`corpusDigest`） | 登録した文書の `docId` と `sha256` を `docId` の順に並べた文の SHA-256 | 評価の実行（文書を入れ替えた前後を見分ける） |
 | 進み具合（`progressPct`） | `done ÷ total × 100` を整数に丸める | SC-04 |
