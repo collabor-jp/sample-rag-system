@@ -40,8 +40,8 @@ export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn }:
             </span>
           )}
           <dl style={{ margin: 0, display: 'flex', flexWrap: 'wrap', gap: '8px 20px', fontSize: 13 }}>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込み</dt><dd style={{ margin: 0, fontWeight: 500 }} className="mono">{status ? `${status.embeddingProvider === 'openai' ? 'OpenAI' : status.embeddingProvider} / ${status.embeddingModel}` : '—'}</dd></div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM</dt><dd style={{ margin: 0, fontWeight: 500 }} className="mono" data-testid="header-llm-model">{status?.llmModel ?? '—'}</dd></div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込み</dt><dd style={{ margin: 0 }}><Pill cls="b-mute" mono>{status ? `${status.embeddingProvider === 'openai' ? 'OpenAI' : status.embeddingProvider} / ${status.embeddingModel}` : '—'}</Pill></dd></div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM</dt><dd style={{ margin: 0 }}><Pill cls="b-mute" mono testId="header-llm-model">{status?.llmModel ?? '—'}</Pill></dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込みの接続</dt><dd style={{ margin: 0 }}><Pill cls={connCls(embConn)} testId="conn-embedding">{embConn}</Pill></dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM の接続</dt><dd style={{ margin: 0 }}><Pill cls={connCls(llmConn)} testId="conn-llm">{llmConn}</Pill></dd></div>
           </dl>

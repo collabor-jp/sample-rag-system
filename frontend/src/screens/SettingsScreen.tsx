@@ -11,8 +11,8 @@ export interface ConnInfo { state: ConnState; message: string; at: string | null
 
 type Provider = 'anthropic' | 'openai';
 const CARDS: { key: Provider; target: ConnectionTarget; title: string; use: string; env: string }[] = [
-  { key: 'anthropic', target: 'llm', title: 'Anthropic', use: 'LLM（回答・採点・再ランキング・要約・抜き出し）', env: 'ANTHROPIC_API_KEY' },
   { key: 'openai', target: 'embedding', title: 'OpenAI', use: '埋め込み', env: 'OPENAI_API_KEY' },
+  { key: 'anthropic', target: 'llm', title: 'Anthropic', use: 'LLM（回答・採点・再ランキング・要約・抜き出し）', env: 'ANTHROPIC_API_KEY' },
 ];
 // 画面での形の確かめ。バックエンドでも同じ形を確かめる（FR-97）
 const KEY_FORM = /^[A-Za-z0-9_-]{10,300}$/;

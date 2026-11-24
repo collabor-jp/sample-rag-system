@@ -111,8 +111,8 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 {{runningLabel}}</span>
 </sc-if>
 <dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px">
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込み</dt><dd style="margin: 0; font-weight: 500" class="mono">OpenAI / {{embModel}}</dd></div>
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM</dt><dd style="margin: 0; font-weight: 500" class="mono">{{llmModel}}</dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込み</dt><dd style="margin: 0"><span class="badge b-mute mono">OpenAI / {{embModel}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM</dt><dd style="margin: 0"><span class="badge b-mute mono">{{llmModel}}</span></dd></div>
 <div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込みの接続</dt><dd style="margin: 0"><span class="{{connE.cls}}">{{connE.label}}</span></dd></div>
 <div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM の接続</dt><dd style="margin: 0"><span class="{{connL.cls}}">{{connL.label}}</span></dd></div>
 </dl>
@@ -2386,14 +2386,14 @@ class Component extends DCLogic {
       madeCount: COLLS.filter(function (c) { return self.collMade(c.id); }).length,
       connE: this.connBadge('emb'), connL: this.connBadge('llm'),
       apiCards: [
-        { k: 'a', kind: 'llm', title: 'Anthropic', use: 'LLM（回答・採点・再ランキング・要約・抜き出し）', env: 'ANTHROPIC_API_KEY', model: s.llm,
-          options: [['claude-haiku-5-5', 'claude-haiku-5-5'], ['claude-sonnet-5-5', 'claude-sonnet-5-5'], ['claude-opus-5-5', 'claude-opus-5-5']],
-          note: '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。', warn: false,
-          onModel: function (e) { self.setState({ llm: e.target.value, status: 'LLM のモデルを「' + e.target.value + '」に切り替えました。' }); } },
         { k: 'o', kind: 'emb', title: 'OpenAI', use: '埋め込み', env: 'OPENAI_API_KEY', model: s.emb,
           options: [['text-embedding-3-small', 'text-embedding-3-small（1536 次元）'], ['text-embedding-3-large', 'text-embedding-3-large（3072 次元）']],
           note: '変えると、作成済みのコレクション（今は ' + COLLS.filter(function (c) { return self.collMade(c.id); }).length + ' 件）がすべてモデル不一致になり、コレクションのタブで［再計算］するまで使えません（埋め込みの費用がかかります）。', warn: true,
-          onModel: function (e) { if (e.target.value !== self.state.emb) self.setState({ embTo: e.target.value }); } }
+          onModel: function (e) { if (e.target.value !== self.state.emb) self.setState({ embTo: e.target.value }); } },
+        { k: 'a', kind: 'llm', title: 'Anthropic', use: 'LLM（回答・採点・再ランキング・要約・抜き出し）', env: 'ANTHROPIC_API_KEY', model: s.llm,
+          options: [['claude-haiku-5-5', 'claude-haiku-5-5'], ['claude-sonnet-5-5', 'claude-sonnet-5-5'], ['claude-opus-5-5', 'claude-opus-5-5']],
+          note: '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。', warn: false,
+          onModel: function (e) { self.setState({ llm: e.target.value, status: 'LLM のモデルを「' + e.target.value + '」に切り替えました。' }); } }
       ].map(function (c) {
         var set = self.state.keySet[c.k] && !(c.k === 'a' && self.props.keyMissing), b = self.connBadge(c.kind), busy = s.jobs.some(function (j) { return j.status === '待ち' || j.status === '実行中'; });
         return Object.assign(c, {
