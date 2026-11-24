@@ -118,16 +118,17 @@ test('AC-76 推論フェーズが 5 列になり、auto_merging・multi_rep・ra
   await page.goto('/');
   await tab(page, 'method');
   const heads = await page.locator('thead tr').nth(1).locator('th').allInnerTexts();
-  expect(heads.map((h) => h.trim())).toEqual(['コレクション', '読み込み', '分割', '索引', '振り分け', '絞り込み', '候補の取得', '採点し直し', '渡す文脈']);
+  expect(heads.map((h) => h.trim())).toEqual(['読み込み', '分割', '索引', 'コレクション', '振り分け', '絞り込み', '候補の取得', '採点し直し', '渡す文脈']);
   for (const id of ['auto_merging', 'multi_rep', 'raptor']) {
     const cells = await page.getByTestId(`pipeline-row-${id}`).locator('td').allInnerTexts();
-    // 番号・名前・コレクションの後の 8 列（読み込み〜渡す文脈）
-    const steps = cells.slice(3, 11);
+    // 番号・名前の後の 8 列（読み込み〜索引と、コレクションの後の振り分け〜渡す文脈）
+    const steps = [...cells.slice(2, 5), ...cells.slice(6, 11)];
     expect(steps[2], id).toContain('キーワード（FTS5）');
     expect(steps[5], id).toContain('キーワード 20 を RRF で統合');
   }
   // parent_child は B-03〜B-06 の手法をすべて持つ
-  const pc = (await page.getByTestId('pipeline-row-parent_child').locator('td').allInnerTexts()).slice(3, 11);
+  const pcCells = await page.getByTestId('pipeline-row-parent_child').locator('td').allInnerTexts();
+  const pc = [...pcCells.slice(2, 5), ...pcCells.slice(6, 11)];
   expect(pc.slice(4)).toEqual(['今の版に絞る', '子：ベクトル 20＋キーワード 20 を RRF で統合', 'LLM で採点し直し', '親の節を最大 4 件']);
 });
 

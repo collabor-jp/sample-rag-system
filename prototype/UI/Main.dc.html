@@ -262,7 +262,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <table class="tbl tbl-freeze">
 <thead>
 <tr><th rowspan="2" class="fz1" style="vertical-align: bottom">番号</th><th rowspan="2" class="fz2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #DDD6CA; color: #2B2620">蓄積フェーズ<span style="font-weight: 400; color: #5E554A">（文書を登録するとき）</span></th><th colspan="5" style="text-align: center; border-left: 1px solid #DDD6CA; border-right: 1px solid #DDD6CA; color: #2B2620">推論フェーズ<span style="font-weight: 400; color: #5E554A">（質問から回答を生成するとき）</span></th><th rowspan="2" style="vertical-align: bottom">前提のパイプライン</th><th rowspan="2" style="vertical-align: bottom">準備</th><th rowspan="2" class="num" style="vertical-align: bottom">正答率</th></tr>
-<tr><th style="border-left: 1px solid #DDD6CA">コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style="border-left: 1px solid #DDD6CA">振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style="border-right: 1px solid #DDD6CA">渡す文脈</th></tr>
+<tr><th style="border-left: 1px solid #DDD6CA">読み込み</th><th>分割</th><th>索引</th><th>コレクション</th><th style="border-left: 1px solid #DDD6CA">振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style="border-right: 1px solid #DDD6CA">渡す文脈</th></tr>
 </thead>
 <tbody>
 <sc-for list="{{methodRows}}" as="m" hint-placeholder-count="10">
@@ -270,8 +270,9 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <td class="mono fz1" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
 <td class="fz2" style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
 <div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #5E554A">{{m.id}}</span><sc-if value="{{m.isActive}}" hint-placeholder-val="{{ false }}"><span class="badge b-info">使用中</span></sc-if></div></td>
+<sc-for list="{{m.compStore}}" as="c" hint-placeholder-count="3"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
 <td style="vertical-align: top; padding: 8px 6px; min-width: 150px"><sc-if value="{{m.canSel}}" hint-placeholder-val="{{ true }}"><select class="field mono" style="min-height: 34px; padding: 4px 8px; font-size: 12px; width: 100%" value="{{m.collSel}}" onChange="{{m.onColl}}" aria-label="使うコレクション"><sc-for list="{{m.collOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.id}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></sc-if><sc-if value="{{m.noSel}}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size: 12px; color: #433B32">{{m.coll}}</span></sc-if></td>
-<sc-for list="{{m.comp}}" as="c" hint-placeholder-count="8"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
+<sc-for list="{{m.compInfer}}" as="c" hint-placeholder-count="5"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
 <td class="mono" style="vertical-align: top; color: #5E554A">{{m.baseId}}</td>
 <td style="vertical-align: top"><span class="{{m.readyCls}}">{{m.readyLabel}}</span></td>
 <td class="num" style="vertical-align: top">{{m.acc}}</td>
@@ -1075,7 +1076,8 @@ class Component extends DCLogic {
         no: m.no, id: m.id, name: m0.name, baseId: m.base || '—', isActive: s.active === m.key,
         coll: m.coll || '—', canSel: opts.length > 0, noSel: opts.length === 0, collOpts: opts, collSel: m.coll,
         onColl: function (e) { var pk = Object.assign({}, self.state.pick); pk[m0.id] = e.target.value; self.setState({ pick: pk }); },
-        comp: [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
+        compStore: [0, 1, 2].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
+        compInfer: [3, 4, 5, 6, 7].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
         readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装' : r === 'nocoll' ? 'コレクション未作成' : 'モデル不一致', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : r === 'nocoll' ? 'badge b-warn' : 'badge b-err',
         acc: sm && sm.hasRun ? pct(sm.acc) : (m.st ? '未評価' : '—'), rec: sm && sm.hasRun ? pct(sm.rec) : '—', lat: sm && sm.hasRun ? sm.lat.toFixed(1) + ' 秒' : '—',
         rowCls: s.active === m.key ? 'row-on' : (r === 'none' ? 'row-mute' : ''), open: openM(m.id), openLabel: m.name + ' を開く',

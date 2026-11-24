@@ -57,7 +57,7 @@ export function PipelineScreen({ ctx }: { ctx: Ctx }) {
               <th colSpan={4} style={{ textAlign: 'center', borderLeft: '1px solid #DDD6CA', color: '#2B2620' }}>蓄積フェーズ<span style={{ fontWeight: 400, color: '#5E554A' }}>（文書を登録するとき）</span></th>
               <th colSpan={5} style={{ textAlign: 'center', borderLeft: '1px solid #DDD6CA', borderRight: '1px solid #DDD6CA', color: '#2B2620' }}>推論フェーズ<span style={{ fontWeight: 400, color: '#5E554A' }}>（質問から回答を生成するとき）</span></th>
               <th rowSpan={2} style={{ verticalAlign: 'bottom' }}>前提のパイプライン</th><th rowSpan={2} style={{ verticalAlign: 'bottom' }}>準備</th><th rowSpan={2} className="num" style={{ verticalAlign: 'bottom' }}>正答率</th></tr>
-            <tr><th style={{ borderLeft: '1px solid #DDD6CA' }}>コレクション</th><th>読み込み</th><th>分割</th><th>索引</th><th style={{ borderLeft: '1px solid #DDD6CA' }}>振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style={{ borderRight: '1px solid #DDD6CA' }}>渡す文脈</th></tr>
+            <tr><th style={{ borderLeft: '1px solid #DDD6CA' }}>読み込み</th><th>分割</th><th>索引</th><th>コレクション</th><th style={{ borderLeft: '1px solid #DDD6CA' }}>振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style={{ borderRight: '1px solid #DDD6CA' }}>渡す文脈</th></tr>
           </thead>
           <tbody>
             {rows.map((m) => {
@@ -76,6 +76,7 @@ export function PipelineScreen({ ctx }: { ctx: Ctx }) {
                         {m.isActive && <Pill cls="b-info">使用中</Pill>}
                       </div>
                     </td>
+                    {[m.load, m.split, m.index].map((c, i) => <td key={i} style={{ verticalAlign: 'top', padding: '8px 6px' }}><Comp c={c} /></td>)}
                     <td style={{ verticalAlign: 'top', padding: '8px 6px', minWidth: 150 }}>
                       {m.canSelectCollection ? (
                         <select className="field mono" style={{ minHeight: 34, padding: '4px 8px', fontSize: 12, width: '100%' }} value={m.collectionId}
@@ -85,7 +86,7 @@ export function PipelineScreen({ ctx }: { ctx: Ctx }) {
                         </select>
                       ) : <span className="mono" style={{ fontSize: 12, color: '#433B32' }}>{m.collectionId || '—'}</span>}
                     </td>
-                    {[m.load, m.split, m.index, m.route, m.filter, m.retrieve, m.rerank, m.context].map((c, i) => <td key={i} style={{ verticalAlign: 'top', padding: '8px 6px' }}><Comp c={c} /></td>)}
+                    {[m.route, m.filter, m.retrieve, m.rerank, m.context].map((c, i) => <td key={i} style={{ verticalAlign: 'top', padding: '8px 6px' }}><Comp c={c} /></td>)}
                     <td className="mono" style={{ verticalAlign: 'top', color: '#5E554A' }}>{m.baseId ?? '—'}</td>
                     <td style={{ verticalAlign: 'top' }}><Pill cls={readyCls(m.readiness)} testId="pipeline-ready">{m.readiness}</Pill></td>
                     <td className="num" style={{ verticalAlign: 'top', whiteSpace: 'nowrap' }} data-testid="pipeline-accuracy">{m.accuracy === null ? '未評価' : pct(m.accuracy)}</td>
