@@ -8,6 +8,11 @@ test.describe.configure({ mode: 'default' });
 let api: APIRequestContext;
 const footer = (page: Page) => page.getByTestId('footer-message');
 const tab = (page: Page, k: string) => page.getByTestId(`tab-${k}`).click();
+/** データのタブで、読み込み元の行を開く（2 段めの文書の行を出す。B-056） */
+const openSource = async (page: Page, label = 'corpus') => {
+  const t = page.locator(`[data-testid="source-row"][data-source="${label}"]`).getByTestId('source-toggle');
+  if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
+};
 
 async function evaluateApi(pipelineId: string, collectionId?: string) {
   const r = await api.post(`/api/pipelines/${pipelineId}/evaluations`, { data: collectionId ? { collectionId } : {} });
@@ -33,9 +38,10 @@ test.beforeAll(async ({ playwright }) => {
 });
 test.afterAll(async () => { await api.dispose(); });
 
-test('AC-22 data/corpus の 30 文書が一覧に出て、件数のカードの合計が「文書」と一致する', async ({ page }) => {
+test('AC-22 読み込み元「corpus」の 30 文書が一覧に出て、件数のピルの合計が「文書」と一致する', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('tab-data')).toHaveClass(/tab-on/);
+  await openSource(page);
   await expect(page.getByTestId('doc-row')).toHaveCount(30);
   const n = async (l: string) => Number(await page.getByTestId(`summary-${l}`).innerText());
   expect(await n('文書')).toBe(30);
@@ -45,11 +51,20 @@ test('AC-22 data/corpus の 30 文書が一覧に出て、件数のカードの�
   await expect(first).toContainText('不要');
 });
 
-test('AC-91 データの一覧の列が「文書・形式・Markdown変換・利用状態・投入日時」の順に並び、利用状態が利用中・利用中（要再登録）・未登録のどれかになる', async ({ page }) => {
+test('AC-91 データの一覧の列が「読み込み元・文書・形式・Markdown変換・利用状態・投入日時」の順に並び、利用状態が利用中・利用中（要再登録）・未登録のどれかになる／AC-98 読み込み元の名前で文書の行が開き、閉じる', async ({ page }) => {
   await page.goto('/');
+  // AC-98 初めは閉じていて、名前を押すと開き、もう一度押すと閉じる
+  const toggle = page.locator('[data-testid="source-row"][data-source="corpus"]').getByTestId('source-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('doc-row')).toHaveCount(0);
+  await toggle.click();
+  await expect(page.getByTestId('doc-row')).toHaveCount(30);
+  await toggle.click();
+  await expect(page.getByTestId('doc-row')).toHaveCount(0);
+  await toggle.click();
   await expect(page.getByTestId('doc-row')).toHaveCount(30);
   const heads = await page.locator('table.tbl thead th').allInnerTexts();
-  expect(heads.slice(0, 5)).toEqual(['文書', '形式', 'Markdown変換', '利用状態', '投入日時']);
+  expect(heads.slice(0, 5)).toEqual(['読み込み元・文書', '形式', 'Markdown変換', '利用状態', '投入日時']);
   const pills = await page.getByTestId('doc-status').allInnerTexts();
   expect(pills).toHaveLength(30);
   for (const p of pills) expect(['利用中', '利用中（要再登録）', '未登録']).toContain(p);
@@ -60,10 +75,11 @@ test('AC-91 データの一覧の列が「文書・形式・Markdown変換・利
 test('AC-26 ［削除する］でチャンクが消えて「未登録」になり、［キャンセル］では何も変わらず、未登録の［削除］は押せない／AC-61 投入の受付と完了のメッセージがフッターに 1 件だけ出る', async ({ page }) => {
   const name = 'お知らせ_購入の承認権限の変更.txt';
   await page.goto('/');
+  await openSource(page);
   const row = page.locator(`[data-testid="doc-row"][data-doc="${name}"]`);
   await expect(row.getByTestId('doc-status')).toHaveText('利用中');
   await row.getByTestId('doc-delete').click();
-  await expect(page.getByRole('dialog')).toContainText(`「${name}」のチャンクを、すべてのコレクションから削除します。data/corpus/ のファイルは消えません。`);
+  await expect(page.getByRole('dialog')).toContainText(`「${name}」のチャンクを、すべてのコレクションから削除します。元のファイルは消えません。`);
   await page.getByTestId('cancel-delete').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(row.getByTestId('doc-status')).toHaveText('利用中');
@@ -76,11 +92,44 @@ test('AC-26 ［削除する］でチャンクが消えて「未登録」にな�
   const cc = await (await api.get('/api/collections/chunk-counts')).json() as { rows: { name: string; counts: (number | null)[] }[] };
   expect(cc.rows.find((r) => r.name === name)?.counts.every((c) => !c)).toBe(true);
   // AC-61：投入を受け付けると MSG-01、完了すると MSG-11
-  await page.getByTestId('ingest-button').click();
+  await page.locator('[data-testid="source-row"][data-source="corpus"]').getByTestId('source-ingest').click();
   await expect(footer(page)).toHaveText('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
   await expect(footer(page)).toHaveText('投入が完了しました（1 件 × すべてのコレクション）。', { timeout: 120_000 });
   await expect(row.getByTestId('doc-status')).toHaveText('利用中');
   await expect(footer(page)).toHaveCount(1);
+});
+
+test('AC-92 追加のダイアログでフォルダーを開いて追加すると、その下の文書が未登録で出る／AC-97 ［解除する］で一覧から外れる', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('add-folder').click();
+  const dlg = page.getByTestId('source-picker');
+  await expect(dlg).toContainText('フォルダーを追加');
+  await expect(page.getByTestId('picker-up')).toBeDisabled();
+  await dlg.locator('[data-testid="picker-dir"][data-name="docs"]').click();
+  await dlg.locator('[data-testid="picker-dir"][data-name="05_お知らせ"]').click();
+  await expect(page.getByTestId('picker-selection')).toHaveText('追加するフォルダー：05_お知らせ（直下のファイル 8 件）');
+  await expect(dlg.getByTestId('picker-file').first()).toBeDisabled();
+  await page.getByTestId('picker-ok').click();
+  await expect(dlg).toHaveCount(0);
+  await expect(footer(page)).toHaveText('「05_お知らせ」を読み込み元に追加しました（文書 8 件・未登録）。［登録］で投入します。');
+  const src = page.locator('[data-testid="source-row"][data-source="05_お知らせ"]');
+  await expect(src.getByTestId('source-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(src).toContainText('未登録 8');
+  await expect(src.getByTestId('source-ingest')).toBeEnabled();
+  // 同じフォルダーをもう一度追加しようとすると、ダイアログの中にエラーが出る
+  await page.getByTestId('add-folder').click();
+  await dlg.locator('[data-testid="picker-dir"][data-name="docs"]').click();
+  await dlg.locator('[data-testid="picker-dir"][data-name="05_お知らせ"]').click();
+  await page.getByTestId('picker-ok').click();
+  await expect(page.getByTestId('picker-error')).toHaveText('「05_お知らせ」は、すでに読み込み元に入っています。');
+  await page.getByTestId('picker-cancel').click();
+  // 解除
+  await src.getByTestId('source-remove').click();
+  await expect(page.getByRole('dialog')).toContainText('「05_お知らせ」の読み込み元を解除し、その下の文書 8 件のチャンクを、すべてのコレクションから削除します。元のファイルは消えません。');
+  await page.getByTestId('confirm-delete').click();
+  await expect(footer(page)).toHaveText('「05_お知らせ」の読み込み元を解除し、文書 8 件のチャンクを、すべてのコレクションから削除しました。');
+  await expect(src).toHaveCount(0);
+  expect(Number(await page.getByTestId('summary-文書').innerText())).toBe(30);
 });
 
 test('AC-52 コレクションを追加すると名前が「md_1500（＋md_1500_fts）」と出て、作成の完了後に、md_filter を複製して作るときに選べる', async ({ page }) => {
@@ -744,6 +793,7 @@ test('AC-62 幅 1280px で、各画面の一覧・入力欄が横にはみ出さ
 
 test('AC-68 日時は YYYY-MM-DD HH:MM、割合は「22.9%」、件数は「2,140」、応答時間は「3.4 秒」の形', async ({ page }) => {
   await page.goto('/');
+  await openSource(page);
   const at = await page.locator('[data-testid="doc-row"] td').nth(4).innerText();
   expect(at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   await tab(page, 'compare');

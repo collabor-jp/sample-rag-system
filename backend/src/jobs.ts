@@ -12,8 +12,8 @@ import { type PipelineDef, pipelineOf } from './pipelines/index.js';
 let running = false;
 
 /** api は受け付けた API のメソッドとパス（処理のログの最初の行。FR-73） */
-export function enqueue(kind: JobKind, target: string, pipelineId: string | null, collectionId: string | null, total: number, api: string): JobRecord {
-  const job = D.insertJob({ kind, target, pipelineId, collectionId, total: Math.max(1, total) });
+export function enqueue(kind: JobKind, target: string, pipelineId: string | null, collectionId: string | null, total: number, api: string, sourceId: number | null = null): JobRecord {
+  const job = D.insertJob({ kind, target, pipelineId, collectionId, sourceId, total: Math.max(1, total) });
   D.insertJobLog(job.jobId, 'INFO', `受付 ${api}（処理 ${job.jobId}・${kind}・${target}）`);
   setImmediate(kick);
   return job;
@@ -41,7 +41,7 @@ async function run(job: JobRecord): Promise<void> {
   ctx.log('開始');
   try {
     if (job.kind === '投入') {
-      await runIngest(ctx, progress);
+      await runIngest(ctx, progress, job.sourceId);
     } else if (job.kind === '作成' || job.kind === '再計算') {
       await runRebuild(ctx, job.collectionId as string, progress);
     } else {

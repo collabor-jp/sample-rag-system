@@ -73,7 +73,7 @@ equipment_inventory_rag/
 | 要件定義（目的・スコープ・用語・業務ルール・受け入れ条件） | docs/PRD.md |
 | 画面と機能の仕様（画面の項目・動き・メッセージ） | docs/design-features.md |
 | 画面レイアウト（見た目の正） | prototype/UI/Main.dc.html（`docs/画面イメージ/` と読み替える。docs/質疑の記録.md Q2） |
-| デザイントークン（色・文字・余白の値） | prototype/UI/Main.dc.html の `<style>`（13〜90 行）と各要素の `style` |
+| デザイントークン（色・文字・余白の値） | prototype/UI/Main.dc.html の `<style>`（13〜95 行）と各要素の `style` |
 | アーキテクチャ設計（全体構成・処理の流れ・パイプラインの定義・API） | docs/design-architecture.md |
 | データモデル設計（テーブル・列・型・取り込みと書き出しの規則） | docs/design-data-model.md |
 | 技術スタックと実装方針 | docs/implementation.md |
@@ -233,7 +233,7 @@ equipment_inventory_rag/
 ## データ
 
 - データの正：`data/rag.db`（SQLite3）と `data/vectordb/`（Chroma）。2 つは対になっている。バックエンドは環境変数 `DB_PATH`・`CHROMA_URL` があればそれを使う
-- 文書は `data/corpus/`、評価の質問セットは `data/eval/golden_set.csv`（どちらも架空のサンプルで、読むだけ）。初めて起動すると、テーブルと既定のコレクションの記録（未作成）ができる。SC-06 で使うコレクションを［作成］し、SC-00 で［文書の登録］を押すと、文書が入る（どちらも実際の埋め込みを呼ぶので、費用がかかる）
+- 文書は `data/corpus/`、評価の質問セットは `data/eval/golden_set.csv`（どちらも架空のサンプルで、読むだけ）。初めて起動すると、テーブルと既定のコレクションの記録（未作成）ができる。SC-06 で使うコレクションを［作成］し、SC-00 で読み込み元（初めは `data/corpus/` の「corpus」が入っている。`data/business/` の架空の業務用データセットも［フォルダーを追加］で足せる）の［登録］を押すと、文書が入る（どちらも実際の埋め込みを呼ぶので、費用がかかる）
 - 初期の状態に戻す：アプリを止めて `data/rag.db`・`data/vectordb/`・`data/converted/` を消し、起動し直す（評価の記録も消えるので、実行前に確認する）
 - 控え・引き継ぎ：控えの機能は持たない。必要なときは、アプリを止めてから `data/rag.db` と `data/vectordb/` を一緒に写す（docs/design-data-model.md「書き出し・控え・引き継ぎ」）
 

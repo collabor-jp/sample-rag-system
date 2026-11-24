@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import type { ApiErrorBody } from '../../shared/types.js';
 import { CONFIG } from './config.js';
 import { AppError } from './errors.js';
+import { ensureDefaultSource } from './ingest.js';
 import { recoverOnStartup } from './jobs.js';
 import { MSG } from './messages.js';
 import { routes } from './routes.js';
@@ -52,6 +53,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: MSG.E09(e?.name ?? 'Error') } satisfies ApiErrorBody);
 });
 
+ensureDefaultSource();
 recoverOnStartup();
 app.listen(CONFIG.port, '127.0.0.1', async () => {
   console.log(`バックエンド：http://127.0.0.1:${CONFIG.port}（AI：${CONFIG.aiProvider}）`);

@@ -2,10 +2,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import graphology from 'graphology';
 import louvainModule from 'graphology-communities-louvain';
-import type { CollectionRecord, DocType, DocumentRecord, DocumentStatus, JobLogLevel, NodeKind, NodeRecord, XlTableRecord } from '../../shared/types.js';
+import path from 'node:path';
+import type { CollectionRecord, DocType, DocumentRecord, DocumentStatus, JobLogLevel, NodeKind, NodeRecord, SourceRecord, XlTableRecord } from '../../shared/types.js';
 import { complete, embed, Meter, parseJson } from './ai.js';
 import { CONFIG, embeddingDims } from './config.js';
-import { corpusPath, docTypeOf, readAsMarkdown, readConverted, writeConverted, xlsxSheets } from './convert/index.js';
+import { docTypeOf, fileNameOf, isReadable, readableFilesIn, readAsMarkdown, readConverted, splitDocId, writeConverted, xlsxSheets } from './convert/index.js';
 import { addDays, dateInt, NO_END, NO_START, now } from './dates.js';
 import * as D from './db.js';
 import { JobError, maskSecrets } from './errors.js';
@@ -28,25 +29,54 @@ function sha256Of(file: string): string {
   return sha;
 }
 
-export interface ScannedDoc { record: DocumentRecord; currentSha: string | null; status: DocumentStatus }
+export interface ScannedDoc { record: DocumentRecord; currentSha: string | null; status: DocumentStatus; sourceId: number }
 
 export const titleOf = (fileName: string) => fileName.replace(/\.[^.]+$/, '');
 
-/** data/corpus/ のファイルと documents を突き合わせ、利用状態を求める（docs/design-data-model.md「計算で求める値」） */
-export function scanCorpus(): ScannedDoc[] {
-  const files = fs.existsSync(CONFIG.corpusDir) ? fs.readdirSync(CONFIG.corpusDir) : [];
-  for (const f of files) {
-    const t = docTypeOf(f);
-    if (t && fs.statSync(corpusPath(`corpus/${f}`)).isFile()) D.ensureDocument(`corpus/${f}`, t, titleOf(f));
+/**
+ * 既定の読み込み元（FR-09）：読み込み元の表を初めて作ったときだけ、CORPUS_DIR を「corpus」として入れる。文書の ID は corpus/〇〇 のまま。
+ * すべて解除した後に起動し直しても戻さない（表はもうあるため）
+ */
+export function ensureDefaultSource(): void {
+  if (!D.sourcesTableIsNew || D.listSources().length || !fs.existsSync(CONFIG.corpusDir)) return;
+  D.insertSource({ kind: 'folder', name: 'corpus', folder: 'corpus', path: fs.realpathSync(CONFIG.corpusDir) });
+}
+
+/** 文書がその読み込み元の下にあるか（フォルダーは同じフォルダー名のすべて、ファイルはそのファイルだけ） */
+export function sourceHas(src: SourceRecord, docId: string): boolean {
+  const { folder, file } = splitDocId(docId);
+  return folder === src.folder && (src.kind === 'folder' || file === src.name);
+}
+const sourceOf = (docId: string) => D.listSources().find((x) => sourceHas(x, docId));
+
+/** 文書のファイルのパス。sources にある読み込み元の場所からだけ組み立てる（URL の docId からパスを作らない。docs/security.md） */
+export function docPath(docId: string): string {
+  const src = sourceOf(docId);
+  if (!src) throw new Error('document is not under any source');
+  return src.kind === 'folder' ? path.join(src.path, splitDocId(docId).file) : src.path;
+}
+
+/** 読み込み元の下のファイル名（フォルダーは直下の読み込めるファイル、ファイルはそれ自身） */
+export const filesOf = (src: SourceRecord) => (src.kind === 'folder' ? readableFilesIn(src.path) : isReadable(src.path) ? [src.name] : []);
+
+/** 読み込み元のファイルと documents を突き合わせ、利用状態を求める（docs/design-data-model.md「計算で求める値」） */
+export function scanDocuments(): ScannedDoc[] {
+  const sources = D.listSources();
+  const present = new Set<string>();
+  for (const src of sources) for (const f of filesOf(src)) {
+    const docId = `${src.folder}/${f}`;
+    D.ensureDocument(docId, docTypeOf(f) as DocType, titleOf(f));
+    present.add(docId);
   }
-  const present = new Set(files.map((f) => `corpus/${f}`));
   return D.listDocuments().flatMap((record) => {
+    const src = sources.find((x) => sourceHas(x, record.docId));
+    if (!src) return [];
     const exists = present.has(record.docId);
     // ファイルを消した文書は、投入していれば一覧に残す【推測】（未登録なら出さない）
     if (!exists && !record.ingestedAt) return [];
-    const currentSha = exists ? sha256Of(corpusPath(record.docId)) : null;
+    const currentSha = exists ? sha256Of(docPath(record.docId)) : null;
     const status: DocumentStatus = !record.ingestedAt ? '未登録' : currentSha && currentSha !== record.sha256 ? '利用中（要再登録）' : '利用中';
-    return [{ record, currentSha, status }];
+    return [{ record, currentSha, status, sourceId: src.sourceId }];
   });
 }
 
@@ -294,7 +324,7 @@ async function applyUnit(ctx: JobCtx, members: CollectionRecord[], docId: string
   }
   ctx.applied.push(a);
   const where = memberIds.join('・');
-  ctx.log(`${docId ? `${docId.replace(/^corpus\//, '')}：` : ''}埋め込み ${needVec.length} 件（呼び出し ${ctx.meter.embedCalls - calls0} 回） → 保存 ${a.newNodes.length} 件（${where}）`);
+  ctx.log(`${docId ? `${docId}：` : ''}埋め込み ${needVec.length} 件（呼び出し ${ctx.meter.embedCalls - calls0} 回） → 保存 ${a.newNodes.length} 件（${where}）`);
 }
 
 // ===== 組ごとのノードの作り方 =====
@@ -384,7 +414,7 @@ async function buildDoc(ctx: JobCtx, primary: CollectionRecord, members: Collect
     }
     case 'table': {
       if (p.doc.docType !== 'xlsx') return { nodes: [], xl: { catalog: [], created: [] } };
-      const sheets = await xlsxSheets(corpusPath(p.doc.docId));
+      const sheets = await xlsxSheets(docPath(p.doc.docId));
       const catalog: XlTableRecord[] = [];
       const created: string[] = [];
       let n = D.nextXlNumber();
@@ -530,12 +560,12 @@ async function buildGraph(ctx: JobCtx, primary: CollectionRecord, members: Colle
 
 // ===== 処理の本体 =====
 async function prepare(doc: DocumentRecord): Promise<Prepared> {
-  const fileName = doc.docId.replace(/^corpus\//, '');
+  const fileName = fileNameOf(doc.docId);
   let md: string | null = null;
   if (doc.docType !== 'txt' && doc.convertedPath) md = await readConverted(doc.convertedPath);
   if (md === null) {
     try {
-      md = await readAsMarkdown(doc.docId, doc.docType as DocType);
+      md = await readAsMarkdown(docPath(doc.docId), doc.docType as DocType);
     } catch (e) {
       throw new JobError(`文書の読み込みに失敗しました（${fileName}：${(e as Error).message}）。`);
     }
@@ -546,8 +576,9 @@ async function prepare(doc: DocumentRecord): Promise<Prepared> {
 const madePrimaries = () => D.listCollections().filter((c) => !c.baseCollectionId && c.builtAt);
 
 /** 投入の処理（FR-02・FR-03）：未登録・利用中（要再登録）の文書を、作成済みのすべてのコレクションに入れる */
-export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: number) => void): Promise<number> {
-  const targets = scanCorpus().filter((s) => s.status !== '利用中');
+export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: number) => void, sourceId: number | null = null): Promise<number> {
+  // 読み込み元の［登録］は、その読み込み元の下の文書だけを入れる（B-056）
+  const targets = scanDocuments().filter((s) => s.status !== '利用中' && (sourceId === null || s.sourceId === sourceId));
   if (!targets.length) return 0;
   const primaries = madePrimaries();
   const perDoc = primaries.filter((c) => !isCrossDoc(c));
@@ -565,12 +596,12 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
     ctx.docSnapshots.set(t.record.docId, { ...t.record });
     let md: string;
     try {
-      md = await readAsMarkdown(t.record.docId, t.record.docType);
+      md = await readAsMarkdown(docPath(t.record.docId), t.record.docType);
     } catch (e) {
-      throw new JobError(`文書の読み込みに失敗しました（${t.record.docId.replace(/^corpus\//, '')}：${(e as Error).message}）。`);
+      throw new JobError(`文書の読み込みに失敗しました（${t.record.docId}：${(e as Error).message}）。`);
     }
     const convertedPath = t.record.docType === 'txt' ? null : await writeConverted(t.record.docId, md);
-    ctx.log(`[${prepared.length + 1}/${targets.length}] ${t.record.docId.replace(/^corpus\//, '')}：${convertedPath ? `Markdown に変換（${md.length} 字）` : `読み込み（${md.length} 字。変換は不要）`}`);
+    ctx.log(`[${prepared.length + 1}/${targets.length}] ${t.record.docId}：${convertedPath ? `Markdown に変換（${md.length} 字）` : `読み込み（${md.length} 字。変換は不要）`}`);
     prepared.push({ doc: { ...t.record, sha256: t.currentSha, ingestedAt: now(), convertedPath, effectiveFrom: effectiveFromOf(md) }, title: t.record.title, md });
     step();
   }
@@ -655,7 +686,7 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
     built = { nodes: [], xl: primary.splitMode === 'table' ? { catalog: [], created: [] } : undefined };
     for (const [i, p] of preps.entries()) {
       const b = await buildDoc(ctx, primary, members, p);
-      ctx.log(`[${i + 1}/${preps.length}] ${p.doc.docId.replace(/^corpus\//, '')}：分割 ${b.nodes.length} 件${b.xl?.catalog.length ? `・表 ${b.xl.catalog.length} 個` : ''}`);
+      ctx.log(`[${i + 1}/${preps.length}] ${p.doc.docId}：分割 ${b.nodes.length} 件${b.xl?.catalog.length ? `・表 ${b.xl.catalog.length} 個` : ''}`);
       built.nodes.push(...b.nodes);
       if (b.xl && built.xl) { built.xl.catalog.push(...b.xl.catalog); built.xl.created.push(...b.xl.created); }
       onProgress(Math.min(total - 1, ++done), total);

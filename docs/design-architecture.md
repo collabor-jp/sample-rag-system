@@ -57,6 +57,8 @@ flowchart LR
 
 ### 投入（FR-02）
 
+読み込み元の行の［登録］は `POST /api/sources/:sourceId/ingest` で、対象をその読み込み元の下の文書に絞る（B-056）。`POST /api/documents/ingest` は、すべての読み込み元の文書が対象。そのほかの流れは同じ。
+
 ```mermaid
 sequenceDiagram
   participant FE as フロントエンド
@@ -67,9 +69,9 @@ sequenceDiagram
   participant DB as db.ts（rag.db）
   participant V as vector.ts（Chroma）
   participant AI as ai.ts（OpenAI）
-  FE->>API: ① POST /api/documents/ingest
+  FE->>API: ① POST /api/sources/:sourceId/ingest
   API->>ST: ② 投入の受付
-  ST->>DB: ③ 利用状態を求める（data/corpus/ の SHA-256 と documents を比べる）
+  ST->>DB: ③ 利用状態を求める（読み込み元のファイルの SHA-256 と documents を比べる）
   ST-->>API: ④ 未登録・利用中（要再登録）がない／モデル不一致なら 422（MSG-E11・E12）
   ST->>JOB: ⑤ 処理「投入」を待ちで記録（jobId = 最大値 + 1）
   API-->>FE: ⑥ 202 { jobId }（MSG-01）
@@ -141,7 +143,7 @@ sequenceDiagram
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 860〜900 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 943〜983 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -221,7 +223,11 @@ sequenceDiagram
 | 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる（FR-99） | `{ "target": "llm" }`（`llm`／`embedding`。省くと両方） | 200 `ConnectionCheckResult` | 400 |
 | 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
 | 4 | `POST /api/documents/ingest` | 未登録・利用中（要再登録）の文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
-| 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした `corpus/ファイル名`） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
+| 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした「フォルダー名/ファイル名」） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
+| 5a | `GET /api/fs` | 追加のダイアログで PC のフォルダーをたどる（B-056。`BROWSE_ROOT` の下だけ） | `?path=`（省くと `BROWSE_ROOT`） | 200 `FsListView` | 400（MSG-E56） |
+| 5b | `POST /api/sources` | 読み込み元を追加する（FR-06・FR-07） | `{ "kind": "folder", "path": "/Users/…/01_規程" }`（`folder`／`file`） | 201 `DocumentSourceView` | 400（MSG-E02・E56）・403・422（MSG-E53〜E55） |
+| 5c | `POST /api/sources/:sourceId/ingest` | その読み込み元の下の未登録・利用中（要再登録）の文書の投入を受け付ける（FR-02） | — | 202 `JobAccepted` | 404・422（MSG-E11・E12） |
+| 5d | `DELETE /api/sources/:sourceId` | 読み込み元を解除し、その下の文書のチャンクをすべてのコレクションから消す（FR-08） | — | 200 `{ removedDocs: number }` | 403・404・422（MSG-E07） |
 | 6 | `GET /api/pipelines` | 既定のパイプラインの一覧 | — | 200 `PipelineRowView[]` | — |
 | 7 | `GET /api/pipelines/:pipelineId` | 明細（既定のパイプラインと独自のパイプライン） | — | 200 `PipelineDetailView` | 404 |
 | 8a | `GET /api/settings` | 設定のタブ（キーの状態・モデル・選べるモデル・処理中か） | — | 200 `SettingsView` | — |
@@ -246,6 +252,7 @@ sequenceDiagram
 | 23 | `POST /api/custom-pipelines` | 独自のパイプラインを保存する | `CustomPipelineInput` | 201 `PipelineDetailView` | 400（MSG-E02）・404・422（MSG-E24・E46） |
 | 24 | `DELETE /api/custom-pipelines/:pipelineId` | 未評価の独自のパイプラインを削除する | — | 204 | 404・422（MSG-E45・E47・E49） |
 
+- 読み込み元の API（5a〜5d）の約束（B-056）：受け取ったパスは `path.resolve` と `fs.realpathSync` で解いてから `BROWSE_ROOT` の下にあるかを確かめ、シンボリックリンクは受け付けない。文書のファイルは、`sources` にある読み込み元の場所と、文書の ID のファイル名（「/」「\\」「..」を含まない）からだけ組み立てる（`backend/src/convert/index.ts` の `docPath`）
 - データ管理の API は取得だけを置く（BR-16）。評価の記録を消す API は置かない（BR-05）。独自のパイプラインの定義を変える API は置かない（BR-27）
 - 質問・評価（9〜11）の `collectionId` は、パイプラインの決まったコレクションだけを受け付ける（省いてよい）。違うものは 422（MSG-E24。FR-13）
 - 使用中のパイプラインを切り替える API（`PUT /api/settings/active-pipeline`）はなくした（B-041）

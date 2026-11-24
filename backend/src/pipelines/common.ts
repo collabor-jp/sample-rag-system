@@ -11,7 +11,7 @@ export interface Source { docId: string | null; docName: string; headingPath: st
 export interface AskCtx { question: string; coll: CollectionRecord; meter: Meter; date: string }
 export interface AskOut { answer: string; isNoInfo: boolean; sources: Source[]; route: string | null; headingNote: string }
 
-export const docName = (docId: string | null) => (docId ? docId.replace(/^corpus\//, '') : '');
+export const docName = (docId: string | null) => (docId ? docId.slice(docId.indexOf('/') + 1) : '');
 const titleOf = (docId: string | null) => docName(docId).replace(/\.[^.]+$/, '');
 export const stripPrefix = (t: string) => t.replace(/^\[[^\]]*\]\s*/, '');
 

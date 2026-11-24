@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
-  CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentView, EvalResultRecord,
+  CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
   EvalRunRecord, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
   PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, SettingsView, StatusView, StoreContentView,
-  StoreItemView, StoreTreeView, TypeCompareRow,
+  SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow,
 } from '../../shared/types.js';
 import { checkConnection, getLlmModel, LLM_MODELS, resetClients } from './ai.js';
 import { CONFIG, EMBEDDING_MODELS, embeddingDims, ENV_PATH } from './config.js';
@@ -14,7 +14,8 @@ import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, badRequest, notFound, notReady, ruleViolation } from './errors.js';
 import { CATEGORIES, evalFileName, questionList, toSourceView } from './eval.js';
-import { deleteDocument, hasVectors, ingestedDocs, membersOf, primaryOf, scanCorpus, ownerOfFts } from './ingest.js';
+import { fileNameOf, isFolder, isReadable, isSymlink, listFolder, readableFilesIn, resolveUnderRoot } from './convert/index.js';
+import { deleteDocument, filesOf, hasVectors, ingestedDocs, membersOf, primaryOf, scanDocuments, sourceHas, ownerOfFts, type ScannedDoc } from './ingest.js';
 import { enqueue, hasActiveJobs } from './jobs.js';
 import { MSG } from './messages.js';
 import {
@@ -129,45 +130,113 @@ export function setEmbeddingModel(model: unknown): SettingsView {
 }
 
 // ===== 文書 =====
-function docView(s: ReturnType<typeof scanCorpus>[number]): DocumentView {
+function docView(s: ScannedDoc): DocumentView {
   const d = s.record;
   return {
-    docId: d.docId, name: d.docId.replace(/^corpus\//, ''), docType: d.docType, status: s.status,
+    docId: d.docId, name: fileNameOf(d.docId), docType: d.docType, status: s.status,
     markdown: d.docType === 'txt' ? '不要' : d.convertedPath ? '変換済み' : '—', ingestedAt: d.ingestedAt ? d.ingestedAt.slice(0, 16) : null,
     canDelete: s.status !== '未登録',
   };
 }
 const TYPE_ORDER = ['txt', 'docx', 'xlsx', 'pptx', 'pdf'];
+const byTypeAndName = (a: ScannedDoc, b: ScannedDoc) => TYPE_ORDER.indexOf(a.record.docType) - TYPE_ORDER.indexOf(b.record.docType) || a.record.docId.localeCompare(b.record.docId, 'ja');
+const tallyOf = (docs: ScannedDoc[]) => ({
+  registered: docs.filter((d) => d.status === '利用中').length,
+  stale: docs.filter((d) => d.status === '利用中（要再登録）').length, unregistered: docs.filter((d) => d.status === '未登録').length,
+});
+const sourceLabel = (src: SourceRecord) => (src.kind === 'folder' ? src.name : `${src.folder}/${src.name}`);
 
+/** SC-00 の 2 段の表（FR-01）。読み込み元は場所の順、その下の文書は形式・文書名の順 */
 export function documentsView(): DocumentListView {
-  const docs = scanCorpus().sort((a, b) => TYPE_ORDER.indexOf(a.record.docType) - TYPE_ORDER.indexOf(b.record.docType) || a.record.docId.localeCompare(b.record.docId, 'ja'));
-  return {
-    summary: {
-      total: docs.length, registered: docs.filter((d) => d.status === '利用中').length,
-      stale: docs.filter((d) => d.status === '利用中（要再登録）').length, unregistered: docs.filter((d) => d.status === '未登録').length,
-    },
-    documents: docs.map(docView),
-  };
+  const docs = scanDocuments().sort(byTypeAndName);
+  const sources: DocumentSourceView[] = D.listSources().map((src) => {
+    const mine = docs.filter((d) => d.sourceId === src.sourceId);
+    const tally = tallyOf(mine);
+    return { sourceId: src.sourceId, kind: src.kind, label: sourceLabel(src), path: src.path, tally, canIngest: tally.stale + tally.unregistered > 0, documents: mine.map(docView) };
+  });
+  return { summary: { total: docs.length, ...tallyOf(docs) }, sources, documents: sources.flatMap((x) => x.documents) };
 }
 
-export function startIngest(): JobAccepted {
-  const targets = scanCorpus().filter((s) => s.status !== '利用中');
+function acceptIngest(targets: ScannedDoc[], target: string, api: string, sourceId: number | null): JobAccepted {
   if (!targets.length) throw ruleViolation(MSG.E11);
   const bad = D.listCollections().find(isMismatch);
   if (bad) throw ruleViolation(mismatchMsg(bad));
-  const target = targets.length === 1 ? targets[0].record.docId.replace(/^corpus\//, '') : `未登録・利用中（要再登録）の文書（${targets.length} 件）`;
-  return { jobId: enqueue('投入', target, null, null, targets.length, 'POST /api/documents/ingest').jobId };
+  return { jobId: enqueue('投入', target, null, null, targets.length, api, sourceId).jobId };
+}
+
+/** すべての読み込み元の未登録・利用中（要再登録）の文書を投入する（画面からは使わない。B-056） */
+export function startIngest(): JobAccepted {
+  const targets = scanDocuments().filter((s) => s.status !== '利用中');
+  const target = targets.length === 1 ? targets[0].record.docId : `未登録・利用中（要再登録）の文書（${targets.length} 件）`;
+  return acceptIngest(targets, target, 'POST /api/documents/ingest', null);
+}
+
+/** 読み込み元の［登録］（FR-02）：その下の未登録・利用中（要再登録）の文書だけを投入する */
+export function startSourceIngest(rawId: string): JobAccepted {
+  const src = sourceById(rawId);
+  const targets = scanDocuments().filter((s) => s.sourceId === src.sourceId && s.status !== '利用中');
+  return acceptIngest(targets, `${sourceLabel(src)}（${targets.length} 件）`, `POST /api/sources/${src.sourceId}/ingest`, src.sourceId);
 }
 
 export async function removeDocument(docId: string): Promise<DocumentView> {
-  const s = scanCorpus().find((x) => x.record.docId === docId);
+  const s = scanDocuments().find((x) => x.record.docId === docId);
   if (!s) throw notFound();
   if (s.status === '未登録') throw ruleViolation(MSG.E13);
   // 処理の実行中・待ちがあるあいだは削除しない【推測：BR-19】
   if (hasActiveJobs()) throw ruleViolation(MSG.E07);
   await deleteDocument(s.record);
-  const after = scanCorpus().find((x) => x.record.docId === docId);
+  const after = scanDocuments().find((x) => x.record.docId === docId);
   return after ? docView(after) : { ...docView(s), status: '未登録', ingestedAt: null, canDelete: false };
+}
+
+// ===== 読み込み元（B-056） =====
+function sourceById(raw: string): SourceRecord {
+  const id = Number(raw);
+  const src = Number.isInteger(id) ? D.getSource(id) : undefined;
+  if (!src) throw notFound();
+  return src;
+}
+
+/** 追加のダイアログでたどるフォルダー（BROWSE_ROOT の下だけ。BR-29） */
+export function fsView(raw: unknown): FsListView {
+  const want = typeof raw === 'string' && raw ? raw : CONFIG.browseRoot;
+  const dir = resolveUnderRoot(want);
+  if (!dir || isSymlink(path.resolve(want)) || !isFolder(dir)) throw badRequest(MSG.E56);
+  const root = resolveUnderRoot(CONFIG.browseRoot) as string;
+  return { path: dir, parent: dir === root ? null : path.dirname(dir), ...listFolder(dir) };
+}
+
+/** 読み込み元を足す（FR-06・FR-07）。重なり・範囲・形式はここで判定する（BR-29） */
+export function addSource(body: Record<string, unknown>): DocumentSourceView {
+  const kind = body.kind, raw = body.path;
+  if ((kind !== 'folder' && kind !== 'file') || typeof raw !== 'string' || !raw) throw badRequest(MSG.E02, ['kind は folder・file のどちらか、path は場所の文字']);
+  const real = resolveUnderRoot(raw);
+  // シンボリックリンクを解いた先は受け付けない（リンクで BROWSE_ROOT の外や別の場所を指させないため）
+  if (!real || isSymlink(path.resolve(raw)) || (kind === 'folder' ? !isFolder(real) : !isReadable(real))) throw badRequest(MSG.E56);
+  const folder = path.basename(kind === 'folder' ? real : path.dirname(real));
+  const name = path.basename(real);
+  const dir = kind === 'folder' ? real : path.dirname(real);
+  const sources = D.listSources();
+  const dirOf = (x: SourceRecord) => (x.kind === 'folder' ? x.path : path.dirname(x.path));
+  const sameName = sources.filter((x) => x.folder === folder);
+  const other = sameName.find((x) => dirOf(x) !== dir);
+  if (other) throw ruleViolation(MSG.E53(folder, dirOf(other)));
+  if (sources.some((x) => x.path === real) || sameName.some((x) => x.kind === 'folder') || (kind === 'folder' && sameName.length)) {
+    throw ruleViolation(MSG.E54(kind === 'folder' ? folder : `${folder}/${name}`));
+  }
+  if (kind === 'folder' && !readableFilesIn(real).length) throw ruleViolation(MSG.E55);
+  const src = D.insertSource({ kind: kind as SourceKind, name: kind === 'folder' ? folder : name, folder, path: real });
+  return documentsView().sources.find((x) => x.sourceId === src.sourceId) as DocumentSourceView;
+}
+
+/** 読み込み元を解除する（FR-08）：その下の文書のチャンクを消し、文書と読み込み元の行を消す。元のファイルは消さない */
+export async function removeSource(rawId: string): Promise<{ removedDocs: number }> {
+  const src = sourceById(rawId);
+  if (hasActiveJobs()) throw ruleViolation(MSG.E07);
+  const docs = D.listDocuments().filter((d) => sourceHas(src, d.docId));
+  for (const d of docs) if (d.ingestedAt) await deleteDocument(d);
+  D.deleteSourceRows(src.sourceId, docs.map((d) => d.docId));
+  return { removedDocs: docs.length };
 }
 
 // ===== パイプライン =====
@@ -606,16 +675,17 @@ export function startRebuild(collectionId: string): JobAccepted {
 export function chunkCounts(): ChunkCountView {
   const cols = orderedCollections().filter((c) => c.builtAt && c.kind !== 'sqlite_tables' && !['graph_entities', 'graph_communities'].includes(c.collectionId));
   const counts = cols.map((c) => D.countNodesByDoc(c.kind === 'fts5' ? (ownerOfFts(c.collectionId)?.collectionId ?? (c.baseCollectionId as string)) : c.collectionId));
-  const docs = scanCorpus().map((s) => s.record).sort((a, b) => TYPE_ORDER.indexOf(a.docType) - TYPE_ORDER.indexOf(b.docType) || a.docId.localeCompare(b.docId, 'ja'));
+  const docs = scanDocuments().sort(byTypeAndName).map((s) => s.record);
   return {
     columns: cols.map((c) => c.collectionId),
     totals: cols.map((c, i) => (c.collectionId === 'raptor_nodes' ? D.countNodes(c.collectionId) : [...counts[i].values()].reduce((a, b) => a + b, 0))),
-    rows: docs.map((d) => ({ docId: d.docId, name: d.docId.replace(/^corpus\//, ''), docType: d.docType, counts: counts.map((m) => m.get(d.docId) ?? null) })),
+    rows: docs.map((d) => ({ docId: d.docId, name: fileNameOf(d.docId), docType: d.docType, counts: counts.map((m) => m.get(d.docId) ?? null) })),
   };
 }
 
 // ===== データ管理（読み取りだけ。BR-16） =====
 const SQLITE_DESC: Record<string, [string, string]> = {
+  sources: ['文書', '読み込み元（データのタブで追加したフォルダー・ファイルの場所。B-056）。'],
   documents: ['文書', '文書の台帳。形式・ハッシュ・投入日時・施行日と廃止日。状態はこの表とファイルから求める。'],
   nodes: ['文書ストア', 'すべてのコレクションのチャンクの本文と位置（開始・終了・見出しのパス・親）。Chroma は本文を持たず、ここから引く。'],
   collections: ['コレクションの記録', 'コレクションごとの設定と、作ったときの埋め込みのモデル・次元数・作成日時（BR-02）。'],
@@ -631,16 +701,22 @@ const SQLITE_DESC: Record<string, [string, string]> = {
 };
 const SQLITE_GROUPS = ['文書', '文書ストア', 'コレクションの記録', '処理', '評価', '設定', '検索用'];
 const FILE_ITEMS = () => [
-  { kind: '文書', name: 'corpus/' }, { kind: '評価の質問セット', name: evalFileName() }, { kind: 'Markdown 変換した文書', name: 'converted/' },
+  { kind: '文書', name: '読み込み元' }, { kind: '評価の質問セット', name: evalFileName() }, { kind: 'Markdown 変換した文書', name: 'converted/' },
 ];
 const listDir = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith('.')) : []);
+/** converted/ の Markdown（B-056 からは converted/〈フォルダー名〉/ の下） */
+const convertedFiles = () => listDir(CONFIG.convertedDir).flatMap((f) => {
+  const full = path.join(CONFIG.convertedDir, f);
+  return fs.statSync(full).isDirectory() ? listDir(full).map((g) => `${f}/${g}`) : [f];
+});
+const sourceFiles = () => D.listSources().flatMap((src) => filesOf(src).map((f) => ({ docId: `${src.folder}/${f}`, file: src.kind === 'folder' ? path.join(src.path, f) : src.path })));
 const envRows = (): [string, string][] => (fs.existsSync(ENV_PATH) ? fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/) : [])
   .map((l) => l.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/)).filter((m): m is RegExpMatchArray => !!m)
   .map((m) => [m[1], /KEY|TOKEN|SECRET|PASSWORD/i.test(m[1]) ? '••••••••（画面には出さない）' : m[2]]);
 
 function sqliteItems(): { kind: string; name: string; rows: number | null; disabled: boolean }[] {
   const items: { kind: string; name: string; rows: number | null; disabled: boolean }[] = [];
-  for (const name of ['documents', 'nodes', 'collections', 'jobs', 'job_logs', 'eval_runs', 'eval_results', 'settings']) items.push({ kind: SQLITE_DESC[name][0], name, rows: D.tableCount(name), disabled: false });
+  for (const name of ['sources', 'documents', 'nodes', 'collections', 'jobs', 'job_logs', 'eval_runs', 'eval_results', 'settings']) items.push({ kind: SQLITE_DESC[name][0], name, rows: D.tableCount(name), disabled: false });
   for (const c of orderedCollections().filter((x) => x.kind === 'fts5')) items.push({ kind: '検索用', name: c.collectionId, rows: c.builtAt ? D.ftsCount(c.collectionId) : null, disabled: !c.builtAt });
   const xl = D.getCollection('xl_tables');
   items.push({ kind: '検索用', name: 'xl_tables', rows: xl?.builtAt ? D.tableCount('xl_tables') : null, disabled: !xl?.builtAt });
@@ -655,7 +731,7 @@ export function storeTree(): StoreTreeView {
     kinds.map((label) => ({ label, items: items.filter((i) => i.kind === label).map((i): StoreItemView => ({ store, ...i })) })).filter((g) => g.items.length);
   const files = FILE_ITEMS().map((f) => ({
     ...f, disabled: false,
-    rows: f.name === 'corpus/' ? listDir(CONFIG.corpusDir).length : f.name === 'converted/' ? listDir(CONFIG.convertedDir).length : questionList().length,
+    rows: f.name === '読み込み元' ? sourceFiles().length : f.name === 'converted/' ? convertedFiles().length : questionList().length,
   }));
   const chroma = orderedCollections().filter(hasVectors).map((c) => ({ kind: 'コレクション', name: c.collectionId, rows: c.builtAt ? D.countNodes(c.collectionId) : null, disabled: !c.builtAt }));
   return {
@@ -676,10 +752,10 @@ const cut = (v: unknown) => {
 export async function storeContent(store: string, name: string): Promise<StoreContentView> {
   const base = { store, name, meta: [] as { key: string; value: string }[] };
   if (store === 'ファイル') {
-    if (name === 'corpus/') {
-      const files = listDir(CONFIG.corpusDir);
-      return { ...base, kind: '文書', rows: files.length, description: '規程・要領・表・お知らせなどのもとの文書。アプリからは書き換えない（BR-06）。',
-        columns: ['ファイル', '形式'], data: files.slice(0, 100).map((f) => [`corpus/${f}`, path.extname(f).slice(1)]) };
+    if (name === '読み込み元') {
+      const files = sourceFiles();
+      return { ...base, kind: '文書', rows: files.length, description: 'データのタブで追加した読み込み元（フォルダー・ファイル）の下の文書（B-056）。アプリからは書き換えない（BR-06）。',
+        columns: ['文書の ID', '形式', '場所'], data: files.slice(0, 100).map((f) => [f.docId, path.extname(f.file).slice(1), f.file]) };
     }
     if (name === evalFileName()) {
       const qs = questionList();
@@ -687,10 +763,10 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
         columns: ['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問'], data: qs.map((q) => [q.id, q.category, q.isBasic ? 'はい' : 'いいえ', cut(q.question)]) };
     }
     if (name === 'converted/') {
-      const files = listDir(CONFIG.convertedDir);
+      const files = convertedFiles();
       return { ...base, kind: 'Markdown 変換した文書', rows: files.length, description: 'txt 以外の文書を Markdown 変換したもの（B-01）。アプリが作る。',
         columns: ['ファイル', '元の文書', '作成日時'],
-        data: files.slice(0, 100).map((f) => { const st = fs.statSync(path.join(CONFIG.convertedDir, f)); return [`converted/${f}`, `corpus/${f.replace(/\.md$/, '')}`, today(st.mtime)]; }) };
+        data: files.slice(0, 100).map((f) => { const st = fs.statSync(path.join(CONFIG.convertedDir, f)); return [`converted/${f}`, f.includes('/') ? f.replace(/\.md$/, '') : `corpus/${f.replace(/\.md$/, '')}`, today(st.mtime)]; }) };
     }
     throw notFound();
   }

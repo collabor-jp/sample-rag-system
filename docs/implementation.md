@@ -69,7 +69,7 @@ equipment_inventory_rag/
 │       │   ├── graphrag.ts        # graphrag
 │       │   └── router.ts          # router
 │       ├── convert/
-│       │   ├── index.ts           # 形式ごとの振り分けと data/converted/ への書き込み
+│       │   ├── index.ts           # 形式ごとの振り分けと data/converted/ への書き込み・読み込み元のフォルダーの一覧とパスの検査
 │       │   ├── docx.ts
 │       │   ├── xlsx.ts            # Markdown 変換と、B-09 の表の取り出し
 │       │   ├── pptx.ts
@@ -78,7 +78,8 @@ equipment_inventory_rag/
 │       ├── errors.ts              # エラーの種類（ステータスコードと MSG）
 │       └── messages.ts            # エラーの文言
 ├── data/
-│   ├── corpus/                    # 文書（架空。読むだけ）
+│   ├── corpus/                    # 文書（架空。読むだけ。既定の読み込み元「corpus」）
+│   ├── business/                  # 架空の業務用データセット（8 フォルダー・60 ファイル。読み込み元の追加の確認用。読むだけ。B-056）
 │   ├── eval/golden_set.csv        # 評価の質問セット（読むだけ）
 │   ├── converted/                 # Markdown 変換した文書（アプリが作る）
 │   ├── vectordb/                  # Chroma（アプリが作る）
@@ -100,7 +101,7 @@ equipment_inventory_rag/
 │       ├── App.tsx
 │       ├── api.ts                 # API の呼び出しと ApiError
 │       ├── format.ts              # 割合・件数・秒・日時の表示の整形
-│       ├── components/            # Header・MismatchBanner・Footer・ConfirmDialog・Pill・Segment・BarChart など
+│       ├── components/            # Header・MismatchBanner・Footer・ConfirmDialog・SourcePicker（読み込み元の追加のダイアログ）・Pill・Segment・BarChart など
 │       └── screens/               # DataScreen・PipelineScreen・PipelineViewScreen・CompareScreen・JobsScreen・StoreScreen・CollectionScreen
 ├── prototype/                     # 企画書・画面イメージ（UI/Main.dc.html）。変えない
 ├── shared/
@@ -123,7 +124,7 @@ equipment_inventory_rag/
 |---|---|---|
 | プロジェクト直下 | `npm run setup` | `tsx backend/src/setup.ts`。API キーを対話で尋ねて `.env` に書き、接続を確かめる（FR-96）。画面からは SC-08 で入れられる（FR-97） |
 | プロジェクト直下 | `npm run chroma` | `chroma run --host 127.0.0.1 --port 8000 --path data/vectordb` |
-| backend/ | `npm run dev` | `tsx watch src/index.ts`（`http://127.0.0.1:3001`）。環境変数 `DB_PATH`（既定 `../data/rag.db`）・`CHROMA_URL`（既定 `http://127.0.0.1:8000`）・`CORPUS_DIR`（既定 `../data/corpus`）・`EVAL_PATH`（既定 `../data/eval/golden_set.csv`）・`CONVERTED_DIR`（既定 `../data/converted`）・`AI_PROVIDER` |
+| backend/ | `npm run dev` | `tsx watch src/index.ts`（`http://127.0.0.1:3001`）。環境変数 `DB_PATH`（既定 `../data/rag.db`）・`CHROMA_URL`（既定 `http://127.0.0.1:8000`）・`CORPUS_DIR`（既定 `../data/corpus`）・`EVAL_PATH`（既定 `../data/eval/golden_set.csv`）・`CONVERTED_DIR`（既定 `../data/converted`）・`BROWSE_ROOT`（既定はホームフォルダー。読み込み元にできる範囲）・`AI_PROVIDER` |
 | backend/ | `npm run build` | `tsc` |
 | frontend/ | `npm run dev` | `vite`（`http://localhost:5173`、`strictPort: true`） |
 | frontend/ | `npm run build` | `tsc --noEmit && vite build` |
@@ -149,14 +150,14 @@ equipment_inventory_rag/
 ## 5.5. テストの方針
 
 - テストは Playwright で書き、`e2e/` に置く。`playwright.config.ts` は、`baseURL` を `http://localhost:5173`、ブラウザを chromium だけにし、`webServer` で Chroma・バックエンド・フロントエンドを起動する
-- テストは一時のデータベース（`DB_PATH`）と一時の Chroma で行い、テストの初めに `data/corpus/` と `data/eval/golden_set.csv` の複製を入れる。`data/rag.db`・`data/vectordb/` とサンプルを変えない
+- テストは一時のデータベース（`DB_PATH`）と一時の Chroma で行い、テストの初めに `data/corpus/` と `data/eval/golden_set.csv` の複製を入れる。読み込み元の追加を確かめるテスト（B-056）は、一時のディレクトリに `data/business/` の一部を写して使い、フォルダーをたどれる範囲（`BROWSE_ROOT`）をその一時のディレクトリにする。`data/rag.db`・`data/vectordb/` とサンプルを変えない
 - テストは仮の AI（`AI_PROVIDER=fake`）で行い、外部の AI を呼ばない。実際の LLM の答えの中身で決まる受け入れ条件だけを `e2e/llm.spec.ts` に置き、`LLM_E2E=1` と `.env` の接続情報があるときだけ実行する（費用がかかるため、ふだんの `npx playwright test` では飛ばす）
 - 形式の誤った入力データ・書き換えた文書・大量のデータ（チャンク約 2,000 件・評価の実行 50 回）は、テストの中でサンプルから作る（`e2e/helpers.ts`）
 
 | テストのファイル | 確かめる受け入れ条件 |
 |---|---|
-| `e2e/api.spec.ts` | AC-02・AC-03・AC-04・AC-05・AC-06・AC-07・AC-08・AC-10・AC-12・AC-14・AC-15・AC-16・AC-17・AC-18・AC-19・AC-20・AC-21・AC-23・AC-24・AC-25・AC-27・AC-38・AC-39・AC-40・AC-41・AC-42・AC-43・AC-44・AC-45・AC-46・AC-47・AC-48・AC-49・AC-50・AC-53・AC-56・AC-63・AC-64・AC-65・AC-66・AC-72・AC-73・AC-74・AC-75・AC-77・AC-84・AC-85・AC-87・AC-89・AC-90 |
-| `e2e/ui.spec.ts` | AC-22・AC-91・AC-26・AC-28・AC-29・AC-30・AC-32・AC-33・AC-34・AC-35・AC-36・AC-37・AC-51・AC-52・AC-54・AC-55・AC-57・AC-58・AC-59・AC-60・AC-61・AC-62・AC-68・AC-70・AC-71・AC-76・AC-11・AC-13・AC-78・AC-79・AC-80・AC-81・AC-82・AC-83・AC-86・AC-88（独自のパイプラインは、1 つもない状態から上から順に作るので、画面のテストにまとめる） |
+| `e2e/api.spec.ts` | AC-02・AC-03・AC-04・AC-05・AC-06・AC-07・AC-08・AC-10・AC-12・AC-14・AC-15・AC-16・AC-17・AC-18・AC-19・AC-20・AC-21・AC-23・AC-24・AC-25・AC-27・AC-38・AC-39・AC-40・AC-41・AC-42・AC-43・AC-44・AC-45・AC-46・AC-47・AC-48・AC-49・AC-50・AC-53・AC-56・AC-63・AC-64・AC-65・AC-66・AC-72・AC-73・AC-74・AC-75・AC-77・AC-84・AC-85・AC-87・AC-89・AC-90・AC-92・AC-93・AC-94・AC-95・AC-96・AC-97・AC-99 |
+| `e2e/ui.spec.ts` | AC-22・AC-91・AC-98・AC-26・AC-28・AC-29・AC-30・AC-32・AC-33・AC-34・AC-35・AC-36・AC-37・AC-51・AC-52・AC-54・AC-55・AC-57・AC-58・AC-59・AC-60・AC-61・AC-62・AC-68・AC-70・AC-71・AC-76・AC-11・AC-13・AC-78・AC-79・AC-80・AC-81・AC-82・AC-83・AC-86・AC-88（独自のパイプラインは、1 つもない状態から上から順に作るので、画面のテストにまとめる） |
 | `e2e/llm.spec.ts`（`LLM_E2E=1` のときだけ） | AC-01・AC-09・AC-69 |
 | `tsc --noEmit` / `npm run build` | AC-67 |
 

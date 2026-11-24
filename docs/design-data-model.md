@@ -4,6 +4,7 @@
 
 ```mermaid
 erDiagram
+  sources ||--o{ documents : "読み込み元の下の文書（文書の ID の先頭のフォルダー名で結ぶ）"
   documents ||--o{ nodes : "文書のチャンク"
   collections ||--o{ nodes : "コレクションに入る"
   nodes ||--o{ nodes : "親と子（parent_id）"
@@ -22,7 +23,8 @@ erDiagram
 
 | テーブル | 型名 | 区分 | アプリからの操作 | サンプルの件数 |
 |---|---|---|---|---|
-| documents | `DocumentRecord` | マスタ | 追加・更新（投入・削除で状態の列を変える） | 30（`data/corpus/` のファイル） |
+| sources | `SourceRecord` | マスタ | 追加・削除（読み込み元の追加・解除。B-056） | 1（既定の読み込み元「corpus」） |
+| documents | `DocumentRecord` | マスタ | 追加・更新（投入・削除で状態の列を変える）・削除（読み込み元の解除） | 30（読み込み元「corpus」のファイル） |
 | collections | `CollectionRecord` | マスタ | 追加・更新（作成・再計算）。行は削除しない | 既定の 21 行 ＋ 追加したもの |
 | nodes | `NodeRecord` | トランザクション | 追加・削除（投入・削除・作成・再計算） | 約 2,000（チャンク）＋ 親・木・要約【推測：企画書 6. のデモの値】 |
 | nodes_backup | `NodeRecord` ＋ `jobId` | トランザクション | 追加・削除（処理の取り消し用。処理が完了したら消す） | 0 |
@@ -45,16 +47,28 @@ erDiagram
 
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
 |---|---|---|---|---|---|
-| 文書の ID | `docId` | 文字列 | 必須 | 主キー。`corpus/` からのパス | corpus/備品貸出規程（第3版）.docx |
+| 文書の ID | `docId` | 文字列 | 必須 | 主キー。「読み込み元のフォルダー名/ファイル名」（BR-29） | corpus/備品貸出規程（第3版）.docx |
 | 形式 | `docType` | 文字列 | 必須 | txt／docx／xlsx／pptx／pdf | docx |
 | 題名 | `title` | 文字列 | 必須 | ファイル名から拡張子を除いたもの | 備品貸出規程（第3版） |
 | 投入したときのハッシュ | `sha256` | 文字列 | 任意 | 64 桁の 16 進。未登録は NULL | 3f9a… |
 | 投入日時 | `ingestedAt` | 日時 | 任意 | 未登録（まだ投入していない・削除した）は NULL | 2026-10-30 09:12:00 |
-| Markdown 変換の置き場 | `convertedPath` | 文字列 | 任意 | `converted/ファイル名.md`。txt は NULL | converted/備品貸出規程（第3版）.docx.md |
+| Markdown 変換の置き場 | `convertedPath` | 文字列 | 任意 | `converted/文書の ID.md`（フォルダー名のフォルダーの下）。txt は NULL。B-056 より前に変換したものは `converted/ファイル名.md` のまま | converted/corpus/備品貸出規程（第3版）.docx.md |
 | 施行日 | `effectiveFrom` | 日付 | 任意 | `YYYY-MM-DD`。規程などで本文から取れたときだけ【推測】 | 2026-04-01 |
 | 廃止日 | `effectiveTo` | 日付 | 任意 | `YYYY-MM-DD`。施行日 ≦ 廃止日。次の版の施行日の前日【推測】 | 2026-03-31 |
 
 - 利用状態は持たず、求める（4.4.「計算で求める値」）
+- 文書がどの読み込み元の下にあるかは、文書の ID の先頭のフォルダー名と、ファイル名で求める（フォルダーの読み込み元は同じフォルダー名の文書すべて、ファイルの読み込み元はフォルダー名とファイル名が同じ 1 件）。BR-29 で、同じフォルダー名の読み込み元が 2 つの場所から入らないようにしている
+
+### 読み込み元（sources）
+
+| 列名 | キー | 型 | 必須 | 制約 | 例 |
+|---|---|---|---|---|---|
+| 読み込み元の ID | `sourceId` | 整数 | 必須 | 主キー。最大値 + 1 | 2 |
+| 種類 | `kind` | 文字列 | 必須 | folder／file | folder |
+| 名前 | `name` | 文字列 | 必須 | フォルダーはフォルダー名、ファイルはファイル名 | 01_規程 |
+| フォルダー名 | `folder` | 文字列 | 必須 | 文書の ID の先頭に付ける名前。フォルダーは `name` と同じ、ファイルは親のフォルダーの名前。「/」を含まない | 01_規程 |
+| 場所 | `path` | 文字列 | 必須 | 一意。シンボリックリンクを解いた絶対パス。`BROWSE_ROOT` の下（既定の読み込み元だけは `CORPUS_DIR`） | /Users/katagiri/Documents/備品管理/01_規程 |
+| 追加した日時 | `addedAt` | 日時 | 必須 | | 2026-11-24 10:00:00 |
 
 ### コレクションの記録（collections）
 
@@ -133,6 +147,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 対象 | `target` | 文字列 | 必須 | 画面に出す対象の文 | parent_child（pc_child） |
 | パイプライン | `pipelineId` | 文字列 | 任意 | 評価のとき | parent_child |
 | コレクション | `collectionId` | 文字列 | 任意 | 外部キー → collections。作成・再計算・評価のとき | pc_child |
+| 読み込み元 | `sourceId` | 整数 | 任意 | 読み込み元ごとの投入のとき（B-056）。読み込み元を解除しても残す（外部キーにしない） | 2 |
 | 状態 | `status` | 文字列 | 必須 | 待ち／実行中／完了／失敗 | 完了 |
 | 済んだ件数 | `done` | 整数 | 必須 | 0 ≦ done ≦ total（BR-23） | 48 |
 | 全体の件数 | `total` | 整数 | 必須 | 1 以上 | 48 |
@@ -197,6 +212,15 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 
 ```sql
 PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS sources (
+  source_id  INTEGER PRIMARY KEY,
+  kind       TEXT NOT NULL CHECK (kind IN ('folder','file')),
+  name       TEXT NOT NULL,
+  folder     TEXT NOT NULL CHECK (folder <> '' AND instr(folder, '/') = 0),
+  path       TEXT NOT NULL UNIQUE,
+  added_at   TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS documents (
   doc_id          TEXT PRIMARY KEY,
@@ -289,6 +313,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   target         TEXT NOT NULL,
   pipeline_id    TEXT,
   collection_id  TEXT REFERENCES collections(collection_id),
+  source_id      INTEGER,
   status         TEXT NOT NULL CHECK (status IN ('待ち','実行中','完了','失敗')),
   done           INTEGER NOT NULL DEFAULT 0 CHECK (done >= 0),
   total          INTEGER NOT NULL CHECK (total >= 1),
@@ -405,6 +430,8 @@ export type QuestionCategory =
   | 'A 手順' | 'B 条件・例外' | 'C 版・時点' | 'D 広さの違い' | 'E 言い換え' | 'F 表の読み取り'
   | 'G 番号・名前' | 'H 表の条件検索' | 'I 横断のまとめ' | 'J 関係' | 'K 未記載' | 'L 食い違い';
 
+export type SourceKind = 'folder' | 'file';
+export interface SourceRecord { sourceId: number; kind: SourceKind; name: string; folder: string; path: string; addedAt: string }
 export interface DocumentRecord {
   docId: string; docType: DocType; title: string; sha256: string | null; ingestedAt: string | null;
   convertedPath: string | null; effectiveFrom: string | null; effectiveTo: string | null;
@@ -428,7 +455,7 @@ export type CustomContext = 'chunk' | 'parent';
 export interface CustomPipelineSettings { collectionId: string; filter: CustomFilter; retrieve: CustomRetrieve; rerank: boolean; context: CustomContext }
 export interface CustomPipelineRecord extends CustomPipelineSettings { pipelineId: string; name: string; baseId: string; createdAt: string }
 export interface JobRecord {
-  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; status: JobStatus;
+  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
 export interface EvalRunRecord {
@@ -456,7 +483,12 @@ export interface StatusView {
 }
 export interface ConnectionCheckResult { embedding: 'OK' | '失敗'; llm: 'OK' | '失敗'; error: string | null }
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
-export interface DocumentListView { summary: { total: number; registered: number; stale: number; unregistered: number }; documents: DocumentView[] }
+export interface DocumentTally { registered: number; stale: number; unregistered: number }
+export interface DocumentSourceView { sourceId: number; kind: SourceKind; label: string; path: string; tally: DocumentTally; canIngest: boolean; documents: DocumentView[] }
+export interface DocumentListView { summary: { total: number } & DocumentTally; sources: DocumentSourceView[]; documents: DocumentView[] }
+export interface FsDirView { name: string; path: string; fileCount: number }
+export interface FsFileView { name: string; path: string; docType: DocType }
+export interface FsListView { path: string; parent: string | null; dirs: FsDirView[]; files: FsFileView[] }
 export interface StageCell { value: string; changed: boolean }
 export interface ChoiceOption { value: string; label: string; disabled: boolean; reason: string | null }
 export interface PipelineRowView extends PipelineKey {
@@ -538,7 +570,10 @@ export interface LlmModelInput { llmModel: LlmModel }
 
 ### 文書の取り込み（投入）
 
-- 対象は `data/corpus/`（環境変数 `CORPUS_DIR`）の直下の、拡張子が txt・docx・xlsx・pptx・pdf のファイル。それ以外は一覧に出さない。txt は UTF-8（BOM 付きも可）で読む
+- 対象は読み込み元の下の文書。フォルダーの読み込み元はその直下の、ファイルの読み込み元はそのファイルの、拡張子が txt・docx・xlsx・pptx・pdf の通常のファイル（シンボリックリンク・名前が「.」で始まるものは除く）。それ以外は一覧に出さない。txt は UTF-8（BOM 付きも可）で読む
+- 既定の読み込み元（FR-09）：`sources` の表を初めて作ったとき（新しいデータベースか、B-056 より前のデータベース）だけ、`CORPUS_DIR`（既定は `data/corpus/`）があれば、フォルダー名「corpus」の読み込み元として入れる。すべて解除した後に起動し直しても戻さない。B-056 より前のデータベースの文書の ID（`corpus/〇〇`）は、そのまま読み込み元「corpus」の下の文書になる
+- 読み込み元ごとの投入（FR-02）：処理の `sourceId` の読み込み元の下の、未登録・利用中（要再登録）の文書だけを入れる。`sourceId` のない投入（`POST /api/documents/ingest`）は、すべての読み込み元の文書を対象にする
+- 読み込み元の解除（FR-08）：その下の文書のうち投入したものは、文書の削除（FR-04）と同じくチャンクを消し、その下の文書の行と読み込み元の行を消す。`data/converted/` の Markdown は消さない
 - 投入する前に、対象の文書を形式ごとに読み、読めない（壊れたファイル・パスワード付きなど）ときは、その処理を失敗にして MSG-E14 を出し、何も入れない（1 件でも読めなければ取り込まない）
 - Markdown 変換の規則（FR-03）：Word は見出しのスタイルを `#` の見出しに、表を Markdown の表にする。Excel はシートごとに `## シート名` と表にする（空の行・列は除く）。PowerPoint はスライドごとに `## スライド n タイトル`、本文、発表者のノートを `> ノート:` で残す。PDF はページの上の表題とページ番号（ページごとに同じ位置に繰り返す行）を除き、表は行と列の並びを保つ
 - チャンクを入れる順：文書 × 作成済みのコレクションごとに、古いチャンクを `nodes_backup` に写して消し（BR-07）、分割・埋め込み・保存する。flat_* のコレクションには txt だけを入れる
@@ -556,7 +591,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 - 書き出しの機能は持たない（企画書にない。Excel をデータの置き場にしない。企画書 6.）
 - 控え（バックアップ）の機能は持たない（企画書 8. の今回の扱い。`docs/backlog.md` B-005）。必要なときは、アプリを止めてから `data/rag.db` と `data/vectordb/` を一緒に写す（2 つは対になっていて、片方だけ戻すとチャンクとベクトルが食い違う）
 - 初期の状態に戻す：アプリを止めて `data/rag.db`・`data/vectordb/`・`data/converted/` を消し、起動すると空の状態から作り直す（文書と質問セットは消えない）。評価の記録も消えるので、利用者に確かめてから行う
-- 引き継ぎ：文書の入れ替えは備品管理担当が `data/corpus/` にファイルを置いて投入する。パイプラインを採った理由の残し方は未決（`docs/PRD.md`「未決事項」）
+- 引き継ぎ：文書の入れ替えは備品管理担当が、読み込み元のフォルダーにファイルを置いて投入する（読み込み元の場所は PC ごとに違うので、別の PC に写したときは読み込み元を追加し直す）。パイプラインを採った理由の残し方は未決（`docs/PRD.md`「未決事項」）
 
 ### 日付の扱い
 

@@ -14,6 +14,7 @@ export const MAIN = {
   get vdb() { return path.join(this.dir, 'vectordb'); },
   get envFile() { return path.join(this.dir, '.env'); },
   get log() { return path.join(this.dir, 'backend.log'); },
+  get browse() { return path.join(this.dir, 'browse'); },
 };
 export const FAKE_SECRET = 'sk-ant-test-DO-NOT-LEAK-7d1f';
 
@@ -23,13 +24,29 @@ export function prepareDir(dir: string): void {
   fs.mkdirSync(path.join(dir, 'eval'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'data', 'corpus'), path.join(dir, 'corpus'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'data', 'eval', 'golden_set.csv'), path.join(dir, 'eval', 'golden_set.csv'));
+  prepareBrowse(path.join(dir, 'browse'));
   fs.writeFileSync(path.join(dir, '.env'), `ANTHROPIC_API_KEY=${FAKE_SECRET}\nOPENAI_API_KEY=sk-openai-test-DO-NOT-LEAK-9a2c\nEMBEDDING_PROVIDER=openai\nEMBEDDING_MODEL=text-embedding-3-small\n`);
+}
+
+/**
+ * 読み込み元のテスト（B-056）に使うフォルダー。BROWSE_ROOT にする。
+ * docs/ に業務用データセットの 2 フォルダーを写し、サブフォルダー・読めない形式・同じ名前の別のフォルダー・空のフォルダー・外へのリンクを足す
+ */
+function prepareBrowse(b: string): void {
+  for (const f of ['01_規程', '05_お知らせ']) fs.cpSync(path.join(ROOT, 'data', 'business', f), path.join(b, 'docs', f), { recursive: true });
+  fs.mkdirSync(path.join(b, 'docs', '01_規程', 'サブフォルダー'), { recursive: true });
+  fs.writeFileSync(path.join(b, 'docs', '01_規程', 'サブフォルダー', '読まない.txt'), 'サブフォルダーの中は読まない。\n');
+  fs.writeFileSync(path.join(b, 'docs', '01_規程', '配置図.png'), 'not a document');
+  fs.mkdirSync(path.join(b, 'other', '01_規程'), { recursive: true });
+  fs.writeFileSync(path.join(b, 'other', '01_規程', '別の場所の規程.txt'), '同じ名前の別のフォルダー。\n');
+  fs.mkdirSync(path.join(b, 'empty'), { recursive: true });
+  fs.symlinkSync(os.tmpdir(), path.join(b, 'link'));
 }
 
 export function backendEnv(dir: string, port: number, chromaPort: number, extra: Record<string, string> = {}): Record<string, string> {
   return {
     AI_PROVIDER: 'fake', PORT: String(port), CHROMA_URL: `http://127.0.0.1:${chromaPort}`,
     DB_PATH: path.join(dir, 'rag.db'), CONVERTED_DIR: path.join(dir, 'converted'), CORPUS_DIR: path.join(dir, 'corpus'),
-    EVAL_PATH: path.join(dir, 'eval', 'golden_set.csv'), ENV_PATH: path.join(dir, '.env'), ...extra,
+    EVAL_PATH: path.join(dir, 'eval', 'golden_set.csv'), ENV_PATH: path.join(dir, '.env'), BROWSE_ROOT: path.join(dir, 'browse'), ...extra,
   };
 }

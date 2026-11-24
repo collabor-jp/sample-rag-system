@@ -14,6 +14,9 @@ export type QuestionCategory =
   | 'A 手順' | 'B 条件・例外' | 'C 版・時点' | 'D 広さの違い' | 'E 言い換え' | 'F 表の読み取り'
   | 'G 番号・名前' | 'H 表の条件検索' | 'I 横断のまとめ' | 'J 関係' | 'K 未記載' | 'L 食い違い';
 
+/** 読み込み元（B-056）。文書の ID は「folder/ファイル名」 */
+export type SourceKind = 'folder' | 'file';
+export interface SourceRecord { sourceId: number; kind: SourceKind; name: string; folder: string; path: string; addedAt: string }
 export interface DocumentRecord {
   docId: string; docType: DocType; title: string; sha256: string | null; ingestedAt: string | null;
   convertedPath: string | null; effectiveFrom: string | null; effectiveTo: string | null;
@@ -37,7 +40,7 @@ export type CustomContext = 'chunk' | 'parent';
 export interface CustomPipelineSettings { collectionId: string; filter: CustomFilter; retrieve: CustomRetrieve; rerank: boolean; context: CustomContext }
 export interface CustomPipelineRecord extends CustomPipelineSettings { pipelineId: string; name: string; baseId: string; createdAt: string }
 export interface JobRecord {
-  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; status: JobStatus;
+  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
 /** 処理のログの 1 行（FR-73）。STACK はスタックトレースの 1 行 */
@@ -81,7 +84,15 @@ export interface SettingsView {
   builtVectorCollections: number; busy: boolean;
 }
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
-export interface DocumentListView { summary: { total: number; registered: number; stale: number; unregistered: number }; documents: DocumentView[] }
+export interface DocumentTally { registered: number; stale: number; unregistered: number }
+/** SC-00 の表の 1 段め。documents が 2 段め */
+export interface DocumentSourceView { sourceId: number; kind: SourceKind; label: string; path: string; tally: DocumentTally; canIngest: boolean; documents: DocumentView[] }
+/** documents はすべての読み込み元の文書（sources の documents を並べたもの） */
+export interface DocumentListView { summary: { total: number } & DocumentTally; sources: DocumentSourceView[]; documents: DocumentView[] }
+export interface FsDirView { name: string; path: string; fileCount: number }
+export interface FsFileView { name: string; path: string; docType: DocType }
+/** 追加のダイアログでたどる PC のフォルダー（B-056）。parent は BROWSE_ROOT では null */
+export interface FsListView { path: string; parent: string | null; dirs: FsDirView[]; files: FsFileView[] }
 export interface StageCell { value: string; changed: boolean }
 export interface ChoiceOption { value: string; label: string; disabled: boolean; reason: string | null }
 export interface PipelineRowView extends PipelineKey {

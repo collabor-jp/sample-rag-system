@@ -17,6 +17,10 @@ routes.put('/settings/llm-model', (req, res) => { res.json(S.setLlmModel(body(re
 routes.get('/documents', (_req, res) => { res.json(S.documentsView()); });
 routes.post('/documents/ingest', (_req, res) => { res.status(202).json(S.startIngest()); });
 routes.delete('/documents/:docId', async (req, res) => { res.json(await S.removeDocument(param(req, 'docId'))); });
+routes.get('/fs', (req, res) => { res.json(S.fsView(req.query.path)); });
+routes.post('/sources', (req, res) => { res.status(201).json(S.addSource(body(req))); });
+routes.post('/sources/:sourceId/ingest', (req, res) => { res.status(202).json(S.startSourceIngest(param(req, 'sourceId'))); });
+routes.delete('/sources/:sourceId', async (req, res) => { res.json(await S.removeSource(param(req, 'sourceId'))); });
 
 routes.get('/pipelines', (_req, res) => { res.json(S.pipelineRows()); });
 routes.get('/pipelines/:pipelineId', (req, res) => { res.json(S.pipelineDetail(param(req, 'pipelineId'))); });

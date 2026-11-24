@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import type {
-  CollectionRecord, CustomPipelineRecord, DocumentRecord, EvalResultRecord, EvalRunRecord, JobLogLevel, JobLogRecord, JobRecord, JobStatus, NodeRecord, XlTableRecord,
+  CollectionRecord, CustomPipelineRecord, DocumentRecord, EvalResultRecord, EvalRunRecord, JobLogLevel, JobLogRecord, JobRecord, JobStatus, NodeRecord,
+  SourceRecord, SourceKind, XlTableRecord,
 } from '../../shared/types.js';
 import { CONFIG } from './config.js';
 import { now } from './dates.js';
@@ -14,6 +15,14 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS sources (
+  source_id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('folder','file')),
+  name TEXT NOT NULL,
+  folder TEXT NOT NULL CHECK (folder <> '' AND instr(folder, '/') = 0),
+  path TEXT NOT NULL UNIQUE,
+  added_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS documents (
   doc_id TEXT PRIMARY KEY,
   doc_type TEXT NOT NULL CHECK (doc_type IN ('txt','docx','xlsx','pptx','pdf')),
@@ -82,6 +91,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   target TEXT NOT NULL,
   pipeline_id TEXT,
   collection_id TEXT REFERENCES collections(collection_id),
+  source_id INTEGER,
   status TEXT NOT NULL CHECK (status IN ('待ち','実行中','完了','失敗')),
   done INTEGER NOT NULL DEFAULT 0 CHECK (done >= 0),
   total INTEGER NOT NULL CHECK (total >= 1),
@@ -184,7 +194,11 @@ CREATE TABLE IF NOT EXISTS graph_relations (
   node_id TEXT REFERENCES nodes(node_id) ON DELETE SET NULL
 );
 `;
+// 読み込み元の表を初めて作るとき（新しいデータベースか、B-056 より前のもの）だけ、既定の読み込み元を入れる（FR-09）
+export const sourcesTableIsNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sources'").get();
 db.exec(SCHEMA);
+// B-056 より前のデータベースの jobs に、読み込み元の列を足す
+if (!(db.prepare('PRAGMA table_info(jobs)').all() as { name: string }[]).some((c) => c.name === 'source_id')) db.exec('ALTER TABLE jobs ADD COLUMN source_id INTEGER');
 // router（B-12）は自分のコレクションを持たないので、eval_runs.collection_id を NULL にできる形に移す（記録は残す）
 {
   const col = (db.prepare("PRAGMA table_info(eval_runs)").all() as { name: string; notnull: number }[]).find((c) => c.name === 'collection_id');
@@ -301,6 +315,30 @@ export function insertCustomPipeline(c: Omit<CustomPipelineRecord, 'pipelineId' 
 }
 export function deleteCustomPipeline(pipelineId: string): void {
   db.prepare('DELETE FROM custom_pipelines WHERE pipeline_id = ?').run(pipelineId);
+}
+
+// ===== 読み込み元（B-056） =====
+export function listSources(): SourceRecord[] {
+  return all<SourceRecord>(db.prepare('SELECT * FROM sources ORDER BY path').all());
+}
+export function getSource(sourceId: number): SourceRecord | undefined {
+  return toCamel<SourceRecord>(db.prepare('SELECT * FROM sources WHERE source_id = ?').get(sourceId) as Row | undefined);
+}
+/** ID は既存の最大値 + 1（BR-21 と同じ決め方） */
+export function insertSource(s: { kind: SourceKind; name: string; folder: string; path: string }): SourceRecord {
+  return tx(() => {
+    const id = ((db.prepare('SELECT MAX(source_id) AS m FROM sources').get() as { m: number | null }).m ?? 0) + 1;
+    db.prepare('INSERT INTO sources (source_id, kind, name, folder, path, added_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, s.kind, s.name, s.folder, s.path, now());
+    return getSource(id) as SourceRecord;
+  });
+}
+/** 読み込み元と、その下の文書の行を消す（チャンクは先に ingest.ts の deleteDocument で消しておく） */
+export function deleteSourceRows(sourceId: number, docIds: string[]): void {
+  tx(() => {
+    const del = db.prepare('DELETE FROM documents WHERE doc_id = ?');
+    for (const d of docIds) del.run(d);
+    db.prepare('DELETE FROM sources WHERE source_id = ?').run(sourceId);
+  });
 }
 
 // ===== 文書 =====
@@ -455,8 +493,8 @@ export function ftsCount(name: string): number {
 export function insertJob(j: Omit<JobRecord, 'jobId' | 'done' | 'message' | 'startedAt' | 'finishedAt' | 'status' | 'createdAt'>): JobRecord {
   return tx(() => {
     const id = ((db.prepare('SELECT MAX(job_id) AS m FROM jobs').get() as { m: number | null }).m ?? 0) + 1;
-    db.prepare(`INSERT INTO jobs (job_id, kind, target, pipeline_id, collection_id, status, done, total, message, created_at)
-      VALUES (?, ?, ?, ?, ?, '待ち', 0, ?, '', ?)`).run(id, j.kind, j.target, j.pipelineId, j.collectionId, j.total, now());
+    db.prepare(`INSERT INTO jobs (job_id, kind, target, pipeline_id, collection_id, source_id, status, done, total, message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, '待ち', 0, ?, '', ?)`).run(id, j.kind, j.target, j.pipelineId, j.collectionId, j.sourceId, j.total, now());
     return getJob(id) as JobRecord;
   });
 }

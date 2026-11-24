@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +26,8 @@ const resolvePath = (v: string | undefined, def: string) => (v ? path.resolve(v)
 export const CONFIG = {
   dbPath: resolvePath(process.env.DB_PATH, 'data/rag.db'),
   corpusDir: resolvePath(process.env.CORPUS_DIR, 'data/corpus'),
+  // 追加のダイアログでたどれる範囲と、読み込み元にできる場所（BR-29）。テストでは一時のディレクトリにする
+  browseRoot: path.resolve(process.env.BROWSE_ROOT ?? os.homedir()),
   convertedDir: resolvePath(process.env.CONVERTED_DIR, 'data/converted'),
   chromaUrl: process.env.CHROMA_URL ?? 'http://127.0.0.1:8000',
   aiProvider: (process.env.AI_PROVIDER === 'fake' ? 'fake' : 'real') as 'fake' | 'real',

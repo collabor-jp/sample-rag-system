@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import type {
-  AskResult, ChunkCountView, CollectionListView, ComparisonView, ConnectionCheckResult, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView,
-  SettingsView, StatusView, StoreContentView, StoreTreeView,
+  AskResult, ChunkCountView, CollectionListView, ComparisonView, ConnectionCheckResult, DocumentSourceView, EvaluationView, FsListView, JobLogView, JobView,
+  PipelineDetailView, PipelineRowView, SettingsView, StatusView, StoreContentView, StoreTreeView,
 } from '../shared/types';
 import { FAKE_SECRET, MAIN, ROOT } from './env';
 import { buildAll, chunkCount, documents, hashDir, job, sleep, Stack, waitIdle } from './helpers';
@@ -427,9 +427,10 @@ test('AC-27 投入した文書の中身を変えると「利用中（要再登�
 });
 
 test('AC-25 txt 以外の 22 文書の Markdown ができ、見出し・表・シート名・発表者のノートが残り、PDF のページ番号が混ざらない', async () => {
-  const files = fs.readdirSync(MAIN.converted).filter((f) => f.endsWith('.md'));
+  // 読み込み元のフォルダー名の下に置く（B-056）
+  const files = fs.readdirSync(path.join(MAIN.converted, 'corpus')).filter((f) => f.endsWith('.md'));
   expect(files.length).toBe(22);
-  const read = (n: string) => fs.readFileSync(path.join(MAIN.converted, `${n}.md`), 'utf8');
+  const read = (n: string) => fs.readFileSync(path.join(MAIN.converted, 'corpus', `${n}.md`), 'utf8');
   const docx = read('備品貸出規程（第3版）.docx');
   expect(docx).toMatch(/^#{1,4} .*第3章/m);
   expect(docx).toMatch(/^#{1,4} .*第8条/m);
@@ -514,7 +515,7 @@ test('AC-17 評価の実行中に質問すると回答が返り、文書の削�
   expect(a.answer.length).toBeGreaterThan(0);
   const r = await api.delete(`/api/documents/${encodeURIComponent('corpus/引継ぎメモ_東京工場.txt')}`);
   expect(r.status()).toBe(422);
-  expect(await errorOf(r)).toBe('処理の実行中・待ちがあるあいだは、文書を削除できません。処理のタブで終わるのを待ってください。');
+  expect(await errorOf(r)).toBe('処理の実行中・待ちがあるあいだは、文書の削除と読み込み元の解除ができません。処理のタブで終わるのを待ってください。');
   await waitIdle(api);
 });
 
@@ -799,5 +800,130 @@ test.describe('別の構成で起動するもの', () => {
     expect(fs.readFileSync(envPath, 'utf8')).toContain(`ANTHROPIC_API_KEY=${keyA}`);
     expect(r2.stdout + r2.stderr).not.toContain('SECRET');
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+// ===== 読み込み元（B-056）。別の組のデータで確かめ、ほかのテストの文書の件数を変えない =====
+test.describe('読み込み元', () => {
+  test('AC-99 既定の読み込み元「corpus」／AC-92・AC-93 フォルダー・ファイルの追加／AC-94 断る追加／AC-96 読み込み元ごとの投入／AC-95・AC-97 解除', async () => {
+    const s = await new Stack('sources-api', 3208, 8208).start();
+    const B = path.join(s.dir, 'browse');
+    const docsView = async () => (await documents(s.api));
+    const add = (kind: string, p: string) => s.api.post('/api/sources', { data: { kind, path: p } });
+    try {
+      // AC-99 初めて起動すると、読み込み元「corpus」の下に corpus/〇〇 の 30 文書がある
+      let d = await docsView();
+      expect(d.sources.map((x) => x.label)).toEqual(['corpus']);
+      expect(d.sources[0].documents).toHaveLength(30);
+      expect(d.documents.every((x) => x.docId.startsWith('corpus/'))).toBe(true);
+
+      // フォルダーをたどる API：BROWSE_ROOT から始まり、上はない。リンク・隠しは出さない
+      const root = (await (await s.api.get('/api/fs')).json()) as FsListView;
+      expect(root.parent).toBeNull();
+      expect(root.dirs.map((x) => x.name).sort()).toEqual(['docs', 'empty', 'other']);
+      const kitei = (await (await s.api.get(`/api/fs?path=${encodeURIComponent(path.join(B, 'docs', '01_規程'))}`)).json()) as FsListView;
+      expect(kitei.dirs.map((x) => x.name)).toEqual(['サブフォルダー']);
+      expect(kitei.files).toHaveLength(8);
+      expect(kitei.files.some((f) => f.name.endsWith('.png'))).toBe(false);
+      for (const p of ['/', os.tmpdir(), path.join(B, 'link'), path.join(B, 'ない')]) {
+        const r = await s.api.get(`/api/fs?path=${encodeURIComponent(p)}`);
+        expect(r.status(), p).toBe(400);
+        expect(await errorOf(r)).toBe('その場所は読み込み元にできません（ホームフォルダーの下にある、フォルダーか読み込めるファイルを選んでください）。');
+      }
+
+      // AC-92 フォルダーを追加すると、直下の読み込める 8 文書だけが「01_規程/〇〇」で未登録として出る
+      const r1 = await add('folder', path.join(B, 'docs', '01_規程'));
+      expect(r1.status(), await r1.text()).toBe(201);
+      const kiteiSrc = (await r1.json()) as DocumentSourceView;
+      expect(kiteiSrc.label).toBe('01_規程');
+      expect(kiteiSrc.documents).toHaveLength(8);
+      expect(kiteiSrc.documents.every((x) => x.docId.startsWith('01_規程/') && x.status === '未登録')).toBe(true);
+      expect(kiteiSrc.documents.some((x) => x.name === '読まない.txt' || x.name === '配置図.png')).toBe(false);
+
+      // AC-93 ファイルを追加すると、その文書だけが「親のフォルダー名/ファイル名」で出る
+      const notice = fs.readdirSync(path.join(B, 'docs', '05_お知らせ')).find((f) => f.endsWith('.txt')) as string;
+      const r2 = await add('file', path.join(B, 'docs', '05_お知らせ', notice));
+      expect(r2.status(), await r2.text()).toBe(201);
+      const fileSrc = (await r2.json()) as DocumentSourceView;
+      expect(fileSrc.label).toBe(`05_お知らせ/${notice}`);
+      expect(fileSrc.documents.map((x) => x.docId)).toEqual([`05_お知らせ/${notice}`]);
+
+      // AC-94 断る追加
+      const reject = async (r: Awaited<ReturnType<APIRequestContext['post']>>, status: number, msg: string) => {
+        expect(r.status()).toBe(status);
+        expect(await errorOf(r)).toBe(msg);
+      };
+      await reject(await add('folder', path.join(B, 'other', '01_規程')), 422,
+        `同じ名前のフォルダー「01_規程」が、別の場所（${fs.realpathSync(path.join(B, 'docs', '01_規程'))}）から読み込み元に入っています。文書の ID（フォルダー名/ファイル名）が重なるので、追加できません。`);
+      await reject(await add('folder', path.join(B, 'docs', '01_規程')), 422, '「01_規程」は、すでに読み込み元に入っています。');
+      const oneKitei = kitei.files[0].name;
+      await reject(await add('file', path.join(B, 'docs', '01_規程', oneKitei)), 422, `「01_規程/${oneKitei}」は、すでに読み込み元に入っています。`);
+      await reject(await add('folder', path.join(B, 'docs', '05_お知らせ')), 422, '「05_お知らせ」は、すでに読み込み元に入っています。');
+      await reject(await add('folder', path.join(B, 'empty')), 422, 'このフォルダーの直下には、読み込めるファイル（txt・docx・xlsx・pptx・pdf）がありません。');
+      for (const [k, p] of [['folder', os.tmpdir()], ['folder', path.join(B, 'link')], ['folder', path.join(B, 'ない')], ['file', path.join(B, 'docs', '01_規程', '配置図.png')]]) {
+        await reject(await add(k, p), 400, 'その場所は読み込み元にできません（ホームフォルダーの下にある、フォルダーか読み込めるファイルを選んでください）。');
+      }
+      expect((await add('drive', path.join(B, 'docs'))).status()).toBe(400);
+      expect((await docsView()).sources).toHaveLength(3);
+
+      // AC-96 01_規程 の［登録］で、その下の文書だけが利用中になる。ほかの読み込み元は未登録のまま
+      const ing = await s.api.post(`/api/sources/${kiteiSrc.sourceId}/ingest`);
+      expect(ing.status(), await ing.text()).toBe(202);
+      const ingJob = (await ing.json()) as { jobId: number };
+      await waitIdle(s.api);
+      expect((await job(s.api, ingJob.jobId)).target).toBe('01_規程（8 件）');
+      d = await docsView();
+      const byLabel = (l: string) => d.sources.find((x) => x.label === l) as DocumentSourceView;
+      expect(byLabel('01_規程').documents.every((x) => x.status === '利用中')).toBe(true);
+      expect(byLabel('01_規程').canIngest).toBe(false);
+      expect(byLabel(`05_お知らせ/${notice}`).documents[0].status).toBe('未登録');
+      expect(byLabel('corpus').documents.every((x) => x.status === '未登録')).toBe(true);
+      expect(fs.readdirSync(path.join(s.dir, 'converted', '01_規程')).length).toBe(8);
+      // AC-24 投入する文書がない読み込み元は 422（MSG-E11）
+      const none = await s.api.post(`/api/sources/${kiteiSrc.sourceId}/ingest`);
+      expect(none.status()).toBe(422);
+      expect(await errorOf(none)).toBe('投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。');
+      expect((await s.api.post('/api/sources/999/ingest')).status()).toBe(404);
+
+      // 01_規程 のチャンクを files_500 に入れる
+      expect((await s.api.post('/api/collections/files_500/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      const counted = async () => {
+        const v = (await (await s.api.get('/api/collections/chunk-counts')).json()) as ChunkCountView;
+        const i = v.columns.indexOf('files_500');
+        return v.rows.filter((r) => r.docId.startsWith('01_規程/')).map((r) => r.counts[i] ?? 0);
+      };
+      expect(await counted()).toHaveLength(8);
+      expect((await counted()).every((n) => n > 0)).toBe(true);
+
+      // AC-95 処理の実行中は解除できない
+      await s.restartBackend({ FAKE_DELAY_MS: '100' });
+      expect((await s.api.post(`/api/sources/${byLabel('corpus').sourceId}/ingest`)).status()).toBe(202);
+      await reject(await s.api.delete(`/api/sources/${kiteiSrc.sourceId}`), 422, '処理の実行中・待ちがあるあいだは、文書の削除と読み込み元の解除ができません。処理のタブで終わるのを待ってください。');
+      await waitIdle(s.api);
+      expect((await docsView()).sources).toHaveLength(3);
+
+      // AC-97 解除すると、その下の文書のチャンクが消え、一覧から外れ、元のファイルは残る
+      const before = hashDir(path.join(B, 'docs', '01_規程'));
+      const rm = await s.api.delete(`/api/sources/${kiteiSrc.sourceId}`);
+      expect(rm.status(), await rm.text()).toBe(200);
+      expect(await rm.json()).toEqual({ removedDocs: 8 });
+      expect((await counted()).length).toBe(0);
+      const nodes = (await (await s.api.get('/api/stores/SQLite3/nodes')).json()) as StoreContentView;
+      expect(JSON.stringify(nodes.data)).not.toContain('01_規程/');
+      d = await docsView();
+      expect(d.sources.map((x) => x.label).sort()).toEqual(['corpus', `05_お知らせ/${notice}`].sort());
+      expect(d.documents.some((x) => x.docId.startsWith('01_規程/'))).toBe(false);
+      expect(hashDir(path.join(B, 'docs', '01_規程'))).toEqual(before);
+      expect((await s.api.delete(`/api/sources/${kiteiSrc.sourceId}`)).status()).toBe(404);
+
+      // AC-99 すべて解除して起動し直しても、「corpus」は戻らない
+      for (const x of d.sources) expect((await s.api.delete(`/api/sources/${x.sourceId}`)).status()).toBe(200);
+      await s.restartBackend();
+      expect((await docsView()).sources).toEqual([]);
+      expect(fs.readdirSync(path.join(s.dir, 'corpus')).length).toBe(30);
+    } finally {
+      await s.stop();
+    }
   });
 });

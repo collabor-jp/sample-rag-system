@@ -85,6 +85,11 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .dbbtn{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#2B2620;cursor:pointer;text-align:left}
 .dbbtn:hover{background:#F1EDE5}
 .dbbtn-on{background:#E3ECEA;color:#2F5B57;font-weight:500}
+.pk{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#2B2620;cursor:pointer;text-align:left}
+.pk:hover{background:#F1EDE5}
+.pk:focus-visible{outline:2px solid #2F5B57;outline-offset:-2px}
+.pk-on{background:#E3ECEA;color:#2F5B57;font-weight:500}
+.pk:disabled{color:#8E867A;background:transparent;cursor:default}
 .stage{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:10px;border:1px solid #DDD6CA;background:#F7F4EE}
 .stage-chg{border-color:#DFC08A;background:#FBF3E3}
 .kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
