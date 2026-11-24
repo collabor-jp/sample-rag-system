@@ -33,4 +33,8 @@ export const CONFIG = {
   port: Number(process.env.PORT ?? 3001),
 };
 
-export const EMBEDDING_DIMS = CONFIG.embeddingModel === 'text-embedding-3-large' ? 3072 : 1536;
+/** 選べる埋め込みのモデルと次元数（FR-98） */
+export const EMBEDDING_MODELS = [{ model: 'text-embedding-3-small', dimensions: 1536 }, { model: 'text-embedding-3-large', dimensions: 3072 }] as const;
+export const dimsOf = (model: string) => (model === 'text-embedding-3-large' ? 3072 : 1536);
+/** 今の埋め込みの次元数。SC-08 でモデルを変えると CONFIG.embeddingModel が変わるので、そのたびに求める */
+export const embeddingDims = () => dimsOf(CONFIG.embeddingModel);

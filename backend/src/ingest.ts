@@ -4,7 +4,7 @@ import graphology from 'graphology';
 import louvainModule from 'graphology-communities-louvain';
 import type { CollectionRecord, DocType, DocumentRecord, DocumentStatus, JobLogLevel, NodeKind, NodeRecord, XlTableRecord } from '../../shared/types.js';
 import { complete, embed, Meter, parseJson } from './ai.js';
-import { CONFIG, EMBEDDING_DIMS } from './config.js';
+import { CONFIG, embeddingDims } from './config.js';
 import { corpusPath, docTypeOf, readAsMarkdown, readConverted, writeConverted, xlsxSheets } from './convert/index.js';
 import { addDays, dateInt, NO_END, NO_START, now } from './dates.js';
 import * as D from './db.js';
@@ -638,7 +638,7 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
   const members = membersOf(primary);
   // モデルの違うベクトルは混ぜられないので、作り直す前に消す（BR-02）
   for (const m of members) {
-    if (hasVectors(m) && m.embeddingModel && (m.embeddingModel !== CONFIG.embeddingModel || m.dimensions !== EMBEDDING_DIMS)) await V.dropCollection(m.collectionId);
+    if (hasVectors(m) && m.embeddingModel && (m.embeddingModel !== CONFIG.embeddingModel || m.dimensions !== embeddingDims())) await V.dropCollection(m.collectionId);
   }
   const docs = docsFor(primary, inUseDocs());
   ctx.log(`使用中の文書 ${docs.length} 件から ${members.map((m) => m.collectionId).join('・')} を作り直します`);
@@ -665,7 +665,7 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
   const at = now();
   D.tx(() => {
     for (const m of members) {
-      if (hasVectors(m)) D.markBuilt(m.collectionId, CONFIG.embeddingProvider, CONFIG.embeddingModel, EMBEDDING_DIMS, at);
+      if (hasVectors(m)) D.markBuilt(m.collectionId, CONFIG.embeddingProvider, CONFIG.embeddingModel, embeddingDims(), at);
       else D.markBuilt(m.collectionId, null, null, null, at);
     }
   });

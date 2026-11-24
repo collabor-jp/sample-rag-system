@@ -105,11 +105,11 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 {{runningLabel}}</span>
 </sc-if>
 <dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px">
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込み</dt><dd style="margin: 0; font-weight: 500" class="mono">OpenAI / text-embedding-3-small</dd></div>
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込みの接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM の接続</dt><dd style="margin: 0"><span class="{{connCls}}">{{connLabel}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込み</dt><dd style="margin: 0; font-weight: 500" class="mono">OpenAI / {{embModel}}</dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM</dt><dd style="margin: 0; font-weight: 500" class="mono">{{llmModel}}</dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込みの接続</dt><dd style="margin: 0"><span class="{{connE.cls}}">{{connE.label}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM の接続</dt><dd style="margin: 0"><span class="{{connL.cls}}">{{connL.label}}</span></dd></div>
 </dl>
-<button class="btn btn-sm" onClick="{{checkConn}}">接続を確かめる</button>
 </div>
 </sc-if>
 <div style="max-width: 1360px; margin: 0 auto; padding: 0 12px; display: flex; align-items: center; gap: 12px">
@@ -213,8 +213,8 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 12px 24px">
 <div style="display: flex; flex-direction: column; gap: 2px; font-size: 13px">
-<span class="lbl">埋め込みの設定（.env）</span>
-<span class="mono" style="font-size: 13px; font-weight: 500">OpenAI / text-embedding-3-small · 1536 次元</span>
+<span class="lbl">今の埋め込みのモデル（設定のタブ）</span>
+<span style="display: inline-flex; align-items: baseline; gap: 10px"><span class="mono" style="font-size: 13px; font-weight: 500">OpenAI / {{embModel}} · {{embDims}} 次元</span><button class="btn-link" style="min-height: 0; padding: 0" onClick="{{openConn}}">設定で変える</button></span>
 </div>
 </div>
 <div class="card" style="padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end">
@@ -232,10 +232,10 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <sc-if value="{{newColl.hasErr}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; flex: 1 0 100%; font-size: 12px; color: #7E2A12">{{newColl.err}}</p></sc-if>
 </div>
-<p style="margin: 0; font-size: 12px; color: #5E554A">埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">「埋め込みのモデル（作成時）」は、そのコレクションを作成・再計算したときのモデルです。設定のタブのモデルと違うもの（モデル不一致）は検索にも投入にも使えないため、［再計算］で作り直してください。</p>
 <div class="card tblbox">
 <table class="tbl">
-<thead><tr><th>コレクション・保存先</th><th>種類</th><th>使うパイプライン</th><th class="num">保存件数</th><th>準備</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<thead><tr><th>コレクション・保存先</th><th>種類</th><th>使うパイプライン</th><th class="num">保存件数</th><th>準備</th><th>埋め込みのモデル（作成時）</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
 <sc-for list="{{collRows}}" as="c" hint-placeholder-count="10">
 <tr class="{{c.rowCls}}">
@@ -243,7 +243,8 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <td style="color: #5E554A">{{c.kind}}</td>
 <td class="mono" style="color: #5E554A; white-space: normal; max-width: 260px">{{c.methods}}</td>
 <td class="num" style="font-weight: 700">{{c.count}}</td>
-<td><span class="{{c.readyCls}}">{{c.readyLabel}}</span><sc-if value="{{c.bad}}" hint-placeholder-val="{{ false }}"><br><span class="mono" style="display: inline-block; margin-top: 6px; color: #7E2A12">記録: text-embedding-3-large · 3072 次元</span></sc-if></td>
+<td><span class="{{c.readyCls}}">{{c.readyLabel}}</span></td>
+<td class="mono" style="color: {{c.embColor}}; white-space: nowrap">{{c.emb}}</td>
 <td class="mono">{{c.at}}</td>
 <td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">中身を見る</button></sc-if><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}">{{c.btnLabel}}</button></td>
 </tr>
@@ -751,6 +752,42 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </section>
 </sc-if>
 
+<!-- ============ 設定（SC-08） ============ -->
+<sc-if value="{{isConn}}" hint-placeholder-val="{{ false }}">
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start">
+<sc-if value="{{connBusy}}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 8px; background: #F5E6C8; color: #7A4E08; font-size: 13px">処理の実行中・待ちがあるあいだは、API キーと埋め込みのモデルを変えられません（BR-28）。処理のタブで終わるのを待ってください。</p>
+</sc-if>
+<sc-for list="{{apiCards}}" as="c" hint-placeholder-count="2">
+<div class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h3 style="margin: 0; font-size: 15px">{{c.title}}</h3><span style="font-size: 12px; color: #5E554A">{{c.use}}</span></div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="{{c.keyId}}">API キー</label><span class="mono" style="font-size: 11px; color: #5E554A">{{c.env}}</span><span class="{{c.keyCls}}" style="margin-left: auto">{{c.keyState}}</span></div>
+<div style="display: flex; gap: 8px">
+<input id="{{c.keyId}}" type="password" autocomplete="off" class="field" style="flex: 1; min-width: 0" placeholder="{{c.placeholder}}" value="{{c.keyValue}}" onChange="{{c.onKey}}" disabled="{{connBusy}}">
+<button class="btn" onClick="{{c.saveKey}}" disabled="{{c.keyEmpty}}">保存する</button>
+</div>
+<span style="font-size: 12px; color: #5E554A">.env に書きます。今の値は画面に出しません。</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="{{c.modelId}}">モデル</label>
+<select id="{{c.modelId}}" class="field" style="min-height: 40px" value="{{c.model}}" onChange="{{c.onModel}}" disabled="{{c.modelLocked}}"><sc-for list="{{c.options}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.label}}</option></sc-for></select>
+<span style="font-size: 12px; color: {{c.noteColor}}; line-height: 1.6">{{c.note}}</span></div>
+
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid #E9E3D9">
+<div style="display: flex; align-items: center; gap: 10px">
+<span class="lbl" style="margin-right: auto">接続</span>
+<span style="font-size: 12px; color: #5E554A">最後に確かめた日時 <span class="mono">{{c.at}}</span></span>
+<button class="btn" onClick="{{c.check}}" disabled="{{c.checking}}">接続を確かめる</button>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 10px; min-height: 28px"><span class="{{c.cls}}">{{c.label}}</span><span style="font-size: 13px; line-height: 1.6; color: {{c.msgColor}}">{{c.msg}}</span></div>
+</div>
+</div>
+</sc-for>
+</section>
+</sc-if>
+
 </main>
 </div>
 
@@ -771,6 +808,19 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </sc-if>
 
+<sc-if value="{{showEmbConfirm}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlge" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
+<h2 id="dlge" style="margin: 0; font-size: 17px">埋め込みのモデルを変えますか</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.7">{{embFrom}} から <strong class="mono">{{embTo}}</strong> に変えます。作成済みのコレクション {{madeCount}} 件がモデル不一致になり、コレクションのタブで［再計算］するまで、それを使うパイプラインで質問・評価・投入ができません。再計算には埋め込みの費用がかかります。</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button class="btn" onClick="{{cancelEmb}}">キャンセル</button>
+<button class="btn btn-primary" onClick="{{confirmEmb}}">変える</button>
+</div>
+</div>
+</div>
+</sc-if>
+
 <sc-if value="{{showDelete}}" hint-placeholder-val="{{ false }}">
 <div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
 <div role="dialog" aria-modal="true" aria-labelledby="dlgt" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
@@ -786,7 +836,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mismatch":{"editor":"boolean","default":false,"section":"デモ"},"$preview":{"width":1440,"height":1400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mismatch":{"editor":"boolean","default":false,"section":"デモ"},"connFail":{"editor":"boolean","default":false,"section":"デモ"},"keyMissing":{"editor":"boolean","default":false,"section":"デモ"},"$preview":{"width":1440,"height":1400}}'>
 var TYPE_NAMES = ['A 手順', 'B 条件・例外', 'C 版・時点', 'D 広さの違い', 'E 言い換え', 'F 表の読み取り', 'G 番号・名前', 'H 表の条件検索', 'I 横断のまとめ', 'J 関係', 'K 未記載', 'L 食い違い'];
 var ORDER = [['A1','A3','A2','A4'],['B2','B1','B3','B4'],['C1','C2','C3','C4'],['D3','D1','D2','D4'],['E1','E2','E3','E4'],['F1','F2','F3','F4'],['G1','G2','G3','G4'],['H1','H2','H3','H4'],['I4','I1','I2','I3'],['J1','J2','J3','J4'],['K1','K2','K3','K4'],['L1','L2','L3','L4']];
 var BASIC = ['A1','A3','B2','D3','E1','E2','G1','I4','K1','K2','L1','L2'];
@@ -1104,7 +1154,7 @@ class Component extends DCLogic {
       question: '', result: null, unknown: false, onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
-      conn: 'unchecked', status: '', deleteTarget: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: ''
+      conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: ''
     };
   }
   componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
@@ -1168,7 +1218,8 @@ class Component extends DCLogic {
     this.addJob(isNew ? '作成' : '再計算', id, id, 30, 1, function () {
       var at = Object.assign({}, self.state.collAt); at[id] = stamp().slice(0, 16);
       var made = Object.assign({}, self.state.made); made[id] = true;
-      var p = { collAt: at, made: made };
+      var ce = Object.assign({}, self.state.collEmb); ce[id] = self.state.emb;
+      var p = { collAt: at, made: made, collEmb: ce };
       if (id === 'flat_1500') p.fixed1500 = true;
       var df = COLL_DEFS[id];
       if (df && df.fts && df.fts !== 'pc') { made[df.fts] = true; at[df.fts] = at[id]; }
@@ -1219,7 +1270,8 @@ class Component extends DCLogic {
       ['compare', 'パイプラインの比較', 'パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。'],
       ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
       ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
-      ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。']]
+      ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
+      ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。']]
       .map(function (t) { return { label: t[1], tip: t[2], cls: s.tab === t[0] ? 'tab tab-on' : 'tab', pick: function () { self.setState({ tab: t[0], view: false }); } }; });
     var pickActive = function (m) { return function () { self.setState({ active: m.key, status: 'パイプラインを「' + m.name + '」に切り替えました。' }); }; };
 
@@ -1435,11 +1487,14 @@ class Component extends DCLogic {
     var runningJob = null;
     s.jobs.forEach(function (j) { if (j.status === '実行中') runningJob = j; });
     var collRows = COLLS.map(function (c) {
-      var id = c.id, made = self.collMade(id), bad = id === 'flat_1500' && mm, users = usedBy(id);
+      var id = c.id, made = self.collMade(id), vec = /Chroma/.test(c.kind), users = usedBy(id);
+      var demoBad = id === 'flat_1500' && mm, rec = made && vec ? (demoBad ? 'text-embedding-3-large' : s.collEmb[id] || 'text-embedding-3-small') : '';
+      var bad = demoBad || (!!rec && rec !== s.emb);
       var anyImpl = users.some(function (u) { return !!M(u).st; });
       return { id: id, kind: c.kind, methods: users.join('、') || '—', count: made ? collCount[id].toLocaleString() + (id === 'pc_parent' ? '（親の節）' : '') : '—', bad: bad,
         readyLabel: bad ? 'モデル不一致' : made ? '準備済み' : anyImpl ? '未作成' : '未作成（パイプラインが未実装）',
         readyCls: bad ? 'badge b-err' : made ? 'badge b-ok' : 'badge b-mute', rowCls: made ? '' : 'row-mute',
+        emb: rec ? rec + ' · ' + (rec === 'text-embedding-3-large' ? 3072 : 1536) + ' 次元' : made ? '—（ベクトルなし）' : '—', embColor: bad ? '#7E2A12' : '#5E554A',
         at: made ? s.collAt[id] : '—', btnLabel: made ? '再計算' : '作成', cannot: !made && !anyImpl && !COLL_DEFS[id] && !/_fts$/.test(id),
         rebuildLabel: id + ' を' + (made ? '再計算' : '作成'), rebuild: function () { self.rebuild(id); },
         canView: made, view: function () { self.setState({ tab: 'db', dbStore: '', dbTable: id === 'md_500_fts' ? 'sqlite:md_500_fts' : id === 'pc_parent' ? 'sqlite:nodes' : 'chroma:' + id }); } };
@@ -1566,9 +1621,6 @@ class Component extends DCLogic {
       isCompare: s.tab === 'compare', isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
       // データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）。パイプラインの一覧は見出しと番号・パイプライン名の列を固定する（.tbl-freeze）
       mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' || ((s.tab === 'method' || s.tab === 'custom') && !(s.view && dMethod && dMethod.st)) ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
-      connLabel: s.conn === 'ok' ? 'OK' : s.conn === 'checking' ? '確認中…' : '未確認',
-      connCls: s.conn === 'ok' ? 'badge b-ok' : s.conn === 'checking' ? 'badge b-info' : 'badge b-mute',
-      checkConn: function () { self.setState({ conn: 'checking' }); setTimeout(function () { self.setState({ conn: 'ok', status: '埋め込みと LLM の接続を確かめました（どちらも OK）。' }); }, 1200); },
       runningJob: !!runningJob, runningLabel: runningJob ? '処理中: ' + runningJob.kind + ' ' + runningJob.target + ' ' + runningJob.done + '/' + runningJob.total : '',
       mismatchOn: mm,
       docSummary: docSummary, docRows: docRows, collOptions: collOptions, docColl: s.docColl,
@@ -1653,7 +1705,37 @@ class Component extends DCLogic {
         var on = s.docs[d[0]].on;
         return { name: d[0], fmt: d[1], cells: chunkCols.map(function (c) { var n = on ? countIn(d, c) : 0; return { v: n ? n : '—', cls: n ? 'num' : 'num dzero' }; }) };
       }),
-      dataChunks: s.dataSub === 'chunks', isColl: s.tab === 'coll',
+      dataChunks: s.dataSub === 'chunks', isColl: s.tab === 'coll', isConn: s.tab === 'conn',
+      embModel: s.emb, embDims: s.emb === 'text-embedding-3-large' ? 3072 : 1536, llmModel: s.llm,
+      connBusy: s.jobs.some(function (j) { return j.status === '待ち' || j.status === '実行中'; }),
+      madeCount: COLLS.filter(function (c) { return self.collMade(c.id); }).length,
+      connE: this.connBadge('emb'), connL: this.connBadge('llm'),
+      apiCards: [
+        { k: 'a', kind: 'llm', title: 'Anthropic', use: 'LLM（回答・採点・再ランキング・要約・抜き出し）', env: 'ANTHROPIC_API_KEY', model: s.llm,
+          options: [['claude-haiku-5-5', 'claude-haiku-5-5'], ['claude-sonnet-5-5', 'claude-sonnet-5-5'], ['claude-opus-5-5', 'claude-opus-5-5']],
+          note: '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。', warn: false,
+          onModel: function (e) { self.setState({ llm: e.target.value, status: 'LLM のモデルを「' + e.target.value + '」に切り替えました。' }); } },
+        { k: 'o', kind: 'emb', title: 'OpenAI', use: '埋め込み', env: 'OPENAI_API_KEY', model: s.emb,
+          options: [['text-embedding-3-small', 'text-embedding-3-small（1536 次元）'], ['text-embedding-3-large', 'text-embedding-3-large（3072 次元）']],
+          note: '変えると、作成済みのコレクション（今は ' + COLLS.filter(function (c) { return self.collMade(c.id); }).length + ' 件）がすべてモデル不一致になり、コレクションのタブで［再計算］するまで使えません（埋め込みの費用がかかります）。', warn: true,
+          onModel: function (e) { if (e.target.value !== self.state.emb) self.setState({ embTo: e.target.value }); } }
+      ].map(function (c) {
+        var set = self.state.keySet[c.k] && !(c.k === 'a' && self.props.keyMissing), b = self.connBadge(c.kind), busy = s.jobs.some(function (j) { return j.status === '待ち' || j.status === '実行中'; });
+        return Object.assign(c, {
+          options: c.options.map(function (o) { return { v: o[0], label: o[1] }; }),
+          keyId: 'key-' + c.k, modelId: 'model-' + c.k, keyState: set ? '設定済み' : '未設定', keyCls: set ? 'badge b-ok' : 'badge b-warn',
+          placeholder: set ? '新しいキーを入れると置き換えます' : 'キーを入れてください', keyValue: s.keyIn[c.k], keyEmpty: !s.keyIn[c.k] || busy,
+          onKey: function (e) { var x = Object.assign({}, self.state.keyIn); x[c.k] = e.target.value; self.setState({ keyIn: x }); },
+          saveKey: function () { var x = Object.assign({}, self.state.keyIn), ks = Object.assign({}, self.state.keySet), cn = Object.assign({}, self.state.conn); x[c.k] = ''; ks[c.k] = true; cn[c.kind] = 'unchecked'; self.setState({ keyIn: x, keySet: ks, conn: cn, status: c.title + ' の API キーを保存しました。接続を確かめてください。' }); },
+          modelLocked: c.kind === 'emb' && busy, noteColor: c.warn ? '#7A4E08' : '#5E554A',
+          at: self.state.connAt[c.kind], checking: self.state.conn[c.kind] === 'checking',
+          check: function () { self.checkConn(c.kind); },
+          cls: b.cls, label: b.label, msg: b.msg, msgColor: b.err ? '#7E2A12' : '#433B32'
+        });
+      }),
+      showEmbConfirm: !!s.embTo, embFrom: s.emb, embTo: s.embTo,
+      cancelEmb: function () { self.setState({ embTo: '' }); },
+      confirmEmb: function () { var to = self.state.embTo; self.setState({ emb: to, embTo: '', conn: Object.assign({}, self.state.conn, { emb: 'unchecked' }), status: '埋め込みのモデルを「' + to + '」に切り替えました。作成済みのコレクションを、コレクションのタブで［再計算］してください。' }); },
       dataSubs: [['coll', '一覧', ''], ['chunks', 'チャンク数', '文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。']].map(function (t) { return { label: t[1], tip: t[2], cls: s.dataSub === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ dataSub: t[0] }); } }; }),
       dataDocs: true, dataColl: s.dataSub === 'coll',
       headOpen: !s.headClosed, headClosed: !!s.headClosed, headExpanded: s.headClosed ? 'false' : 'true',
@@ -1661,6 +1743,7 @@ class Component extends DCLogic {
       chevRot: s.headClosed ? 180 : 0,
       toggleHead: function () { self.setState({ headClosed: !self.state.headClosed }); },
       openColl: function () { self.setState({ tab: 'coll', dataSub: 'coll' }); },
+      openConn: function () { self.setState({ tab: 'conn' }); },
       openEvalSub: function () { self.setState({ sub: 'eval' }); },
       openJobsFor: function () { self.setState({ tab: 'jobs', jobMethod: dMethod ? dMethod.key : self.state.detail, jobKind: '' }); },
       openCompareFor: function () { if (dMethod && dMethod.base) { var bb = baseOf(dMethod); var cs = [{ key: bb.key, slot: 0 }]; if (self.latestRun(dMethod.key)) cs.push({ key: dMethod.key, slot: 1 }); self.setState({ tab: 'compare', cmpSel: cs }); } },
@@ -1687,6 +1770,23 @@ class Component extends DCLogic {
       openStore: function (key) { return function () { self.setState({ tab: 'db', dbStore: '', dbTable: key }); }; },
       statusLine: s.status || '　'
     };
+  }
+  checkConn(kind) {
+    var self = this, cn = Object.assign({}, this.state.conn);
+    cn[kind] = 'checking';
+    this.setState({ conn: cn });
+    setTimeout(function () {
+      var fail = kind === 'llm' && (!!self.props.connFail || !!self.props.keyMissing), c2 = Object.assign({}, self.state.conn), at = Object.assign({}, self.state.connAt);
+      c2[kind] = fail ? 'fail' : 'ok'; at[kind] = stamp();
+      self.setState({ conn: c2, connAt: at, status: fail ? 'LLM の呼び出しに失敗しました（AuthenticationError: 401）。.env の接続情報を確かめてください。' : (kind === 'llm' ? 'LLM ' : '埋め込み') + 'の接続を確かめました（OK）。' });
+    }, 1200);
+  }
+  connBadge(kind) {
+    var c = this.state.conn[kind];
+    if (c === 'checking') return { label: '確認中…', cls: 'badge b-info', msg: '', err: false };
+    if (c === 'unchecked') return { label: '未確認', cls: 'badge b-mute', msg: '［接続を確かめる］で、小さな呼び出しを 1 回して確かめます（費用はごくわずかです）。', err: false };
+    if (c === 'fail') return { label: '失敗', cls: 'badge b-err', msg: 'LLM の呼び出しに失敗しました（AuthenticationError: 401）。.env の接続情報を確かめてください。', err: true };
+    return { label: 'OK', cls: 'badge b-ok', msg: kind === 'emb' ? (this.state.emb === 'text-embedding-3-large' ? 3072 : 1536) + ' 次元のベクトルが返りました。' : this.state.llm + ' から応答が返りました。', err: false };
   }
   jobRow(j) {
     var self = this, open = this.state.jobOpen === j.id, log = j.log || sampleLog(j);

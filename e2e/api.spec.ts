@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import type {
-  AskResult, ChunkCountView, CollectionListView, ComparisonView, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView,
-  StatusView, StoreContentView, StoreTreeView,
+  AskResult, ChunkCountView, CollectionListView, ComparisonView, ConnectionCheckResult, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView,
+  SettingsView, StatusView, StoreContentView, StoreTreeView,
 } from '../shared/types';
 import { FAKE_SECRET, MAIN, ROOT } from './env';
 import { buildAll, chunkCount, documents, hashDir, job, sleep, Stack, waitIdle } from './helpers';
@@ -696,6 +696,87 @@ test.describe('別の構成で起動するもの', () => {
       // データ管理に処理のログの表が出る
       const tree = (await (await s.api.get('/api/stores')).json()) as StoreTreeView;
       expect(JSON.stringify(tree)).toContain('"name":"job_logs"');
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test('AC-87 API キーを保存すると .env に書かれ、値は応答・ログに出ない／AC-89 処理の実行中は断る／AC-90 別のサイトからの書き込みは 403／埋め込みのモデルの切り替え', async () => {
+    const s = await new Stack('settings-api', 3207, 8207).start();
+    const envPath = path.join(s.dir, '.env');
+    const newKey = 'sk-openai-NEWKEY-SECRET-5150';
+    try {
+      // 設定の取得はキーの有無だけ
+      const v0 = (await (await s.api.get('/api/settings')).json()) as SettingsView;
+      expect(v0.keys).toEqual({ anthropic: true, openai: true });
+      expect(v0.embeddingModel).toBe('text-embedding-3-small');
+      expect(JSON.stringify(v0)).not.toContain('DO-NOT-LEAK');
+      // AC-87 保存すると .env の行が置き換わり、ほかの行は残る。応答にキーの値は出ない
+      const r = await s.api.put('/api/settings/keys', { data: { openai: newKey } });
+      expect(r.status()).toBe(200);
+      expect(await r.text()).not.toContain(newKey);
+      const env = fs.readFileSync(envPath, 'utf8');
+      expect(env).toMatch(new RegExp(`^OPENAI_API_KEY=${newKey}$`, 'm'));
+      expect(env).toMatch(new RegExp(`^ANTHROPIC_API_KEY=${FAKE_SECRET}$`, 'm'));
+      expect(env).toMatch(/^EMBEDDING_MODEL=text-embedding-3-small$/m);
+      // 形の違うキー・知らない項目・空は 400
+      for (const data of [{ openai: 'bad key\nAI_PROVIDER=real' }, { openai: 'short' }, { other: 'sk-0123456789' }, {}]) {
+        const b = await s.api.put('/api/settings/keys', { data });
+        expect(b.status(), JSON.stringify(data)).toBe(400);
+      }
+      expect(await errorOf(await s.api.put('/api/settings/keys', { data: { openai: 'bad key!' } }))).toBe('API キーの形が正しくありません（英数字と「-」「_」だけで、10〜300 字）。');
+      expect(fs.readFileSync(envPath, 'utf8')).not.toContain('AI_PROVIDER=real');
+      // 接続の確認は片方だけ
+      const c = (await (await s.api.post('/api/connection-check', { data: { target: 'llm' } })).json()) as ConnectionCheckResult;
+      expect(c.llm).toBe('OK');
+      expect(c.embedding).toBeNull();
+      expect((await s.api.post('/api/connection-check', { data: { target: 'x' } })).status()).toBe(400);
+
+      // 埋め込みのモデルを large にすると、作成済みのコレクションがモデル不一致になり、small に戻すと消える
+      expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
+      await waitIdle(s.api);
+      expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      const large = (await (await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'text-embedding-3-large' } })).json()) as SettingsView;
+      expect(large.embeddingModel).toBe('text-embedding-3-large');
+      expect(fs.readFileSync(envPath, 'utf8')).toMatch(/^EMBEDDING_MODEL=text-embedding-3-large$/m);
+      let st = (await (await s.api.get('/api/status')).json()) as StatusView;
+      expect(st.mismatches.map((m) => m.collectionId)).toEqual(['flat_500']);
+      expect(st.embeddingDimensions).toBe(3072);
+      const coll = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((x) => x.collectionId === 'flat_500');
+      expect([coll?.recordedModel, coll?.recordedDimensions]).toEqual(['text-embedding-3-small', 1536]);
+      expect((await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'text-embedding-3-small' } })).status()).toBe(200);
+      st = (await (await s.api.get('/api/status')).json()) as StatusView;
+      expect(st.mismatches).toEqual([]);
+      expect((await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'ada' } })).status()).toBe(400);
+
+      // AC-90 Origin が localhost・127.0.0.1 でない書き込みは 403。GET と、ローカルの Origin は通る
+      const evil = { Origin: 'https://evil.example.com' };
+      const f = await s.api.put('/api/settings/keys', { data: { openai: 'sk-EVIL-0123456789' }, headers: evil });
+      expect(f.status()).toBe(403);
+      expect(await errorOf(f)).toBe('別のサイトからの変更は受け付けません。');
+      expect((await s.api.post('/api/documents/ingest', { headers: evil })).status()).toBe(403);
+      expect((await s.api.get('/api/settings', { headers: evil })).status()).toBe(200);
+      expect(fs.readFileSync(envPath, 'utf8')).not.toContain('EVIL');
+      expect((await s.api.put('/api/settings/llm-model', { data: { llmModel: 'claude-haiku-5-5' }, headers: { Origin: 'http://localhost:5173' } })).status()).toBe(200);
+
+      // AC-89 処理の実行中・待ちは、キーと埋め込みのモデルを変えられない
+      await s.restartBackend({ FAKE_DELAY_MS: '100' });
+      expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
+      expect(((await (await s.api.get('/api/settings')).json()) as SettingsView).busy).toBe(true);
+      const before = fs.readFileSync(envPath, 'utf8');
+      for (const b of [
+        await s.api.put('/api/settings/keys', { data: { openai: 'sk-openai-BUSY-0123456789' } }),
+        await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'text-embedding-3-large' } }),
+      ]) {
+        expect(b.status()).toBe(422);
+        expect(await errorOf(b)).toBe('処理の実行中・待ちがあるあいだは、API キーと埋め込みのモデルを変えられません。処理のタブで終わるのを待ってください。');
+      }
+      expect(fs.readFileSync(envPath, 'utf8')).toBe(before);
+      await waitIdle(s.api);
+      // バックエンドのログにキーの値が出ない
+      expect(s.log).not.toContain(newKey);
+      expect(s.log).not.toContain('DO-NOT-LEAK');
     } finally {
       await s.stop();
     }

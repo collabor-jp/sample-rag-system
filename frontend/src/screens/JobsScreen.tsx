@@ -6,7 +6,7 @@ import { Pill, jobCls } from '../components/ui';
 import type { Ctx } from '../ctx';
 import { clock } from '../format';
 
-/** SC-04 処理（Main.dc.html 676〜711 行） */
+/** SC-04 処理（Main.dc.html 677〜712 行） */
 export function JobsScreen({ ctx }: { ctx: Ctx }) {
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [pipelines, setPipelines] = useState<PipelineRowView[]>([]);

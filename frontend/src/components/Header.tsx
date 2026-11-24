@@ -1,7 +1,7 @@
-import type { LlmModel, StatusView } from '../../../shared/types';
+import type { StatusView } from '../../../shared/types';
 import { Pill, useTooltip } from './ui';
 
-export type Tab = 'data' | 'method' | 'custom' | 'compare' | 'jobs' | 'db' | 'coll';
+export type Tab = 'data' | 'method' | 'custom' | 'compare' | 'jobs' | 'db' | 'coll' | 'conn';
 /** タブと、マウスを載せたときのツールチップに出す説明（Main.dc.html のスクリプトの tabs） */
 export const TABS: [Tab, string, string][] = [
   ['data', 'データ', 'data/corpus/ の文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。'],
@@ -11,14 +11,16 @@ export const TABS: [Tab, string, string][] = [
   ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
   ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
   ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
+  ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。'],
 ];
 export type ConnState = '未確認' | '確認中…' | 'OK' | '失敗';
 
-function connCls(s: ConnState) { return s === 'OK' ? 'b-ok' : s === '確認中…' ? 'b-info' : s === '失敗' ? 'b-err' : 'b-mute'; }
+export function connCls(s: ConnState) { return s === 'OK' ? 'b-ok' : s === '確認中…' ? 'b-info' : s === '失敗' ? 'b-err' : 'b-mute'; }
 
-export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn, onCheck, onModel, modelBusy }: {
+/** 設定と接続は表示だけ。変える・確かめるのは SC-08（FR-91） */
+export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn }: {
   status: StatusView | null; tab: Tab; onTab: (t: Tab) => void; open: boolean; onToggle: () => void;
-  embConn: ConnState; llmConn: ConnState; onCheck: () => void; onModel: (m: LlmModel) => void; modelBusy: boolean;
+  embConn: ConnState; llmConn: ConnState;
 }) {
   const tt = useTooltip();
   const run = status?.runningJob;
@@ -39,19 +41,10 @@ export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn, o
           )}
           <dl style={{ margin: 0, display: 'flex', flexWrap: 'wrap', gap: '8px 20px', fontSize: 13 }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込み</dt><dd style={{ margin: 0, fontWeight: 500 }} className="mono">{status ? `${status.embeddingProvider === 'openai' ? 'OpenAI' : status.embeddingProvider} / ${status.embeddingModel}` : '—'}</dd></div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <dt style={{ color: '#5E554A' }}><label htmlFor="llm-model">LLM</label></dt>
-              <dd style={{ margin: 0 }}>
-                <select id="llm-model" className="field mono" style={{ minHeight: 30, padding: '2px 8px', fontSize: 12, fontWeight: 500 }}
-                  value={status?.llmModel ?? ''} disabled={!status || modelBusy} onChange={(e) => onModel(e.target.value as LlmModel)} data-testid="header-llm-model">
-                  {(status?.llmModels ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              </dd>
-            </div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM</dt><dd style={{ margin: 0, fontWeight: 500 }} className="mono" data-testid="header-llm-model">{status?.llmModel ?? '—'}</dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込みの接続</dt><dd style={{ margin: 0 }}><Pill cls={connCls(embConn)} testId="conn-embedding">{embConn}</Pill></dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM の接続</dt><dd style={{ margin: 0 }}><Pill cls={connCls(llmConn)} testId="conn-llm">{llmConn}</Pill></dd></div>
           </dl>
-          <button type="button" className="btn btn-sm" onClick={onCheck} disabled={embConn === '確認中…'} data-testid="conn-check">接続を確かめる</button>
         </div>
       )}
       <div style={{ maxWidth: 1360, margin: '0 auto', padding: '0 12px', display: 'flex', alignItems: 'center', gap: 12 }}>

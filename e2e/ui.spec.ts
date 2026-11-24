@@ -599,6 +599,7 @@ test('タブの説明はタブにマウスを載せたときのツールチッ�
     ['jobs', '処理', 'すべてのパイプラインを通して 1 件ずつ順に実行します'],
     ['db', 'データ管理（開発者向け）', '読み取りだけで参照します'],
     ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先'],
+    ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます'],
   ];
   for (const [k, name, desc] of tabs) {
     await tab(page, k);
@@ -610,32 +611,65 @@ test('タブの説明はタブにマウスを載せたときのツールチッ�
     await expect(page.locator('main h2', { hasText: name })).toHaveCount(0);
     await expect(page.locator('main').getByText(desc)).toHaveCount(0);
   }
+  await tab(page, 'coll');
   await page.getByTestId('coll-seg-chunks').click();
   await page.getByTestId('coll-seg-chunks').hover();
   await expect(page.getByTestId('tooltip')).toContainText('文書ごと・コレクションごとのチャンク数');
   await expect(page.locator('main h2', { hasText: 'チャンク数' })).toHaveCount(0);
 });
 
-test('AC-59 ［接続を確かめる］で OK になり MSG-02、［折りたたむ］で 1 段になる', async ({ page }) => {
+test('AC-59 設定のタブの［接続を確かめる］で API キーごとに OK になり MSG-02、ヘッダーは表示だけ、［折りたたむ］で 1 段になる', async ({ page }) => {
   await page.goto('/');
+  // ヘッダーにはモデルのセレクトと［接続を確かめる］がない
+  await expect(page.getByTestId('header-llm-model')).toHaveText('claude-haiku-5-5');
+  await expect(page.locator('header select')).toHaveCount(0);
+  await expect(page.locator('header button', { hasText: '接続を確かめる' })).toHaveCount(0);
   await expect(page.getByTestId('conn-embedding')).toHaveText('未確認');
-  await page.getByTestId('conn-check').click();
+  await tab(page, 'conn');
+  await page.getByTestId('conn-check-embedding').click();
+  await expect(page.getByTestId('conn-state-embedding')).toHaveText('OK');
+  await expect(page.getByTestId('conn-message-embedding')).toHaveText('1536 次元のベクトルが返りました。');
   await expect(page.getByTestId('conn-embedding')).toHaveText('OK');
+  await expect(page.getByTestId('conn-llm')).toHaveText('未確認');
+  await expect(footer(page)).toHaveText('埋め込みの接続を確かめました（OK）。');
+  await page.getByTestId('conn-check-llm').click();
+  await expect(page.getByTestId('conn-state-llm')).toHaveText('OK');
   await expect(page.getByTestId('conn-llm')).toHaveText('OK');
-  await expect(footer(page)).toHaveText('埋め込みと LLM の接続を確かめました（どちらも OK）。');
+  await expect(footer(page)).toHaveText('LLM の接続を確かめました（OK）。');
   await page.getByTestId('head-toggle').click();
-  await expect(page.getByTestId('conn-check')).toHaveCount(0);
+  await expect(page.getByTestId('conn-embedding')).toHaveCount(0);
   await expect(page.getByTestId('tab-data')).toBeVisible();
   await expect(page.getByTestId('head-toggle')).toContainText('展開');
   await page.getByTestId('head-toggle').click();
-  await expect(page.getByTestId('conn-check')).toBeVisible();
+  await expect(page.getByTestId('conn-embedding')).toBeVisible();
 });
 
-test('AC-71 ヘッダーで claude-sonnet-5-5 を選ぶと MSG-23 が出て、それ以降の評価がそのモデルで行われる', async ({ page }) => {
+test('AC-87 設定のタブで API キーを保存すると「設定済み」になって欄が空に戻り、キーの値は画面に出ない／形の違うキーは保存できない', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('header-llm-model')).toHaveValue('claude-haiku-5-5');
-  await page.getByTestId('header-llm-model').selectOption('claude-sonnet-5-5');
+  await tab(page, 'conn');
+  await expect(page.getByTestId('key-state-openai')).toHaveText('設定済み');
+  await expect(page.getByTestId('key-save-openai')).toBeDisabled();
+  await page.getByTestId('key-input-openai').fill('bad key!');
+  await expect(page.getByTestId('settings-card-openai')).toContainText('API キーの形が正しくありません');
+  await expect(page.getByTestId('key-save-openai')).toBeDisabled();
+  // 今と同じ値を入れ直す（テストの .env を変えない）
+  const same = 'sk-openai-test-DO-NOT-LEAK-9a2c';
+  await page.getByTestId('key-input-openai').fill(same);
+  await expect(page.getByTestId('key-input-openai')).toHaveAttribute('type', 'password');
+  await page.getByTestId('key-save-openai').click();
+  await expect(footer(page)).toHaveText('OpenAI の API キーを保存しました。接続を確かめてください。');
+  await expect(page.getByTestId('key-input-openai')).toHaveValue('');
+  await expect(page.getByTestId('key-state-openai')).toHaveText('設定済み');
+  await expect(page.locator('body')).not.toContainText('DO-NOT-LEAK');
+});
+
+test('AC-71 設定のタブで claude-sonnet-5-5 を選ぶと MSG-23 が出て、それ以降の評価がそのモデルで行われる', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'conn');
+  await expect(page.getByTestId('settings-llm-model')).toHaveValue('claude-haiku-5-5');
+  await page.getByTestId('settings-llm-model').selectOption('claude-sonnet-5-5');
   await expect(footer(page)).toHaveText('LLM のモデルを「claude-sonnet-5-5」に切り替えました。');
+  await expect(page.getByTestId('header-llm-model')).toHaveText('claude-sonnet-5-5');
   try {
     await tab(page, 'method');
     await page.getByTestId('pipeline-toggle-flat_1500').click();
@@ -646,15 +680,45 @@ test('AC-71 ヘッダーで claude-sonnet-5-5 を選ぶと MSG-23 が出て、�
     const cmp = (await (await api.get('/api/comparison')).json()) as ComparisonView;
     expect(cmp.all.find((r) => r.pipelineId === 'flat_1500')?.llmModel).toBe('claude-sonnet-5-5');
   } finally {
-    await page.getByTestId('header-llm-model').selectOption('claude-haiku-5-5');
+    await tab(page, 'conn');
+    await page.getByTestId('settings-llm-model').selectOption('claude-haiku-5-5');
     await expect(footer(page)).toHaveText('LLM のモデルを「claude-haiku-5-5」に切り替えました。');
+  }
+});
+
+test('AC-88 埋め込みを large に変えると確認の後でモデル不一致になり、［キャンセル］では変わらず、small に戻すと消える／AC-51 コレクションに作成時のモデルが出る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'coll');
+  await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-small · 1536 次元');
+  await expect(page.getByTestId('coll-row-md_500_fts').getByTestId('coll-recorded')).toHaveText('—（ベクトルなし）');
+  await page.getByTestId('open-settings').click();
+  await expect(page.getByTestId('settings-embedding-model')).toHaveValue('text-embedding-3-small');
+  // ［キャンセル］では何も変わらない
+  await page.getByTestId('settings-embedding-model').selectOption('text-embedding-3-large');
+  await expect(page.getByRole('dialog')).toContainText('埋め込みのモデルを変えますか');
+  await page.getByTestId('cancel-delete').click();
+  await expect(page.getByTestId('settings-embedding-model')).toHaveValue('text-embedding-3-small');
+  await expect(page.getByTestId('mismatch-banner')).toHaveCount(0);
+  try {
+    await page.getByTestId('settings-embedding-model').selectOption('text-embedding-3-large');
+    await page.getByTestId('confirm-delete').click();
+    await expect(footer(page)).toHaveText('埋め込みのモデルを「text-embedding-3-large」に切り替えました。作成済みのコレクションを、コレクションのタブで［再計算］してください。');
+    await expect(page.getByTestId('mismatch-banner')).toContainText('コレクション「flat_500」の埋め込みのモデル（text-embedding-3-small）が、.env の設定（text-embedding-3-large）と違います。');
+    await tab(page, 'coll');
+    await expect(page.getByTestId('coll-row-flat_500')).toHaveAttribute('data-ready', 'モデル不一致');
+    expect(await page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(126, 42, 18)');
+  } finally {
+    await tab(page, 'conn');
+    await page.getByTestId('settings-embedding-model').selectOption('text-embedding-3-small');
+    await page.getByTestId('confirm-delete').click();
+    await expect(page.getByTestId('mismatch-banner')).toHaveCount(0);
   }
 });
 
 test('AC-62 幅 1280px で、各画面の一覧・入力欄が横にはみ出さない', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
-  for (const k of ['data', 'method', 'compare', 'jobs', 'db', 'coll']) {
+  for (const k of ['data', 'method', 'compare', 'jobs', 'db', 'coll', 'conn']) {
     await tab(page, k);
     await sleep(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -738,7 +802,7 @@ test.describe('別の構成の画面', () => {
       expect(await page.getByTestId('mismatch-banner').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(246, 225, 217)');
       // コレクションの一覧：記録のモデルが出て、未作成は灰色
       await expect(page.getByTestId('coll-row-flat_500')).toContainText('モデル不一致');
-      await expect(page.getByTestId('coll-row-flat_500')).toContainText('記録: text-embedding-3-large · 3072 次元');
+      await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-large · 3072 次元');
       await expect(page.getByTestId('coll-row-am_leaf')).toHaveClass(/row-mute/);
       await expect(page.getByTestId('coll-row-am_leaf')).toContainText('未作成');
       // パイプラインの明細に理由
@@ -749,8 +813,13 @@ test.describe('別の構成の画面', () => {
       await tab(page, 'db');
       await page.getByTestId('store-tab-Chroma').click();
       await expect(page.getByTestId('store-item-Chroma/am_leaf')).toBeDisabled();
-      // 接続の確認の失敗
-      await page.getByTestId('conn-check').click();
+      // 接続の確認の失敗（1 回目の埋め込みは通り、2 回目の LLM が失敗する）
+      await tab(page, 'conn');
+      await page.getByTestId('conn-check-embedding').click();
+      await expect(page.getByTestId('conn-state-embedding')).toHaveText('OK');
+      await page.getByTestId('conn-check-llm').click();
+      await expect(page.getByTestId('conn-state-llm')).toHaveText('失敗');
+      await expect(page.getByTestId('conn-message-llm')).toHaveText('LLM の呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
       await expect(page.getByTestId('conn-llm')).toHaveText('失敗');
       await expect(footer(page)).toHaveText('LLM の呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
       await expect(footer(page)).toHaveAttribute('data-kind', 'err');

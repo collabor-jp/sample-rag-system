@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConnectionCheckResult, EvaluationView, JobView, LlmModel, StatusView } from '../../shared/types';
+import type { ConnectionCheckResult, ConnectionTarget, EvaluationView, JobView, StatusView } from '../../shared/types';
 import { api, errorMessage, qs } from './api';
-import { Footer, Header, MismatchBanner, type ConnState, type Message, type Tab } from './components/Header';
+import { Footer, Header, MismatchBanner, type Message, type Tab } from './components/Header';
 import type { Ctx, Nav } from './ctx';
 import { DataScreen } from './screens/DataScreen';
 import { PipelineScreen } from './screens/PipelineScreen';
@@ -10,6 +10,7 @@ import { CompareScreen } from './screens/CompareScreen';
 import { JobsScreen } from './screens/JobsScreen';
 import { StoreScreen } from './screens/StoreScreen';
 import { CollectionScreen } from './screens/CollectionScreen';
+import { SettingsScreen, type ConnInfo } from './screens/SettingsScreen';
 
 const INITIAL_NAV: Nav = { detail: null, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null };
 
@@ -38,9 +39,9 @@ export default function App() {
   const [message, setMessage] = useState<Message>(null);
   const [tick, setTick] = useState(0);
   const [headOpen, setHeadOpen] = useState(true);
-  const [embConn, setEmbConn] = useState<ConnState>('未確認');
-  const [llmConn, setLlmConn] = useState<ConnState>('未確認');
-  const [modelBusy, setModelBusy] = useState(false);
+  // 接続の状態はヘッダーと SC-08 の両方に出すので、ここで持つ
+  const NOT_CHECKED: ConnInfo = { state: '未確認', message: '［接続を確かめる］で、小さな呼び出しを 1 回して確かめます（費用はごくわずかです）。', at: null };
+  const [conn, setConn] = useState<Record<ConnectionTarget, ConnInfo>>({ embedding: NOT_CHECKED, llm: NOT_CHECKED });
   const watched = useRef<Map<number, JobView['status']>>(new Map());
 
   const ok = useCallback((text: string) => setMessage({ kind: 'ok', text }), []);
@@ -95,33 +96,28 @@ export default function App() {
 
   const onTab = (t: Tab) => { if (t === 'method' || t === 'custom') setNav({ view: null, detail: null }); setTab(t); };
 
-  const onCheck = async () => {
-    setEmbConn('確認中…'); setLlmConn('確認中…');
+  const setOne = (t: ConnectionTarget, info: ConnInfo) => setConn((c) => ({ ...c, [t]: info }));
+  const onCheck = async (t: ConnectionTarget) => {
+    setOne(t, { ...conn[t], state: '確認中…' });
     try {
-      const r = await api.post<ConnectionCheckResult>('/api/connection-check');
-      setEmbConn(r.embedding); setLlmConn(r.llm);
-      if (r.embedding === 'OK' && r.llm === 'OK') ok('埋め込みと LLM の接続を確かめました（どちらも OK）。');
-      else setMessage({ kind: 'err', text: r.error ?? '接続を確かめられませんでした。' });
+      const r = await api.post<ConnectionCheckResult>('/api/connection-check', { target: t });
+      const st = (t === 'llm' ? r.llm : r.embedding) ?? '失敗';
+      setOne(t, { state: st, message: r.messages[t] ?? '', at: r.checkedAt });
+      if (st === 'OK') ok(`${t === 'llm' ? 'LLM ' : '埋め込み'}の接続を確かめました（OK）。`);
+      else setMessage({ kind: 'err', text: r.messages[t] ?? '接続を確かめられませんでした。' });
     } catch (e) {
-      setEmbConn('失敗'); setLlmConn('失敗'); err(e);
+      setOne(t, { state: '失敗', message: errorMessage(e), at: null }); err(e);
     }
   };
-
-  const onModel = async (m: LlmModel) => {
-    setModelBusy(true);
-    try {
-      const s = await api.put<StatusView>('/api/settings/llm-model', { llmModel: m });
-      setStatus(s);
-      ok(`LLM のモデルを「${m}」に切り替えました。`);
-    } catch (e) { err(e); } finally { setModelBusy(false); }
-  };
+  /** キーやモデルを変えたら、その接続は確かめ直すまで「未確認」に戻す */
+  const resetConn = (t: ConnectionTarget) => setOne(t, NOT_CHECKED);
 
   const ctx: Ctx = { tick, nav, setNav, goto, ok, err, refreshStatus: () => { void refreshStatus(); } };
 
   return (
     <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: "'M PLUS 1p', sans-serif", color: '#2B2620', background: '#EEEAE2' }}>
       <Header status={status} tab={tab} onTab={onTab} open={headOpen} onToggle={() => setHeadOpen((o) => !o)}
-        embConn={embConn} llmConn={llmConn} onCheck={() => { void onCheck(); }} onModel={(m) => { void onModel(m); }} modelBusy={modelBusy} />
+        embConn={conn.embedding.state} llmConn={conn.llm.state} />
       <MismatchBanner status={status} />
       <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         {/* データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール） */}
@@ -133,6 +129,7 @@ export default function App() {
           {tab === 'jobs' && <JobsScreen ctx={ctx} />}
           {tab === 'db' && <StoreScreen ctx={ctx} />}
           {tab === 'coll' && <CollectionScreen ctx={ctx} />}
+          {tab === 'conn' && <SettingsScreen ctx={ctx} conn={conn} onCheck={(t) => { void onCheck(t); }} onChanged={resetConn} />}
         </main>
       </div>
       <Footer message={message} />

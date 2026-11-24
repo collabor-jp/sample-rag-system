@@ -66,7 +66,20 @@ export interface StatusView {
   embeddingProvider: string; embeddingModel: string; embeddingDimensions: number;
   mismatches: MismatchView[]; runningJob: JobView | null; hasPendingJobs: boolean;
 }
-export interface ConnectionCheckResult { embedding: 'OK' | '失敗'; llm: 'OK' | '失敗'; error: string | null }
+/** 接続の確認（FR-99）。確かめなかった方は null。message は OK の説明か、失敗の MSG-E41・E42 */
+export interface ConnectionCheckResult {
+  embedding: 'OK' | '失敗' | null; llm: 'OK' | '失敗' | null; error: string | null;
+  messages: { embedding: string | null; llm: string | null }; checkedAt: string;
+}
+export type ConnectionTarget = 'llm' | 'embedding';
+export type EmbeddingModel = 'text-embedding-3-small' | 'text-embedding-3-large';
+/** SC-08 設定（B-053）。API キーは有無だけを返し、値は返さない（BR-16） */
+export interface SettingsView {
+  keys: { anthropic: boolean; openai: boolean };
+  llmModel: LlmModel; llmModels: LlmModel[];
+  embeddingModel: string; embeddingModels: { model: EmbeddingModel; dimensions: number }[];
+  builtVectorCollections: number; busy: boolean;
+}
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
 export interface DocumentListView { summary: { total: number; inUse: number; updated: number; unused: number }; documents: DocumentView[] }
 export interface StageCell { value: string; changed: boolean }

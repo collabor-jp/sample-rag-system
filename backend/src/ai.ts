@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
-import type { ConnectionCheckResult, LlmModel } from '../../shared/types.js';
-import { CONFIG, EMBEDDING_DIMS } from './config.js';
+import type { ConnectionCheckResult, ConnectionTarget, LlmModel } from '../../shared/types.js';
+import { now } from './dates.js';
+import { CONFIG, embeddingDims } from './config.js';
 import { getSetting } from './db.js';
 import { AiError } from './errors.js';
 import { MSG } from './messages.js';
@@ -49,6 +50,12 @@ export function resetFakeCalls(): void {
 let openai: OpenAI | null = null;
 const openaiClient = () => (openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY ?? '' }));
 
+/** API キーを SC-08 で変えたとき、次の呼び出しから新しいキーで接続し直す */
+export function resetClients(): void {
+  openai = null;
+  anthropic = null;
+}
+
 function describeOpenAiError(e: unknown): string {
   if (e instanceof OpenAI.RateLimitError) return 'RateLimitError: 429 Too Many Requests';
   if (e instanceof OpenAI.AuthenticationError) return 'AuthenticationError: 401';
@@ -58,12 +65,12 @@ function describeOpenAiError(e: unknown): string {
 }
 
 function fakeEmbedding(text: string): number[] {
-  const v = new Array<number>(EMBEDDING_DIMS).fill(0);
+  const v = new Array<number>(embeddingDims()).fill(0);
   const s = text.replace(/\s+/g, '');
   for (let i = 0; i + 3 <= s.length; i++) {
     let h = 2166136261;
     for (let k = i; k < i + 3; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 16777619); }
-    v[(h >>> 0) % EMBEDDING_DIMS] += 1;
+    v[(h >>> 0) % embeddingDims()] += 1;
   }
   const norm = Math.sqrt(v.reduce((a, b) => a + b * b, 0)) || 1;
   return v.map((x) => x / norm);
@@ -172,19 +179,29 @@ export function parseJson<T>(text: string, fallback: T): T {
   }
 }
 
-export async function checkConnection(): Promise<ConnectionCheckResult> {
-  const result: ConnectionCheckResult = { embedding: 'OK', llm: 'OK', error: null };
-  try {
-    await embed(['接続の確認']);
-  } catch (e) {
-    result.embedding = '失敗';
-    result.error = (e as Error).message;
+/** 接続の確認（FR-99）。target を省くと両方を確かめる */
+export async function checkConnection(target?: ConnectionTarget): Promise<ConnectionCheckResult> {
+  const result: ConnectionCheckResult = { embedding: null, llm: null, error: null, messages: { embedding: null, llm: null }, checkedAt: now() };
+  if (target !== 'llm') {
+    try {
+      const [v] = await embed(['接続の確認']);
+      result.embedding = 'OK';
+      result.messages.embedding = `${v.length} 次元のベクトルが返りました。`;
+    } catch (e) {
+      result.embedding = '失敗';
+      result.error = result.messages.embedding = (e as Error).message;
+    }
   }
-  try {
-    await complete({ task: 'ping', system: '「OK」とだけ答えてください。', user: '接続の確認', maxTokens: 16 });
-  } catch (e) {
-    result.llm = '失敗';
-    result.error = result.error ?? (e as Error).message;
+  if (target !== 'embedding') {
+    try {
+      await complete({ task: 'ping', system: '「OK」とだけ答えてください。', user: '接続の確認', maxTokens: 16 });
+      result.llm = 'OK';
+      result.messages.llm = `${getLlmModel()} から応答が返りました。`;
+    } catch (e) {
+      result.llm = '失敗';
+      result.messages.llm = (e as Error).message;
+      result.error = result.error ?? result.messages.llm;
+    }
   }
   return result;
 }

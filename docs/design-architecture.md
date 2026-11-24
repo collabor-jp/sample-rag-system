@@ -141,7 +141,7 @@ sequenceDiagram
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 810〜850 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 860〜900 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -218,13 +218,16 @@ sequenceDiagram
 | # | メソッドとパス | 用途 | リクエスト | 成功時の応答 | 主なエラー |
 |---|---|---|---|---|---|
 | 1 | `GET /api/status` | ヘッダー・帯（埋め込みの設定・LLM のモデル・モデル不一致・実行中の処理） | — | 200 `StatusView` | — |
-| 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる | — | 200 `ConnectionCheckResult` | 500（MSG-E41・E42） |
+| 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる（FR-99） | `{ "target": "llm" }`（`llm`／`embedding`。省くと両方） | 200 `ConnectionCheckResult` | 400 |
 | 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
 | 4 | `POST /api/documents/ingest` | 未利用・更新ありの文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
 | 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした `corpus/ファイル名`） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
 | 6 | `GET /api/pipelines` | 既定のパイプラインの一覧 | — | 200 `PipelineRowView[]` | — |
 | 7 | `GET /api/pipelines/:pipelineId` | 明細（既定のパイプラインと独自のパイプライン） | — | 200 `PipelineDetailView` | 404 |
-| 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5" }` | 200 `StatusView`（`llmModel` を含む） | 400 |
+| 8a | `GET /api/settings` | 設定のタブ（キーの状態・モデル・選べるモデル・処理中か） | — | 200 `SettingsView` | — |
+| 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5" }` | 200 `StatusView`（`llmModel` を含む） | 400・403 |
+| 8c | `PUT /api/settings/keys` | API キーを `.env` に書く（FR-97。値は返さない） | `{ "anthropic": "sk-ant-…" }` か `{ "openai": "sk-…" }`（どちらか・両方） | 200 `SettingsView` | 400（MSG-E02・E52）・403（MSG-E51）・422（MSG-E50） |
+| 8d | `PUT /api/settings/embedding-model` | 埋め込みのモデルを切り替えて `.env` に書く（FR-98） | `{ "embeddingModel": "text-embedding-3-large" }` | 200 `SettingsView` | 400・403・422（MSG-E50） |
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
 | 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果） | `?collectionId=` | 200 `EvaluationView` | 404・422 |
 | 11 | `POST /api/pipelines/:pipelineId/evaluations` | 評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422 |
@@ -246,6 +249,7 @@ sequenceDiagram
 - データ管理の API は取得だけを置く（BR-16）。評価の記録を消す API は置かない（BR-05）。独自のパイプラインの定義を変える API は置かない（BR-27）
 - 質問・評価（9〜11）の `collectionId` は、パイプラインの決まったコレクションだけを受け付ける（省いてよい）。違うものは 422（MSG-E24。FR-13）
 - 使用中のパイプラインを切り替える API（`PUT /api/settings/active-pipeline`）はなくした（B-041）
+- 設定の API（8b〜8d）の約束（B-053）：API キーを読み出す API は置かない（`SettingsView` はキーの有無だけ）。`.env` は `backend/src/envFile.ts` で読み書きし（`npm run setup` と同じ関数）、書いたらすぐに `process.env` と `CONFIG.embeddingModel` に反映して、AI の SDK の接続を作り直す（再起動しない）。キーと埋め込みのモデルは、処理の実行中・待ちには変えない（BR-28）。書き込み（POST・PUT・DELETE）は、`Origin` があって localhost・127.0.0.1 ではないものを 403 で断る（`docs/security.md` 7.1）
 
 ### リクエストと応答の例
 

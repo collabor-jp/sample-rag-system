@@ -1,9 +1,9 @@
-import fs from 'node:fs';
 import readline from 'node:readline';
 import { Writable } from 'node:stream';
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { ENV_PATH } from './config.js';
+import { readEnvFile as readEnv, writeEnvFile as writeEnv } from './envFile.js';
 
 // npm run setup：Anthropic と OpenAI の API キーを対話で尋ね、.env に書いて、接続を確かめる（FR-96）。
 // キーの値は画面に出さない。標準入力が端末でないとき（テスト）は、1 行ずつ読む。
@@ -13,21 +13,6 @@ const KEYS: { key: string; label: string }[] = [
   { key: 'OPENAI_API_KEY', label: 'OpenAI の API キー（埋め込み）' },
 ];
 const DEFAULTS: Record<string, string> = { EMBEDDING_PROVIDER: 'openai', EMBEDDING_MODEL: 'text-embedding-3-small' };
-
-function readEnv(): Map<string, string> {
-  const m = new Map<string, string>();
-  if (!fs.existsSync(ENV_PATH)) return m;
-  for (const line of fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/)) {
-    const x = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
-    if (x) m.set(x[1], x[2].replace(/^["']|["']$/g, ''));
-  }
-  return m;
-}
-
-function writeEnv(env: Map<string, string>): void {
-  const lines = [...env].map(([k, v]) => `${k}=${v}`);
-  fs.writeFileSync(ENV_PATH, `${lines.join('\n')}\n`, { mode: 0o600 });
-}
 
 const tty = !!process.stdin.isTTY;
 let muted = false;

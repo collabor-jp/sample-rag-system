@@ -57,8 +57,11 @@ function CollList({ ctx }: { ctx: Ctx }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'flex-end', gap: '12px 24px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 }}>
-          <span className="lbl">埋め込みの設定（.env）</span>
-          <span className="mono" style={{ fontSize: 13, fontWeight: 500 }}>{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
+          <span className="lbl">今の埋め込みのモデル（設定のタブ）</span>
+          <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 10 }}>
+            <span className="mono" style={{ fontSize: 13, fontWeight: 500 }} data-testid="coll-embedding">{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
+            <button type="button" className="btn-link" style={{ minHeight: 0, padding: 0 }} onClick={() => ctx.goto('conn')} data-testid="open-settings">設定で変える</button>
+          </span>
         </div>
       </div>
       <div className="card" style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'flex-end' }}>
@@ -84,10 +87,10 @@ function CollList({ ctx }: { ctx: Ctx }) {
         </div>
         {preview?.error && <p style={{ margin: 0, flex: '1 0 100%', fontSize: 12, color: '#7E2A12' }} data-testid="coll-add-error">{preview.error}</p>}
       </div>
-      <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>埋め込みのモデルは、設定と違うコレクションだけに表示します。違うコレクションは検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+      <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>「埋め込みのモデル（作成時）」は、そのコレクションを作成・再計算したときのモデルです。設定のタブのモデルと違うもの（モデル不一致）は検索にも投入にも使えないため、［再計算］で作り直してください。</p>
       <div className="card tblbox">
         <table className="tbl">
-          <thead><tr><th>コレクション</th><th>種類</th><th>使うパイプライン</th><th className="num">保存件数</th><th>準備</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
+          <thead><tr><th>コレクション</th><th>種類</th><th>使うパイプライン</th><th className="num">保存件数</th><th>準備</th><th>埋め込みのモデル（作成時）</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
           <tbody>
             {(list?.collections ?? []).map((c) => {
               const made = c.builtAt !== null;
@@ -97,8 +100,9 @@ function CollList({ ctx }: { ctx: Ctx }) {
                   <td style={{ color: '#5E554A' }}>{c.kindLabel}</td>
                   <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 260 }}>{c.usedBy.join('、') || '—'}</td>
                   <td className="num" style={{ fontWeight: 700 }} data-testid="coll-count">{c.count === null ? '—' : `${c.count.toLocaleString('ja-JP')}${c.countNote}`}</td>
-                  <td><Pill cls={readyCls(c.readiness)}>{c.readiness}</Pill>
-                    {c.readiness === 'モデル不一致' && <><br /><span className="mono" style={{ display: 'inline-block', marginTop: 6, color: '#7E2A12' }}>記録: {c.recordedModel} · {c.recordedDimensions} 次元</span></>}</td>
+                  <td><Pill cls={readyCls(c.readiness)}>{c.readiness}</Pill></td>
+                  <td className="mono" style={{ color: c.readiness === 'モデル不一致' ? '#7E2A12' : '#5E554A', whiteSpace: 'nowrap' }} data-testid="coll-recorded">
+                    {c.recordedModel ? `${c.recordedModel} · ${c.recordedDimensions} 次元` : made ? '—（ベクトルなし）' : '—'}</td>
                   <td className="mono">{dt(c.builtAt)}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>中身を見る</button>}

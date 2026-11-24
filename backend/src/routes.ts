@@ -8,7 +8,10 @@ const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 const param = (req: Request, k: string) => String(req.params[k] ?? '');
 
 routes.get('/status', (_req, res) => { res.json(S.statusView()); });
-routes.post('/connection-check', async (_req, res) => { res.json(await S.connectionCheck()); });
+routes.post('/connection-check', async (req, res) => { res.json(await S.connectionCheck(body(req).target)); });
+routes.get('/settings', (_req, res) => { res.json(S.settingsView()); });
+routes.put('/settings/keys', (req, res) => { res.json(S.saveKeys(body(req))); });
+routes.put('/settings/embedding-model', (req, res) => { res.json(S.setEmbeddingModel(body(req).embeddingModel)); });
 routes.put('/settings/llm-model', (req, res) => { res.json(S.setLlmModel(body(req).llmModel)); });
 
 routes.get('/documents', (_req, res) => { res.json(S.documentsView()); });

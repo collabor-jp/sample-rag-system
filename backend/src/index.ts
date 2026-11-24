@@ -20,6 +20,17 @@ app.use((req, res, next) => {
   next();
 });
 
+// 別のサイトが、担当のブラウザから裏で書き込みを送るのを断る（docs/security.md 7.1。AC-90）。Origin のない呼び出しは同じ PC の中から
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (req.method !== 'GET' && origin && !LOCAL_ORIGIN.test(origin)) {
+    res.status(403).json({ error: MSG.E51 } satisfies ApiErrorBody);
+    return;
+  }
+  next();
+});
+
 app.use('/api', routes);
 app.use('/api', (_req, res) => { res.status(404).json({ error: MSG.E06 } satisfies ApiErrorBody); });
 

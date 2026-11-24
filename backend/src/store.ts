@@ -2,13 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
-  CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, Delta, DocumentListView, DocumentView, EvalResultRecord,
+  CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentView, EvalResultRecord,
   EvalRunRecord, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
-  PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, StatusView, StoreContentView,
+  PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, SettingsView, StatusView, StoreContentView,
   StoreItemView, StoreTreeView, TypeCompareRow,
 } from '../../shared/types.js';
-import { checkConnection, getLlmModel, LLM_MODELS } from './ai.js';
-import { CONFIG, EMBEDDING_DIMS, ENV_PATH } from './config.js';
+import { checkConnection, getLlmModel, LLM_MODELS, resetClients } from './ai.js';
+import { CONFIG, EMBEDDING_MODELS, embeddingDims, ENV_PATH } from './config.js';
+import { updateEnvFile } from './envFile.js';
 import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, badRequest, notFound, notReady, ruleViolation } from './errors.js';
@@ -29,7 +30,7 @@ const KIND_LABEL: Record<CollectionRecord['kind'], string> = {
   chroma: 'Chroma', fts5: 'SQLite3 FTS5', docstore: '文書ストア（nodes）', chroma_docstore: 'Chroma＋文書ストア',
   sqlite_tables: 'SQLite3 のテーブル', chroma_sqlite: 'Chroma＋SQLite3',
 };
-const isMismatch = (c: CollectionRecord) => hasVectors(c) && !!c.builtAt && (c.embeddingModel !== CONFIG.embeddingModel || c.dimensions !== EMBEDDING_DIMS);
+const isMismatch = (c: CollectionRecord) => hasVectors(c) && !!c.builtAt && (c.embeddingModel !== CONFIG.embeddingModel || c.dimensions !== embeddingDims());
 const collReady = (c: CollectionRecord | undefined): '準備済み' | '未作成' | 'モデル不一致' => (!c || !c.builtAt ? '未作成' : isMismatch(c) ? 'モデル不一致' : '準備済み');
 const mismatchMsg = (c: CollectionRecord) => MSG.E12(c.collectionId, c.embeddingModel ?? '', CONFIG.embeddingModel);
 
@@ -69,7 +70,7 @@ export function statusView(): StatusView {
   }));
   return {
     llmModel: getLlmModel(), llmModels: LLM_MODELS,
-    embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: EMBEDDING_DIMS,
+    embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: embeddingDims(),
     mismatches, runningJob: running ? toJobView(running) : null, hasPendingJobs: hasActiveJobs(),
   };
 }
@@ -81,7 +82,51 @@ export function setLlmModel(model: unknown): StatusView {
 }
 
 
-export const connectionCheck = (): Promise<ConnectionCheckResult> => checkConnection();
+export function connectionCheck(target: unknown): Promise<ConnectionCheckResult> {
+  if (target !== undefined && target !== 'llm' && target !== 'embedding') throw badRequest(MSG.E02, ['target は llm・embedding のどれか']);
+  return checkConnection(target as ConnectionTarget | undefined);
+}
+
+// ===== 設定（SC-08。B-053） =====
+export function settingsView(): SettingsView {
+  return {
+    keys: { anthropic: !!process.env.ANTHROPIC_API_KEY, openai: !!process.env.OPENAI_API_KEY },
+    llmModel: getLlmModel(), llmModels: LLM_MODELS,
+    embeddingModel: CONFIG.embeddingModel, embeddingModels: EMBEDDING_MODELS.map((m) => ({ ...m })),
+    builtVectorCollections: D.listCollections().filter((c) => hasVectors(c) && !!c.builtAt).length,
+    busy: hasActiveJobs(),
+  };
+}
+
+// 改行や「=」で .env に別の行を書き込ませないため、英数字と「-」「_」だけを受け付ける
+const KEY_FORM = /^[A-Za-z0-9_-]{10,300}$/;
+const KEY_ENV = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY' } as const;
+
+/** API キーを .env に書く（FR-97）。値は返さない。処理の実行中・待ちは断る（BR-28） */
+export function saveKeys(body: Record<string, unknown>): SettingsView {
+  const patch: Record<string, string> = {};
+  for (const k of Object.keys(body)) if (!(k in KEY_ENV)) throw badRequest(MSG.E02, [`${k} は受け付けません（anthropic・openai）`]);
+  for (const [k, env] of Object.entries(KEY_ENV)) {
+    const v = body[k];
+    if (v === undefined) continue;
+    if (typeof v !== 'string' || !KEY_FORM.test(v)) throw badRequest(MSG.E52);
+    patch[env] = v;
+  }
+  if (!Object.keys(patch).length) throw badRequest(MSG.E02, ['anthropic か openai のキー']);
+  if (hasActiveJobs()) throw ruleViolation(MSG.E50);
+  updateEnvFile(patch);
+  resetClients();
+  return settingsView();
+}
+
+/** 埋め込みのモデルを切り替えて .env に書く（FR-98）。作成済みのコレクションはモデル不一致になる（BR-02） */
+export function setEmbeddingModel(model: unknown): SettingsView {
+  if (typeof model !== 'string' || !EMBEDDING_MODELS.some((m) => m.model === model)) throw badRequest(MSG.E02, ['embeddingModel は text-embedding-3-small・text-embedding-3-large のどれか']);
+  if (hasActiveJobs()) throw ruleViolation(MSG.E50);
+  updateEnvFile({ EMBEDDING_MODEL: model });
+  CONFIG.embeddingModel = model;
+  return settingsView();
+}
 
 // ===== 文書 =====
 function docView(s: ReturnType<typeof scanCorpus>[number]): DocumentView {
@@ -501,12 +546,13 @@ export function collectionsView(): CollectionListView {
     return {
       collectionId: c.collectionId, kindLabel: KIND_LABEL[c.kind], usedBy: used(c.collectionId), count: c.builtAt ? countOf(c) : null,
       countNote: c.collectionId === 'pc_parent' ? '（親の節）' : '', readiness: ready,
-      recordedModel: ready === 'モデル不一致' ? c.embeddingModel : null, recordedDimensions: ready === 'モデル不一致' ? c.dimensions : null,
+      // 作成時の埋め込みのモデル（SC-06 の列。B-053）。作成済みのベクトルのコレクションはいつも返す
+      recordedModel: hasVectors(c) && c.builtAt ? c.embeddingModel : null, recordedDimensions: hasVectors(c) && c.builtAt ? c.dimensions : null,
       builtAt: c.builtAt ? c.builtAt.slice(0, 16) : null, canView: !!c.builtAt,
     };
   });
   return {
-    embedding: { provider: CONFIG.embeddingProvider, model: CONFIG.embeddingModel, dimensions: EMBEDDING_DIMS },
+    embedding: { provider: CONFIG.embeddingProvider, model: CONFIG.embeddingModel, dimensions: embeddingDims() },
     collections, nodeKinds: D.nodeKindCounts().map((k) => ({ kind: k.kind as NodeKind, count: k.count })),
   };
 }

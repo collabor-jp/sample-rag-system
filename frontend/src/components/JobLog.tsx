@@ -6,7 +6,7 @@ import { clock } from '../format';
 const LINE_CLS: Record<JobLogLevel, string> = { INFO: 'log-line', WARN: 'log-line log-warn', ERROR: 'log-line log-err', STACK: 'log-line log-stack' };
 const NOTE: Partial<Record<JobStatus, string>> = { 実行中: '実行中は新しい行が下に足されます（tail -f と同じ見え方）', 待ち: '始まると、ここに行が足されます' };
 
-/** SC-04 の行の下に開く処理のログ（FR-73。Main.dc.html 695〜705 行）。待ち・実行中は 1 秒ごとに続きの行を取って下に足す */
+/** SC-04 の行の下に開く処理のログ（FR-73。Main.dc.html 696〜706 行）。待ち・実行中は 1 秒ごとに続きの行を取って下に足す */
 export function JobLog({ jobId, status, onError }: { jobId: number; status: JobStatus; onError: (e: unknown) => void }) {
   const [lines, setLines] = useState<JobLogView[]>([]);
   const last = useRef(0);
