@@ -48,12 +48,34 @@ function shapes(doc: X): { type: string; texts: string[] }[] {
             const ph = JSON.stringify(sp).match(/"ph":\[\{[^\]]*?"@type":\[?"(\w+)"/);
             found.push({ type: ph ? ph[1] : '', texts: paragraphs({ txBody: (sp as X).txBody }) });
           }
+        } else if (k === 'graphicFrame') {
+          // 表はスライドの図形（sp）ではなく graphicFrame > graphic > graphicData > tbl にある
+          for (const tbl of findAll(v, 'tbl')) found.push({ type: 'table', texts: tableLines(tbl) });
         } else if (typeof v === 'object' && !k.startsWith('@')) walk(v);
       }
     }
   };
   walk(doc);
   return found;
+}
+
+function findAll(n: unknown, key: string): X[] {
+  const out: X[] = [];
+  for (const x of arr(n)) {
+    for (const [k, v] of Object.entries(x)) {
+      if (k === key) out.push(...arr(v));
+      else if (typeof v === 'object' && !k.startsWith('@')) out.push(...findAll(v, key));
+    }
+  }
+  return out;
+}
+
+/** 表を Markdown の表の行にする（1 行めを見出しとする） */
+function tableLines(tbl: X): string[] {
+  const rows = arr(tbl.tr).map((tr) => arr(tr.tc).map((tc) => paragraphs({ txBody: tc.txBody }).join(' ').replace(/\|/g, '｜')));
+  if (!rows.length) return [];
+  const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
+  return [line(rows[0]), line(rows[0].map(() => '---')), ...rows.slice(1).map(line)];
 }
 
 export async function pptxToMarkdown(file: string): Promise<string> {

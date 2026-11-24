@@ -441,6 +441,8 @@ test('AC-25 txt 以外の 22 文書の Markdown ができ、見出し・表・�
   const pptx = read('新任の備品管理担当向け研修資料.pptx');
   expect(pptx).toMatch(/^## スライド 1/m);
   expect(pptx).toMatch(/^> ノート:/m);
+  // スライドの表（graphicFrame の中）も Markdown の表になる
+  expect(read('全社説明会_2026年度からの変更点.pptx')).toMatch(/^\| 5 万円以上 10 万円未満 \| 管理部長 \| 総務課長 \|$/m);
   for (const pdf of ['備品貸出規程（第2版）.pdf', '様式集.pdf', 'データ消去サービス 利用案内.pdf']) {
     const t = read(pdf);
     expect(t.length, pdf).toBeGreaterThan(200);
