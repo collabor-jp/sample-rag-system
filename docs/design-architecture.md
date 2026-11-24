@@ -6,10 +6,10 @@
 flowchart LR
   user["備品管理担当・改善する人"] --> fe
   subgraph pc["担当の PC 1 台"]
-    fe["フロントエンド<br/>React + TypeScript<br/>localhost:5173"]
-    be["バックエンド<br/>Express + TypeScript<br/>127.0.0.1:3001<br/>（処理の実行も同じプロセス）"]
+    fe["フロントエンド<br/>React + TypeScript<br/>localhost:46000"]
+    be["バックエンド<br/>Express + TypeScript<br/>127.0.0.1:46001<br/>（処理の実行も同じプロセス）"]
     db[("data/rag.db<br/>SQLite3<br/>（データの正）")]
-    vdb[("Chroma<br/>127.0.0.1:8000<br/>data/vectordb/")]
+    vdb[("Chroma<br/>127.0.0.1:46002<br/>data/vectordb/")]
     files[/"data/corpus/（文書・読むだけ）<br/>data/eval/corpus_golden_set.csv（読むだけ）<br/>data/converted/（Markdown 変換）"/]
   end
   ai["OpenAI（埋め込み）<br/>Anthropic（LLM：Claude）"]
@@ -40,7 +40,8 @@ flowchart LR
 | 画面 | `frontend/src/components/*.tsx` | 共通の部品（ヘッダー・帯・フッター・確認ダイアログ・ピル・セグメント・表・棒グラフ） | API を呼ぶ |
 | API の呼び出し | `frontend/src/api.ts` | `fetch` を 1 か所にまとめ、失敗を `ApiError`（status・message・details）にして投げる | 画面ごとに `fetch` を書く |
 | 型 | `shared/types.ts` | 画面と API でやり取りするデータの型 | 実行するコードを置く（型だけにする） |
-| 起動 | `backend/src/index.ts` | Express の起動（`127.0.0.1:3001`）、JSON の受け取り、共通のエラー処理、処理の実行の開始 | 業務の処理 |
+| ポート | `shared/ports.ts` | ポートの決め方（46000 + 系統 × 10 + 役割。docs/implementation.md「ポート」） | ポートの番号を他のファイルに直接書く |
+| 起動 | `backend/src/index.ts` | Express の起動（`127.0.0.1:46001`）、JSON の受け取り、共通のエラー処理、処理の実行の開始 | 業務の処理 |
 | API | `backend/src/routes.ts` | URL と業務ロジックの関数の対応づけ、リクエストの形の検査、ステータスコードへの変換 | データを直接書き換える |
 | 業務ロジック | `backend/src/store.ts` | 業務ルールの判定（BR）、利用状態・準備・コレクションを選べる条件の判定、名称の解決と計算で求める値、1 つの操作を 1 つのトランザクションにまとめる指示 | SQL を書く、ファイルの形式を扱う、LLM を呼ぶ |
 | 処理の実行 | `backend/src/jobs.ts` | 処理の受付（待ち）・1 件ずつの実行・進み具合の記録・失敗の記録と取り消し・再起動のときの中断の記録 | 業務ルールの判定 |

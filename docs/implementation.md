@@ -12,7 +12,7 @@
 | 開発時の実行 | `tsx`（`tsx watch`） | TypeScript をビルドせずに実行し、保存のたびに再起動できる |
 | データベース | SQLite3（`better-sqlite3`） | データベースのサーバーが要らず、データは 1 つのファイルに入る。API が同期で、トランザクションを短く書ける。FTS5（trigram）が使える（B-04） |
 | テスト | Playwright（`@playwright/test`） | API のテストと画面のテストを 1 つの仕組みで書ける |
-| ベクトルのデータベース | Chroma（`chromadb`。`npx chroma run` で `127.0.0.1:8000` に `data/vectordb/` を置いて動かす） | 企画書 4.7 と画面イメージのストアが Chroma。ベクトル・メタデータでの絞り込み（B-03）・コサイン距離を持つ |
+| ベクトルのデータベース | Chroma（`chromadb`。`npx chroma run` で `127.0.0.1:46002` に `data/vectordb/` を置いて動かす） | 企画書 4.7 と画面イメージのストアが Chroma。ベクトル・メタデータでの絞り込み（B-03）・コサイン距離を持つ |
 | 埋め込み | OpenAI の公式 SDK（`openai`） | 画面イメージの埋め込みが OpenAI / text-embedding-3-small。Anthropic には埋め込みの API がない（質疑の記録 Q5） |
 | LLM | Anthropic の公式 SDK（`@anthropic-ai/sdk`） | 回答・採点・再ランキング・要約・抜き出しに Claude を使う（質疑の記録 Q5・Q6）。モデルは claude-haiku-5-5／claude-sonnet-5-5／claude-opus-5-5 から選ぶ。thinking は adaptive（既定）、`output_config.effort` は採点・判定・再ランキングで `low`、回答で `medium`。Opus 5.5・Sonnet 5.5 では拒否のときの `fallbacks: "default"` を付ける |
 | Markdown 変換：Word | `mammoth` ＋ `turndown` | Word の見出しのスタイルと表を HTML にし、Markdown にする（FR-03） |
@@ -46,7 +46,7 @@ equipment_inventory_rag/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── src/
-│       ├── index.ts               # Express の起動（127.0.0.1:3001）・共通のエラー処理・処理の実行の開始
+│       ├── index.ts               # Express の起動（127.0.0.1:46001）・共通のエラー処理・処理の実行の開始
 │       ├── routes.ts              # API の定義
 │       ├── store.ts               # 業務ルール・状態と準備の判定・名称の解決・計算で求める値・トランザクションの指示
 │       ├── jobs.ts                # 処理の受付と 1 件ずつの実行・取り消し
@@ -95,7 +95,7 @@ equipment_inventory_rag/
 ├── frontend/
 │   ├── package.json
 │   ├── tsconfig.json
-│   ├── vite.config.ts             # React・Tailwind のプラグイン、/api の proxy（→ 3001）
+│   ├── vite.config.ts             # React・Tailwind のプラグイン、/api の proxy（→ 46001）
 │   ├── index.html
 │   └── src/
 │       ├── main.tsx
@@ -117,6 +117,7 @@ equipment_inventory_rag/
 ```
 
 - `shared/types.ts` は、フロントエンドとバックエンドから相対パス（`../../shared/types`）の `import type` で読む。型だけなので、ビルドの設定は増やさない
+- `shared/ports.ts` は、ポートの決め方（下記「ポート」）を 1 か所に書いたもの。バックエンドの設定・`frontend/vite.config.ts`・`playwright.config.ts`・`e2e/` から読む（`package.json` の `npm run chroma` だけは JSON なので 46002 を直接書く）
 - `backend/tsconfig.json` と `frontend/tsconfig.json` の `include` に `../shared` を加える
 - `.env` のキー：`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`EMBEDDING_PROVIDER`（openai）・`EMBEDDING_MODEL`（text-embedding-3-small）・`AI_PROVIDER`（real／fake。既定 real）。値は `.env` だけに書き、`.env.example` にはキーの名前だけを書く。`.env` は `npm run setup`（`backend/src/setup.ts`）で対話的に作る（FR-96）。LLM のモデルは `.env` ではなく画面で選ぶ（FR-95）
 
@@ -125,12 +126,29 @@ equipment_inventory_rag/
 | 場所 | スクリプト | 中身 |
 |---|---|---|
 | プロジェクト直下 | `npm run setup` | `tsx backend/src/setup.ts`。API キーを対話で尋ねて `.env` に書き、接続を確かめる（FR-96）。画面からは SC-08 で入れられる（FR-97） |
-| プロジェクト直下 | `npm run chroma` | `chroma run --host 127.0.0.1 --port 8000 --path data/vectordb` |
-| backend/ | `npm run dev` | `tsx watch src/index.ts`（`http://127.0.0.1:3001`）。環境変数 `DB_PATH`（既定 `../data/rag.db`）・`CHROMA_URL`（既定 `http://127.0.0.1:8000`）・`CORPUS_DIR`（既定 `../data/corpus`）・`EVAL_PATH`（既定 `../data/eval/corpus_golden_set.csv`）・`CONVERTED_DIR`（既定 `../data/converted`）・`BROWSE_ROOT`（既定はホームフォルダー。読み込み元にできる範囲）・`AI_PROVIDER` |
+| プロジェクト直下 | `npm run chroma` | `chroma run --host 127.0.0.1 --port 46002 --path data/vectordb` |
+| backend/ | `npm run dev` | `tsx watch src/index.ts`（`http://127.0.0.1:46001`）。環境変数 `PORT`（既定 46001）・`DB_PATH`（既定 `../data/rag.db`）・`CHROMA_URL`（既定 `http://127.0.0.1:46002`）・`CORPUS_DIR`（既定 `../data/corpus`）・`EVAL_PATH`（既定 `../data/eval/corpus_golden_set.csv`）・`CONVERTED_DIR`（既定 `../data/converted`）・`BROWSE_ROOT`（既定はホームフォルダー。読み込み元にできる範囲）・`AI_PROVIDER` |
 | backend/ | `npm run build` | `tsc` |
-| frontend/ | `npm run dev` | `vite`（`http://localhost:5173`、`strictPort: true`） |
+| frontend/ | `npm run dev` | `vite`（`http://localhost:46000`、`strictPort: true`） |
 | frontend/ | `npm run build` | `tsc --noEmit && vite build` |
-| プロジェクト直下 | `npx playwright test` | `webServer` で、一時のディレクトリ（`DB_PATH`・`CONVERTED_DIR`・Chroma の `--path`）と文書・評価セットの複製（`CORPUS_DIR`・`EVAL_PATH`）、`AI_PROVIDER=fake` を使う Chroma（8001）・バックエンド・フロントエンドを起動し、`e2e/` のテストを実行して止める |
+| プロジェクト直下 | `npx playwright test` | `webServer` で、一時のディレクトリ（`DB_PATH`・`CONVERTED_DIR`・Chroma の `--path`）と文書・評価セットの複製（`CORPUS_DIR`・`EVAL_PATH`）、`AI_PROVIDER=fake` を使う Chroma・バックエンド・フロントエンドを、アプリ本体と別のポート（系統 1：46010〜46012）で起動し、`e2e/` のテストを実行して止める |
+
+### ポート
+
+ポートは `shared/ports.ts` の法則で決め、番号をコードに直接書かない。
+
+- ポート = 46000 + 系統 × 10 + 役割。5 桁を「46・系統 2 桁・役割 1 桁」と読む
+- 系統：00 = アプリ本体、01 = テストの主の構成（`playwright.config.ts`）、02〜 = テストで別に立てる構成（`e2e/helpers.ts` の `Stack`。テストごとに別の番号）
+- 役割：0 = フロントエンド、1 = バックエンド、2 = Chroma
+
+| 系統 | フロントエンド | バックエンド | Chroma |
+|---|---|---|---|
+| 00 アプリ本体 | 46000 | 46001 | 46002 |
+| 01 テストの主の構成 | 46010 | 46011 | 46012 |
+| 02〜13 テストで別に立てる構成 | 460x0 | 460x1 | 460x2 |
+
+- 選んだ理由：このアプリは他の業務アプリから使われるので、業務アプリがよく使う既定の番号（3000 番台・5173・8000 番台）を避ける。OS が一時的に割り当てる番号（macOS・Windows は 49152 以上）と、Windows の WinRM が使う 47001 も避けて 46000 番台にした。テストを本体と別の系統にするのは、動作確認のためにアプリを動かしたままでも `npx playwright test` を実行できるようにするため
+- 46000 番台を他のアプリが使っていて起動できないときは、`PORT`・`CHROMA_URL`・`VITE_PORT`・`API_TARGET` で変えられるが、まず `shared/ports.ts` の `PORT_BASE` を変えて法則ごとずらす（`package.json` の `npm run chroma` の番号も合わせて直す）
 
 - ポートが使われているときは、別のポートで起動せず、使っているプロセスを止めてから起動する
 - 「アプリを起動」「アプリを停止」のひと言で操作できるよう、手順は `CLAUDE.md` の「実行・動作確認」に書く
@@ -151,7 +169,7 @@ equipment_inventory_rag/
 
 ## 5.5. テストの方針
 
-- テストは Playwright で書き、`e2e/` に置く。`playwright.config.ts` は、`baseURL` を `http://localhost:5173`、ブラウザを chromium だけにし、`webServer` で Chroma・バックエンド・フロントエンドを起動する
+- テストは Playwright で書き、`e2e/` に置く。`playwright.config.ts` は、`baseURL` を `http://localhost:46010`（系統 1 のフロントエンド）、ブラウザを chromium だけにし、`webServer` で Chroma・バックエンド・フロントエンドを起動する
 - テストは一時のデータベース（`DB_PATH`）と一時の Chroma で行い、テストの初めに `data/corpus/` と `data/eval/corpus_golden_set.csv` の複製を入れる。読み込み元の追加を確かめるテスト（B-056）は、一時のディレクトリに `data/business/` の一部を写して使い、フォルダーをたどれる範囲（`BROWSE_ROOT`）をその一時のディレクトリにする。`data/rag.db`・`data/vectordb/` とサンプルを変えない
 - テストは仮の AI（`AI_PROVIDER=fake`）で行い、外部の AI を呼ばない。実際の LLM の答えの中身で決まる受け入れ条件だけを `e2e/llm.spec.ts` に置き、`LLM_E2E=1` と `.env` の接続情報があるときだけ実行する（費用がかかるため、ふだんの `npx playwright test` では飛ばす）
 - 形式の誤った入力データ・書き換えた文書・大量のデータ（チャンク約 2,000 件・評価の実行 50 回）は、テストの中でサンプルから作る（`e2e/helpers.ts`）

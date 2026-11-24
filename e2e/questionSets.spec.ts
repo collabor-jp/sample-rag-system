@@ -38,7 +38,7 @@ async function evaluate(s: Stack, data: Record<string, unknown>) {
 
 test.describe('評価セット', () => {
   test('AC-103 既定の評価セット／AC-104 CSV のインポート／AC-105 質問の作成／AC-100・AC-102 確定・新しい版・要確認／AC-101 同じ評価セット・文書の組だけを比べる／AC-106 直す・前後／AC-108 エクスポート', async () => {
-    const s = await new Stack('qs-api', 3209, 8209).start();
+    const s = await new Stack('qs-api', 10).start();
     const B = path.join(s.dir, 'browse');
     try {
       // AC-103 初めて起動すると corpus_golden_set 版 1（CSV・確定・48 問）がある
@@ -206,7 +206,7 @@ test.describe('評価セット', () => {
   });
 
   test('AC-103 B-057 より前のデータベースでは、評価の実行が既定の評価セットに結び付く', async () => {
-    const s = await new Stack('qs-migrate', 3211, 8211).start();
+    const s = await new Stack('qs-migrate', 12).start();
     try {
       await s.api.post('/api/documents/ingest');
       await waitIdle(s.api);
@@ -238,7 +238,7 @@ test.describe('評価セット', () => {
 test.describe('評価セットの画面', () => {
   const tab = (page: Page, k: string) => page.getByTestId(`tab-${k}`).click();
   test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ／AC-109・AC-110 評価セットの行から評価を実行し、評価した評価セットだけを比べる', async ({ browser }) => {
-    const s = await new Stack('qs-ui', 3210, 8210, 5277).start();
+    const s = await new Stack('qs-ui', 11, true).start();
     try {
       await prepare(s);
       fs.copyFileSync(path.join(s.dir, 'eval', 'corpus_golden_set.csv'), path.join(s.dir, 'browse', '追加.csv'));

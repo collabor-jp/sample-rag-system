@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { APP_SYSTEM, portOf } from '../shared/ports';
 
 // frontend には Node の型を入れていないので、使う分だけ宣言する
 declare const process: { env: Record<string, string | undefined> };
@@ -9,8 +10,8 @@ declare const process: { env: Record<string, string | undefined> };
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: Number(process.env.VITE_PORT ?? 5173),
+    port: Number(process.env.VITE_PORT ?? portOf(APP_SYSTEM, 'frontend')),
     strictPort: true,
-    proxy: { '/api': process.env.API_TARGET ?? 'http://127.0.0.1:3001' },
+    proxy: { '/api': process.env.API_TARGET ?? `http://127.0.0.1:${portOf(APP_SYSTEM, 'backend')}` },
   },
 });

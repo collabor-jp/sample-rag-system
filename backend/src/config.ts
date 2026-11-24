@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CollectionRecord, EmbeddingModel } from '../../shared/types.js';
+import { APP_SYSTEM, portOf } from '../../shared/ports.js';
 
 // 環境変数とパスを 1 か所で解決する。相対パスは起動したディレクトリ（backend/）から見る。
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -30,11 +31,11 @@ export const CONFIG = {
   // 追加のダイアログでたどれる範囲と、読み込み元にできる場所（BR-29）。テストでは一時のディレクトリにする
   browseRoot: path.resolve(process.env.BROWSE_ROOT ?? os.homedir()),
   convertedDir: resolvePath(process.env.CONVERTED_DIR, 'data/converted'),
-  chromaUrl: process.env.CHROMA_URL ?? 'http://127.0.0.1:8000',
+  chromaUrl: process.env.CHROMA_URL ?? `http://127.0.0.1:${portOf(APP_SYSTEM, 'chroma')}`,
   aiProvider: (process.env.AI_PROVIDER === 'fake' ? 'fake' : 'real') as 'fake' | 'real',
   embeddingProvider: process.env.EMBEDDING_PROVIDER ?? 'openai',
   embeddingModel: process.env.EMBEDDING_MODEL ?? 'text-embedding-3-small',
-  port: Number(process.env.PORT ?? 3001),
+  port: Number(process.env.PORT ?? portOf(APP_SYSTEM, 'backend')),
 };
 
 /** 選べる埋め込みのモデルと次元数（FR-98） */

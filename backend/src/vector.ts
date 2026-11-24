@@ -1,9 +1,10 @@
 import { ChromaClient, type Collection, type Metadata, type Where } from 'chromadb';
+import { APP_SYSTEM, portOf } from '../../shared/ports.js';
 import { CONFIG, dimsOf, modelOfName } from './config.js';
 
 // Chroma にはチャンクの ID・ベクトル・検索に使うメタデータだけを置く。本文は SQLite3 の nodes。
 const url = new URL(CONFIG.chromaUrl);
-const client = new ChromaClient({ host: url.hostname, port: Number(url.port || 8000), ssl: url.protocol === 'https:' });
+const client = new ChromaClient({ host: url.hostname, port: Number(url.port || portOf(APP_SYSTEM, 'chroma')), ssl: url.protocol === 'https:' });
 const cache = new Map<string, Collection>();
 
 export type VectorMeta = Record<string, string | number | boolean>;

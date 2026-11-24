@@ -32,12 +32,12 @@
 
 - フロントエンド：React + TypeScript（Vite）、Tailwind CSS v4（`@tailwindcss/vite`）。他の UI ライブラリは使わない
 - バックエンド：Node.js + TypeScript（Express）、REST API（`/api/...`）、開発時の実行は `tsx watch`
-- ベクトルのデータベース：Chroma（`chromadb`。`127.0.0.1:8000`、データは `data/vectordb/`）
+- ベクトルのデータベース：Chroma（`chromadb`。`127.0.0.1:46002`、データは `data/vectordb/`）
 - 埋め込み：OpenAI（`openai`。text-embedding-3-small）。LLM：Anthropic の Claude（`@anthropic-ai/sdk`。Haiku 5.5・Sonnet 5.5・Opus 5.5 を画面で切り替える）。テストは仮の AI（`AI_PROVIDER=fake`）
 - Markdown 変換：`mammoth`＋`turndown`（Word）・`exceljs`（Excel）・`jszip`＋`fast-xml-parser`（PowerPoint）・`unpdf`（PDF）。評価セットは `csv-parse`、GraphRAG は `graphology`＋`graphology-communities-louvain`
 - データベース：SQLite3（`better-sqlite3`）。データは `data/rag.db` の 1 ファイル（画面イメージのデータ管理の表示に合わせた名前）
 - テスト：Playwright（`@playwright/test`）
-- 実行環境：担当の PC 1 台、Google Chrome 最新版（幅 1280px 以上）。バックエンド 3001（`127.0.0.1` で待ち受け）・フロントエンド 5173・Chroma 8000（`127.0.0.1` で待ち受け）
+- 実行環境：担当の PC 1 台、Google Chrome 最新版（幅 1280px 以上）。フロントエンド 46000・バックエンド 46001（`127.0.0.1` で待ち受け）・Chroma 46002（`127.0.0.1` で待ち受け）。テストは別のポート（46010〜）で動かすので、アプリを起動したままでも実行できる（決め方は shared/ports.ts と docs/implementation.md「ポート」）
 
 ## 技術選定上の制約
 
@@ -222,13 +222,13 @@ equipment_inventory_rag/
 
 ## 起動と停止
 
-- Chroma：プロジェクト直下で `npm run chroma`（http://127.0.0.1:8000、データは `data/vectordb/`）
-- バックエンド：backend/ で `npm run dev`（http://127.0.0.1:3001）。Chroma を先に起動する
-- フロントエンド：frontend/ で `npm run dev`（http://localhost:5173）
+- Chroma：プロジェクト直下で `npm run chroma`（http://127.0.0.1:46002、データは `data/vectordb/`）
+- バックエンド：backend/ で `npm run dev`（http://127.0.0.1:46001）。Chroma を先に起動する
+- フロントエンド：frontend/ で `npm run dev`（http://localhost:46000）
 - 停止：それぞれ起動したターミナルで Ctrl + C
 - ポートが使用中の場合は別のポートで起動せず、使用中のプロセスを停止してから起動する
-- 「アプリを起動」と言われたら：8000・3001・5173 番ポートを使用中のプロセスがあれば停止し、`npm run chroma`・backend/ と frontend/ の `npm run dev` をこの順にバックグラウンドで起動する。3 つが応答することを確認してから、http://localhost:5173 を案内する
-- 「アプリを停止」と言われたら：8000・3001・5173 番ポートで動いているプロセス（npm の子プロセスを含む）を停止し、ポートが解放されたことを確認する
+- 「アプリを起動」と言われたら：46000・46001・46002 番ポートを使用中のプロセスがあれば停止し、`npm run chroma`・backend/ と frontend/ の `npm run dev` をこの順にバックグラウンドで起動する。3 つが応答することを確認してから、http://localhost:46000 を案内する
+- 「アプリを停止」と言われたら：46000・46001・46002 番ポートで動いているプロセス（npm の子プロセスを含む）を停止し、ポートが解放されたことを確認する
 
 ## データ
 

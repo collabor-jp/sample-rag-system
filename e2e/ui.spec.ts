@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import type { AskResult, CollectionListView, ComparisonView, CustomPipelinePreview, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView, StatusView } from '../shared/types';
+import { portOf, TEST_SYSTEM } from '../shared/ports';
 import { buildAll, documents, job, sleep, Stack, waitIdle } from './helpers';
 
 // 画面のテストは 1 つの一時のデータを、上から順に使う
@@ -21,7 +22,7 @@ async function evaluateApi(pipelineId: string, collectionId?: string) {
 }
 
 test.beforeAll(async ({ playwright }) => {
-  api = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:3001' });
+  api = await playwright.request.newContext({ baseURL: `http://127.0.0.1:${portOf(TEST_SYSTEM, 'backend')}` });
   // ui.spec だけを動かしたときにも、文書とコレクションがそろっているようにする
   const d = await documents(api);
   if (d.summary.registered + d.summary.stale < 30) {
@@ -423,7 +424,7 @@ test('AC-81 parent_child を複製して何も変えずに保存すると、仮�
 });
 
 test('AC-71（再起動）LLM のモデルは、バックエンドを再起動しても残る', async () => {
-  const s = await new Stack('restart-ui', 3204, 8204).start();
+  const s = await new Stack('restart-ui', 5).start();
   try {
     expect((await s.api.put('/api/settings/llm-model', { data: { llmModel: 'claude-sonnet-5-5' } })).status()).toBe(200);
     await s.restartBackend();
@@ -889,7 +890,7 @@ test('AC-68 日時は YYYY-MM-DD HH:MM、割合は「22.9%」、件数は「2,14
 
 test.describe('別の構成の画面', () => {
   test('AC-86 タブの名前が「処理」で、実行中の処理の行を開いておくと、画面を操作しなくてもログの行が増える', async ({ browser }) => {
-    const s = await new Stack('log-ui', 3206, 8206, 5276).start();
+    const s = await new Stack('log-ui', 7, true).start();
     try {
       await s.api.post('/api/documents/ingest');
       await waitIdle(s.api);
@@ -927,7 +928,7 @@ test.describe('別の構成の画面', () => {
   });
 
   test('AC-51・AC-57 の未作成の表示／AC-59 接続できないときは「失敗」', async ({ browser }) => {
-    const s = await new Stack('unbuilt-ui', 3205, 8205, 5275).start();
+    const s = await new Stack('unbuilt-ui', 6, true).start();
     try {
       await s.api.post('/api/documents/ingest');
       await waitIdle(s.api);

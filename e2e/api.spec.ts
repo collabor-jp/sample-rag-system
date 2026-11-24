@@ -7,13 +7,14 @@ import type {
   AskResult, ChunkCountView, CollectionListView, CollectionPreview, ComparisonView, ConnectionCheckResult, DocumentSourceView, EvaluationView, FsListView, JobLogView, JobView,
   PipelineDetailView, PipelineRowView, SettingsView, StatusView, StoreContentView, StoreTreeView,
 } from '../shared/types';
+import { APP_SYSTEM, portOf, TEST_SYSTEM } from '../shared/ports';
 import { FAKE_SECRET, MAIN, ROOT } from './env';
 import { buildAll, chunkCount, documents, hashDir, job, sleep, Stack, waitIdle } from './helpers';
 
 // 1 つの一時のデータを、上から順に使う（処理は 1 件ずつのため並べて動かさない）
 test.describe.configure({ mode: 'default' });
 
-const BASE = 'http://127.0.0.1:3001';
+const BASE = `http://127.0.0.1:${portOf(TEST_SYSTEM, 'backend')}`;
 let api: APIRequestContext;
 let corpusHashes: Record<string, string>;
 let evalHash: string;
@@ -612,9 +613,9 @@ test('AC-06 投入・削除・評価の前後で、文書と評価セットの�
 test('AC-65 バックエンドと Chroma は 127.0.0.1 でだけ待ち受けている', async () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => (i as os.NetworkInterfaceInfo).address);
   test.skip(ips.length === 0, '127.0.0.1 以外の IPv4 アドレスがないため確かめられない');
-  expect((await fetch('http://127.0.0.1:3001/api/status')).ok).toBe(true);
+  expect((await fetch(`${BASE}/api/status`)).ok).toBe(true);
   for (const ip of ips) {
-    for (const port of [3001, 8001]) {
+    for (const port of [portOf(TEST_SYSTEM, 'backend'), portOf(TEST_SYSTEM, 'chroma')]) {
       const ok = await fetch(`http://${ip}:${port}/`, { signal: AbortSignal.timeout(3000) }).then(() => true, () => false);
       expect(ok, `${ip}:${port}`).toBe(false);
     }
@@ -632,7 +633,7 @@ test('AC-66 投入・質問・評価を行っても、ログに質問の文・�
 
 test.describe('別の構成で起動するもの', () => {
   test('AC-02 埋め込みのモデルはコレクションごとで、設定を変えても準備・質問・投入は変わらない／AC-52 large は名前に _large／AC-53 再計算でもモデルは変わらない／AC-113 評価に埋め込みのモデルが記録される', async () => {
-    const s = await new Stack('model-api', 3201, 8201).start();
+    const s = await new Stack('model-api', 2).start();
     try {
       expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
       await waitIdle(s.api);
@@ -725,7 +726,7 @@ test.describe('別の構成で起動するもの', () => {
   });
 
   test('AC-56 LLM の呼び出しが失敗した処理は「失敗」になり、エラーに MSG-E41 の文が出る／AC-64 投入の途中で失敗すると、投入の前のままになる／AC-85 ログにエラーとスタックトレースが出て、キーが出ない', async () => {
-    const s = await new Stack('fail-api', 3202, 8202).start();
+    const s = await new Stack('fail-api', 3).start();
     try {
       expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
       await waitIdle(s.api);
@@ -777,7 +778,7 @@ test.describe('別の構成で起動するもの', () => {
   });
 
   test('AC-84 登録した文書が 0 件のまま再計算すると「完了」になり、ログに受け付けた API と「チャンク 0 件」の警告が出る', async () => {
-    const s = await new Stack('nodocs-api', 3203, 8203).start();
+    const s = await new Stack('nodocs-api', 4).start();
     try {
       const { jobId } = await (await s.api.post('/api/collections/flat_200/rebuild')).json();
       await waitIdle(s.api);
@@ -796,7 +797,7 @@ test.describe('別の構成で起動するもの', () => {
   });
 
   test('AC-87 API キーを保存すると .env に書かれ、値は応答・ログに出ない／AC-89 処理の実行中は断る／AC-90 別のサイトからの書き込みは 403／埋め込みのモデルの切り替え', async () => {
-    const s = await new Stack('settings-api', 3207, 8207).start();
+    const s = await new Stack('settings-api', 8).start();
     const envPath = path.join(s.dir, '.env');
     const newKey = 'sk-openai-NEWKEY-SECRET-5150';
     try {
@@ -849,7 +850,7 @@ test.describe('別の構成で起動するもの', () => {
       expect((await s.api.post('/api/documents/ingest', { headers: evil })).status()).toBe(403);
       expect((await s.api.get('/api/settings', { headers: evil })).status()).toBe(200);
       expect(fs.readFileSync(envPath, 'utf8')).not.toContain('EVIL');
-      expect((await s.api.put('/api/settings/llm-model', { data: { llmModel: 'claude-haiku-5-5' }, headers: { Origin: 'http://localhost:5173' } })).status()).toBe(200);
+      expect((await s.api.put('/api/settings/llm-model', { data: { llmModel: 'claude-haiku-5-5' }, headers: { Origin: `http://localhost:${portOf(APP_SYSTEM, 'frontend')}` } })).status()).toBe(200);
 
       // AC-89 処理の実行中・待ちは、キーと埋め込みのモデルを変えられない
       await s.restartBackend({ FAKE_DELAY_MS: '100' });
@@ -896,7 +897,7 @@ test.describe('別の構成で起動するもの', () => {
 // ===== 読み込み元（B-056）。別の組のデータで確かめ、ほかのテストの文書の件数を変えない =====
 test.describe('読み込み元', () => {
   test('AC-99 既定の読み込み元「corpus」／AC-92・AC-93 フォルダー・ファイルの追加／AC-94 断る追加／AC-96 読み込み元ごとの投入／AC-95・AC-97 解除', async () => {
-    const s = await new Stack('sources-api', 3208, 8208).start();
+    const s = await new Stack('sources-api', 9).start();
     const B = path.join(s.dir, 'browse');
     const docsView = async () => (await documents(s.api));
     const add = (kind: string, p: string) => s.api.post('/api/sources', { data: { kind, path: p } });

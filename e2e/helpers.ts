@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type APIRequestContext, expect, request } from '@playwright/test';
 import type { CollectionListView, DocumentListView, JobView, StatusView } from '../shared/types';
+import { portOf } from '../shared/ports';
 import { backendEnv, prepareDir, ROOT, TMP } from './env';
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -73,8 +74,15 @@ export class Stack {
   procs: { chroma?: ChildProcess; backend?: ChildProcess; vite?: ChildProcess } = {};
   log = '';
   api!: APIRequestContext;
-  constructor(public name: string, public port: number, public chromaPort: number, public vitePort?: number) {
+  port: number;
+  chromaPort: number;
+  vitePort?: number;
+  /** system は shared/ports.ts の系統の番号（2 以上。テストごとに別にする）。withUi のときは画面も立てる */
+  constructor(public name: string, system: number, withUi = false) {
     this.dir = path.join(TMP, name);
+    this.port = portOf(system, 'backend');
+    this.chromaPort = portOf(system, 'chroma');
+    if (withUi) this.vitePort = portOf(system, 'frontend');
   }
   get url() { return `http://127.0.0.1:${this.port}`; }
   get webUrl() { return `http://localhost:${this.vitePort}`; }

@@ -27,12 +27,12 @@ npm run setup      # API キーを 2 つ尋ねます（入力は画面に出ま�
 3 つのターミナルで、この順に起動します。
 
 ```bash
-npm run chroma                 # 1. Chroma（ベクトルのデータベース） http://127.0.0.1:8000
-cd backend && npm run dev      # 2. バックエンド                    http://127.0.0.1:3001
-cd frontend && npm run dev     # 3. フロントエンド                  http://localhost:5173
+npm run chroma                 # 1. Chroma（ベクトルのデータベース） http://127.0.0.1:46002
+cd backend && npm run dev      # 2. バックエンド                    http://127.0.0.1:46001
+cd frontend && npm run dev     # 3. フロントエンド                  http://localhost:46000
 ```
 
-ブラウザで http://localhost:5173 を開きます。ポートが使われていると起動しません。その場合は、使っているプロセスを止めてから起動します。
+ブラウザで http://localhost:46000 を開きます。ポートが使われていると起動しません。その場合は、使っているプロセスを止めてから起動します。
 
 ## 停止
 
@@ -86,4 +86,4 @@ npx playwright test                                   # 仮の AI で、すべ�
 LLM_E2E=1 npx playwright test e2e/llm.spec.ts         # 実際の LLM で確かめる（費用がかかる）
 ```
 
-初めてのときは `npx playwright install chromium` でブラウザを入れます。テストは一時のデータベースと Chroma（8001）で動き、`data/` を変えません。
+初めてのときは `npx playwright install chromium` でブラウザを入れます。テストは一時のデータベースと、アプリ本体と別のポート（46010〜）で動くので、アプリを起動したままでも実行でき、`data/` を変えません。

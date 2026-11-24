@@ -13,7 +13,7 @@ test.describe.configure({ mode: 'serial', timeout: 1_800_000 });
 let s: Stack;
 test.beforeAll(async () => {
   test.setTimeout(1_800_000);
-  s = await new Stack('llm', 3301, 8301).start({ AI_PROVIDER: 'real', ENV_PATH: path.join(ROOT, '.env') });
+  s = await new Stack('llm', 13).start({ AI_PROVIDER: 'real', ENV_PATH: path.join(ROOT, '.env') });
   await s.api.post('/api/documents/ingest');
   await waitIdle(s.api, 1_700_000);
   for (const c of ['md_500', 'md_500_fts', 'pc_child', 'pc_parent', 'flat_500']) await s.api.post(`/api/collections/${c}/rebuild`);
