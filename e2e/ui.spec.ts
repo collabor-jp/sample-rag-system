@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import type { AskResult, CollectionListView, ComparisonView, CustomPipelinePreview, EvaluationView, JobView, PipelineDetailView, PipelineRowView, StatusView } from '../shared/types';
-import { buildAll, documents, sleep, Stack, waitIdle } from './helpers';
+import type { AskResult, CollectionListView, ComparisonView, CustomPipelinePreview, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView, StatusView } from '../shared/types';
+import { buildAll, documents, job, sleep, Stack, waitIdle } from './helpers';
 
 // 画面のテストは 1 つの一時のデータを、上から順に使う
 test.describe.configure({ mode: 'default' });
@@ -65,7 +65,7 @@ test('AC-26 ［削除する］でチャンクが消えて「未利用」にな�
   expect(cc.rows.find((r) => r.name === name)?.counts.every((c) => !c)).toBe(true);
   // AC-61：投入を受け付けると MSG-01、完了すると MSG-11
   await page.getByTestId('ingest-button').click();
-  await expect(footer(page)).toHaveText('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+  await expect(footer(page)).toHaveText('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
   await expect(footer(page)).toHaveText('投入が完了しました（1 件 × すべてのコレクション）。', { timeout: 120_000 });
   await expect(row).toContainText('使用中');
   await expect(footer(page)).toHaveCount(1);
@@ -81,7 +81,7 @@ test('AC-52 コレクションを追加すると名前が「md_1500（＋md_1500
   await expect(page.getByTestId('coll-add-fts')).toBeChecked();
   await expect(page.getByTestId('coll-add-name')).toHaveText('md_1500（＋md_1500_fts）');
   await page.getByTestId('coll-create').click();
-  await expect(footer(page)).toHaveText('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+  await expect(footer(page)).toHaveText('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
   await expect(footer(page)).toHaveText('コレクション「md_1500」の作成が完了しました。', { timeout: 120_000 });
   await tab(page, 'custom');
   await page.getByTestId('open-build').click();
@@ -385,7 +385,7 @@ test('AC-34 ［このパイプラインを評価する］で受け付けられ�
   const before = ((await (await api.get('/api/pipelines/flat_200/evaluation')).json()) as EvaluationView).runs.length;
   await expect(page.getByTestId('run-row')).toHaveCount(before);
   await page.getByTestId('run-eval').click();
-  await expect(footer(page)).toHaveText('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+  await expect(footer(page)).toHaveText('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
   await expect(page.getByTestId('running-job').first()).toHaveText(/処理中: 評価 flat_200 \d+\/48/);
   await expect(footer(page)).toHaveText(/^評価が完了しました（実行 #\d+・Flat RAG（200 字））。$/, { timeout: 120_000 });
   await expect(page.getByTestId('running-job')).toHaveCount(0);
@@ -596,7 +596,7 @@ test('タブの説明はタブにマウスを載せたときのツールチッ�
     ['method', '既定のパイプライン', 'ここに並ぶのは RAG の手法の見本で、変えられません'],
     ['custom', '独自のパイプライン', 'コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります'],
     ['compare', 'パイプラインの比較', '選んだパイプラインどうしを質問の種類ごとに比べます'],
-    ['jobs', '処理ステータス', 'すべてのパイプラインを通して 1 件ずつ順に実行します'],
+    ['jobs', '処理', 'すべてのパイプラインを通して 1 件ずつ順に実行します'],
     ['db', 'データ管理（開発者向け）', '読み取りだけで参照します'],
     ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先'],
   ];
@@ -681,6 +681,44 @@ test('AC-68 日時は YYYY-MM-DD HH:MM、割合は「22.9%」、件数は「2,14
 });
 
 test.describe('別の構成の画面', () => {
+  test('AC-86 タブの名前が「処理」で、実行中の処理の行を開いておくと、画面を操作しなくてもログの行が増える', async ({ browser }) => {
+    const s = await new Stack('log-ui', 3206, 8206, 5276).start();
+    try {
+      await s.api.post('/api/documents/ingest');
+      await waitIdle(s.api);
+      await s.api.post('/api/collections/flat_500/rebuild');
+      await waitIdle(s.api);
+      // 仮の AI の呼び出しを遅くして、評価が実行中のあいだに画面を見る
+      await s.restartBackend({ FAKE_DELAY_MS: '100' });
+      const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
+      await page.goto('/');
+      await expect(page.getByTestId('tab-jobs')).toHaveText('処理');
+      await tab(page, 'jobs');
+      const { jobId } = await (await s.api.post('/api/pipelines/flat_500/evaluations', { data: {} })).json();
+      const row = page.locator(`[data-testid="jobs-row"][data-job-id="${jobId}"]`);
+      await row.getByTestId('job-toggle').click();
+      await expect(row.getByTestId('job-toggle')).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('job-log-line').first()).toContainText('受付 POST /api/pipelines/flat_500/evaluations');
+      expect((await job(s.api, jobId)).status).not.toBe('完了');
+      const count = page.getByTestId('job-log-count');
+      const seen = new Set<string>();
+      for (let i = 0; i < 600 && seen.size < 3; i++) { seen.add(await count.innerText()); await sleep(200); }
+      expect(seen.size).toBeGreaterThanOrEqual(3);
+      // 終わると、ログの全部の行がそろい、最後に「完了」の行が出る
+      await waitIdle(s.api);
+      const total = ((await (await s.api.get(`/api/jobs/${jobId}/logs`)).json()) as JobLogView[]).length;
+      await expect(count).toHaveText(String(total), { timeout: 10_000 });
+      await expect(page.getByTestId('job-log-line').last()).toContainText(/完了 \d+ 秒/);
+      await expect(page.getByTestId('job-log')).toContainText('[48/48] ');
+      // もう一度押すと閉じる
+      await row.getByTestId('job-toggle').click();
+      await expect(page.getByTestId('job-log')).toHaveCount(0);
+      await page.close();
+    } finally {
+      await s.stop();
+    }
+  });
+
   test('AC-70 モデル不一致のとき、どのタブでも赤い帯が出て MSG-E12 の文が入る／AC-51・AC-57 の未作成とモデル不一致の表示／AC-59 接続できないときは「失敗」', async ({ browser }) => {
     const s = await new Stack('mismatch-ui', 3205, 8205, 5275).start({ EMBEDDING_MODEL: 'text-embedding-3-large' });
     try {

@@ -2,13 +2,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import graphology from 'graphology';
 import louvainModule from 'graphology-communities-louvain';
-import type { CollectionRecord, DocType, DocumentRecord, DocumentStatus, NodeKind, NodeRecord, XlTableRecord } from '../../shared/types.js';
+import type { CollectionRecord, DocType, DocumentRecord, DocumentStatus, JobLogLevel, NodeKind, NodeRecord, XlTableRecord } from '../../shared/types.js';
 import { complete, embed, Meter, parseJson } from './ai.js';
 import { CONFIG, EMBEDDING_DIMS } from './config.js';
 import { corpusPath, docTypeOf, readAsMarkdown, readConverted, writeConverted, xlsxSheets } from './convert/index.js';
 import { addDays, dateInt, NO_END, NO_START, now } from './dates.js';
 import * as D from './db.js';
-import { JobError } from './errors.js';
+import { JobError, maskSecrets } from './errors.js';
 import * as V from './vector.js';
 
 // 文書をコレクションに入れる・消す。1 つの処理の中の変更は JobCtx にためておき、失敗したらすべて戻す。
@@ -176,6 +176,16 @@ export class JobCtx {
   private seq = new Map<string, number>();
   constructor(public jobId: number) {}
 
+  /** 処理のログに 1 行書く（FR-73）。文書の名前と件数だけを書き、本文は書かない（AC-66） */
+  log(text: string, level: JobLogLevel = 'INFO'): void {
+    D.insertJobLog(this.jobId, level, maskSecrets(text));
+  }
+
+  /** この処理で入れたチャンクなど（文書ストアの行）の件数。完了の要約に使う */
+  get savedCount(): number {
+    return this.applied.reduce((n, a) => n + a.newNodes.length, 0);
+  }
+
   nextId(collectionId: string): string {
     const n = (this.seq.get(collectionId) ?? D.maxNodeSeq(collectionId)) + 1;
     this.seq.set(collectionId, n);
@@ -247,6 +257,7 @@ async function applyUnit(ctx: JobCtx, members: CollectionRecord[], docId: string
   const docTypes = new Map(D.listDocuments().map((d) => [d.docId, d.docType]));
   // ① データベースを変える前に埋め込む（ここで失敗しても何も変わらない）
   const needVec = built.nodes.filter((n) => isVectorColl(n.collectionId) && !n.embedding);
+  const calls0 = ctx.meter.embedCalls;
   const vecs = await embed(needVec.map((n) => n.text), ctx.meter);
   needVec.forEach((n, i) => { n.embedding = vecs[i]; });
 
@@ -282,6 +293,8 @@ async function applyUnit(ctx: JobCtx, members: CollectionRecord[], docId: string
     throw e;
   }
   ctx.applied.push(a);
+  const where = memberIds.join('・');
+  ctx.log(`${docId ? `${docId.replace(/^corpus\//, '')}：` : ''}埋め込み ${needVec.length} 件（呼び出し ${ctx.meter.embedCalls - calls0} 回） → 保存 ${a.newNodes.length} 件（${where}）`);
 }
 
 // ===== 組ごとのノードの作り方 =====
@@ -543,6 +556,8 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
   let done = 0;
   const step = () => onProgress(++done, Math.max(units, 1));
   onProgress(0, Math.max(units, 1));
+  ctx.log(`未利用・更新ありの文書 ${targets.length} 件 → 作成済みのコレクション ${primaries.length} 組（${primaries.map((c) => c.collectionId).join('・') || 'なし'}）`);
+  if (!primaries.length) ctx.log('作成済みのコレクションがないので、文書の状態だけを「使用中」にします（コレクションのタブで作成すると、そのとき入ります）', 'WARN');
 
   // ① 読み込みと Markdown 変換、施行日
   const prepared: Prepared[] = [];
@@ -555,6 +570,7 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
       throw new JobError(`文書の読み込みに失敗しました（${t.record.docId.replace(/^corpus\//, '')}：${(e as Error).message}）。`);
     }
     const convertedPath = t.record.docType === 'txt' ? null : await writeConverted(t.record.docId, md);
+    ctx.log(`[${prepared.length + 1}/${targets.length}] ${t.record.docId.replace(/^corpus\//, '')}：${convertedPath ? `Markdown に変換（${md.length} 字）` : `読み込み（${md.length} 字。変換は不要）`}`);
     prepared.push({ doc: { ...t.record, sha256: t.currentSha, ingestedAt: now(), convertedPath, effectiveFrom: effectiveFromOf(md) }, title: t.record.title, md });
     step();
   }
@@ -609,6 +625,7 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
   if (owner?.builtAt) {
     onProgress(0, 1);
     const rows = D.nodesOf(owner.collectionId).map((n) => ({ nodeId: n.nodeId, text: n.text }));
+    ctx.log(`キーワード検索用の表を、${owner.collectionId} の今ある本文 ${rows.length} 件から作ります（埋め込み・LLM は呼びません）`);
     D.tx(() => {
       D.ftsClear(target.collectionId);
       D.ftsInsert(target.collectionId, rows);
@@ -624,6 +641,8 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
     if (hasVectors(m) && m.embeddingModel && (m.embeddingModel !== CONFIG.embeddingModel || m.dimensions !== EMBEDDING_DIMS)) await V.dropCollection(m.collectionId);
   }
   const docs = docsFor(primary, inUseDocs());
+  ctx.log(`使用中の文書 ${docs.length} 件から ${members.map((m) => m.collectionId).join('・')} を作り直します`);
+  if (!docs.length) ctx.log('使用中の文書がありません（データのタブの［文書の登録］で文書を入れると、作成済みのコレクションに入ります）', 'WARN');
   const preps: Prepared[] = [];
   let done = 0;
   const total = Math.max(1, docs.length * 2);
@@ -634,8 +653,9 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
   else if (primary.splitMode === 'graph') built = await buildGraph(ctx, primary, members, preps, () => onProgress(Math.min(total - 1, ++done), total));
   else {
     built = { nodes: [], xl: primary.splitMode === 'table' ? { catalog: [], created: [] } : undefined };
-    for (const p of preps) {
+    for (const [i, p] of preps.entries()) {
       const b = await buildDoc(ctx, primary, members, p);
+      ctx.log(`[${i + 1}/${preps.length}] ${p.doc.docId.replace(/^corpus\//, '')}：分割 ${b.nodes.length} 件${b.xl?.catalog.length ? `・表 ${b.xl.catalog.length} 個` : ''}`);
       built.nodes.push(...b.nodes);
       if (b.xl && built.xl) { built.xl.catalog.push(...b.xl.catalog); built.xl.created.push(...b.xl.created); }
       onProgress(Math.min(total - 1, ++done), total);

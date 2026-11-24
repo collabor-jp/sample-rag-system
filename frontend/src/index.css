@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* 色の値は prototype/UI/Main.dc.html の <style>（13〜72 行）を正とする */
+/* 色の値は prototype/UI/Main.dc.html の <style>（13〜90 行）を正とする */
 @theme {
   --color-page: #EEEAE2;
   --color-surface: #FFFDF9;
@@ -91,6 +91,11 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 /* タブ・セグメントにマウスを載せたとき（キーボードで選んだとき）の説明。位置は画面に対して固定し、タブの列の横スクロールで切れないようにする */
 .tooltip{position:fixed;z-index:50;max-width:360px;padding:8px 10px;border-radius:8px;background:#2B2620;color:#FFFDF9;font-size:12px;font-weight:400;line-height:1.6;box-shadow:0 4px 12px rgba(43,38,32,0.2);pointer-events:none;white-space:normal}
 input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
+.log{margin:0;max-height:320px;overflow-y:auto;display:flex;flex-direction:column-reverse;background:#F7F4EE;border:1px solid #DDD6CA;border-radius:8px;padding:10px 12px}
+.log-line{font-family:'M PLUS 1p',monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;color:#433B32}
+.log-warn{color:#7A4E08}
+.log-err{color:#9A3418}
+.log-stack{color:#9A3418;padding-left:2em}
 .msg-ok{color:#4A6420}
 .msg-err{color:#9A3418}
 .err-text{color:#7E2A12}

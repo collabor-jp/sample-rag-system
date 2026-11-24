@@ -82,6 +82,11 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .kpi{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
 .tooltip{position:fixed;z-index:50;max-width:360px;padding:8px 10px;border-radius:8px;background:#2B2620;color:#FFFDF9;font-size:12px;font-weight:400;line-height:1.6;box-shadow:0 4px 12px rgba(43,38,32,0.2);pointer-events:none;white-space:normal}
 input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
+.log{margin:0;max-height:320px;overflow-y:auto;display:flex;flex-direction:column-reverse;background:#F7F4EE;border:1px solid #DDD6CA;border-radius:8px;padding:10px 12px}
+.log-line{font-family:'M PLUS 1p',monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;color:#433B32}
+.log-warn{color:#7A4E08}
+.log-err{color:#9A3418}
+.log-stack{color:#9A3418;padding-left:2em}
 </style>
 </helmet>
 <div style="height: 100vh; overflow: hidden; display: flex; flex-direction: column; font-family: 'M PLUS 1p', sans-serif; color: #2B2620; background: #EEEAE2">
@@ -682,11 +687,22 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <thead><tr><th>受付日時</th><th>種類</th><th>対象</th><th>状態</th><th>進み具合</th><th>開始</th><th>終了</th><th>エラー</th></tr></thead>
 <tbody>
 <sc-for list="{{jobRows}}" as="j" hint-placeholder-count="8">
-<tr>
-<td class="mono">{{j.created}}</td><td>{{j.kind}}</td><td style="min-width: 160px">{{j.target}}</td><td><span class="{{j.badgeCls}}">{{j.status}}</span></td>
+<tr class="{{j.rowCls}}">
+<td class="mono" style="min-width: 170px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 12px; display: inline-flex; align-items: center; gap: 6px" onClick="{{j.toggle}}" aria-expanded="{{j.expandedStr}}" aria-label="{{j.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{j.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{j.created}}</button></td><td>{{j.kind}}</td><td style="min-width: 160px">{{j.target}}</td><td><span class="{{j.badgeCls}}">{{j.status}}</span></td>
 <td style="min-width: 180px"><div style="display: flex; align-items: center; gap: 8px"><div class="{{j.barCls}}" style="flex: 1"><div style="width: {{j.pct}}%"></div></div><span class="num" style="font-size: 12px; min-width: 44px">{{j.done}}/{{j.total}}</span></div></td>
 <td class="mono">{{j.start}}</td><td class="mono">{{j.end}}</td><td style="min-width: 240px; color: #7E2A12; line-height: 1.5">{{j.msg}}</td>
 </tr>
+<sc-if value="{{j.expanded}}" hint-placeholder-val="{{ false }}">
+<tr class="row-detail"><td colspan="8" style="padding: 0; background: #F4F7F5; border-bottom: 2px solid #C5D6D2">
+<div style="padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; font-size: 12px; color: #5E554A"><strong style="font-size: 13px; color: #2B2620">処理のログ</strong><span>{{j.logNote}}</span><span style="margin-left: auto">{{j.logCount}} 行</span></div>
+<div class="log" role="log" aria-live="polite" aria-label="{{j.logLabel}}"><div>
+<sc-for list="{{j.logs}}" as="l" hint-placeholder-count="6"><div class="{{l.cls}}">{{l.text}}</div></sc-for>
+</div></div>
+<p style="margin: 0; font-size: 12px; color: #5E554A">質問・回答・チャンクの本文は出しません（評価は質問の番号で出します）。API キーに似た文字列は伏せ字にします。</p>
+</div>
+</td></tr>
+</sc-if>
 </sc-for>
 </tbody>
 </table>
@@ -1002,6 +1018,7 @@ var RUNS0 = [
 ];
 function J(id, kind, target, m, status, done, total, created, start, end, msg) { return { id: id, kind: kind, target: target, m: m, status: status, done: done, total: total, created: created, start: start, end: end, msg: msg || '' }; }
 var JOBS0 = [
+  J(27, '再計算', 'flat_200', 'flat_200', '完了', 1, 1, '2026-11-08 09:10:02', '09:10:02', '09:10:02'),
   J(26, '評価', 'parent_child', 'parent_child', '完了', 48, 48, '2026-11-07 11:03:10', '11:03:11', '11:41:52'),
   J(25, '再計算', 'pc_child', 'pc_child', '完了', 30, 30, '2026-11-07 10:20:02', '10:20:03', '10:24:40'),
   J(24, '評価', 'hybrid_rerank', 'hybrid_rerank', '完了', 48, 48, '2026-11-05 14:15:30', '14:15:31', '14:49:12'),
@@ -1015,12 +1032,50 @@ var JOBS0 = [
   J(16, '評価', 'flat_files', 'flat_files', '完了', 48, 48, '2026-10-30 11:20:20', '11:20:21', '11:43:10'),
   J(15, '再計算', 'files_500', 'files_500', '完了', 30, 30, '2026-10-30 09:12:00', '09:12:01', '09:15:12')
 ];
+function L(t, lv, text) { return { t: t, lv: lv || 'INFO', text: text }; }
+function sampleLog(j) {
+  var t0 = j.start || '00:00:00', t1 = j.end || t0, api = { '投入': 'POST /api/documents/ingest', '作成': 'POST /api/collections/' + j.target + '/rebuild', '再計算': 'POST /api/collections/' + j.target + '/rebuild', '評価': 'POST /api/pipelines/' + j.target + '/eval' }[j.kind];
+  var a = [L(t0, 'INFO', '受付 ' + api + '（処理 ' + j.id + '・' + j.kind + '・' + j.target + '）'), L(t0, 'INFO', '開始')];
+  if (j.id === 27) {
+    a.push(L(t0, 'INFO', '使用中の文書 0 件（データの［文書の登録］で文書を入れると、作成済みのコレクションに入ります）'));
+    a.push(L(t0, 'INFO', '分割 0 件 → 埋め込み 0 回 → 保存 0 件（flat_200）'));
+    a.push(L(t1, 'WARN', '完了 チャンク 0 件・0 秒・埋め込み 0 回・LLM 0 回'));
+    return a;
+  }
+  if (j.kind === '評価') {
+    a.push(L(t0, 'INFO', '評価の質問セット 48 問（data/eval/golden_set.csv）'));
+    a.push(L(t0, 'INFO', '[1/48] Q-001 回答 3.1 秒・LLM 2 回・根拠 5 件 → 正答'));
+    a.push(L(t0, 'INFO', '[2/48] Q-002 回答 2.8 秒・LLM 2 回・根拠 5 件 → 誤答'));
+    a.push(L(t0, 'INFO', '…'));
+    a.push(L(t1, 'INFO', '[48/48] Q-048 回答 3.4 秒・LLM 2 回・根拠 5 件 → 正答'));
+    a.push(L(t1, 'INFO', '完了 正答率 75.0%・根拠の取得率 81.3%・LLM 96 回'));
+    return a;
+  }
+  a.push(L(t0, 'INFO', '使用中の文書 30 件'));
+  a.push(L(t0, 'INFO', '[1/30] お知らせ_2026年度からの貸出規程の改訂.txt 変換済み → 分割 18 件 → 埋め込み 1 回 → 保存 18 件'));
+  if (j.status === '失敗') {
+    a.push(L(t0, 'INFO', '…'));
+    a.push(L(t1, 'INFO', '[11/30] 承認権限表_2025年度.xlsx 変換済み → 分割 26 件 → メタデータの LLM 呼び出し'));
+    a.push(L(t1, 'ERROR', 'RateLimitError: 429 Too Many Requests'));
+    a.push(L(t1, 'STACK', 'at callClaude (backend/src/ai.ts:142:11)'));
+    a.push(L(t1, 'STACK', 'at extractMeta (backend/src/ingest.ts:331:18)'));
+    a.push(L(t1, 'STACK', 'at buildDoc (backend/src/ingest.ts:318:5)'));
+    a.push(L(t1, 'STACK', 'at runRebuild (backend/src/ingest.ts:612:7)'));
+    a.push(L(t1, 'INFO', '取り消し ' + j.target + ' を処理の前の状態に戻しました'));
+    a.push(L(t1, 'ERROR', '失敗 11/30 件で止めました'));
+    return a;
+  }
+  a.push(L(t0, 'INFO', '…'));
+  a.push(L(t1, 'INFO', '[30/30] 様式集.pdf 変換済み → 分割 9 件 → 埋め込み 1 回 → 保存 9 件'));
+  a.push(L(t1, 'INFO', '完了 チャンク 412 件・埋め込み 30 回・LLM 0 回'));
+  return a;
+}
 var ADOPT0 = [
   { at: '2026-10-29', m: 'flat_500', reason: '初版の 3 パイプラインで正答率（22.9%）と根拠の取得率が最も高い。応答時間 3.4 秒。' },
   { at: '2026-10-30', m: 'flat_files', reason: 'txt 以外の根拠を取れるようになり、正答率 22.9%→45.8%。応答時間はほぼ同じ。' },
   { at: '2026-11-05', m: 'hybrid_rerank', reason: 'G 番号・名前が 50%→100%、MRR 0.61。LLM の呼び出しは 2 回に増えるが、応答時間 6.8 秒で 10 秒以内に収まる。' }
 ];
-var MSG01 = '処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。';
+var MSG01 = '処理を受け付けました（処理のタブで進み具合とログを確かめられます）。';
 
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function clock() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
@@ -1077,6 +1132,7 @@ class Component extends DCLogic {
     var id = this.nextJob++;
     this.done[id] = { step: step, fn: onDone };
     var job = J(id, kind, target, m, '待ち', 0, total, stamp(), '', '');
+    job.log = [L(clock(), 'INFO', '受付 ' + ({ '投入': 'POST /api/documents/ingest', '評価': 'POST /api/pipelines/' + target + '/eval' }[kind] || 'POST /api/collections/' + target + '/rebuild') + '（処理 ' + id + '・' + kind + '・' + target + '）')];
     this.setState({ jobs: [job].concat(this.state.jobs), status: MSG01 });
     var self = this;
     if (!this.timer) this.timer = setInterval(function () { self.tick(); }, 700);
@@ -1089,10 +1145,12 @@ class Component extends DCLogic {
       for (i = jobs.length - 1; i >= 0; i--) { if (jobs[i].status === '待ち') { run = jobs[i]; break; } }
       if (!run) { clearInterval(this.timer); this.timer = null; return; }
       run.status = '実行中'; run.start = clock();
+      run.log = (run.log || []).concat([L(clock(), 'INFO', '開始')]);
     } else {
       var meta = this.done[run.id] || { step: 1 };
       run.done = Math.min(run.total, run.done + meta.step);
-      if (run.done >= run.total) { run.status = '完了'; run.end = clock(); if (meta.fn) patch = meta.fn.call(this) || {}; }
+      run.log = (run.log || []).concat([L(clock(), 'INFO', run.kind === '評価' ? '[' + run.done + '/' + run.total + '] Q-' + ('00' + run.done).slice(-3) + ' 回答 3.2 秒・LLM 2 回・根拠 5 件 → 正答' : '[' + run.done + '/' + run.total + '] 分割 → 埋め込み 1 回 → 保存')]);
+      if (run.done >= run.total) { run.status = '完了'; run.end = clock(); run.log = run.log.concat([L(clock(), 'INFO', '完了')]); if (meta.fn) patch = meta.fn.call(this) || {}; }
     }
     patch.jobs = jobs;
     this.setState(patch);
@@ -1159,7 +1217,7 @@ class Component extends DCLogic {
       ['method', '既定のパイプライン','パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。ここに並ぶのは RAG の手法の見本で、変えられません。'],
       ['custom', '独自のパイプライン', '既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります。パイプラインごとに質問・評価できます。保存した定義は変えられず、評価したものは削除できません。'],
       ['compare', 'パイプラインの比較', 'パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。'],
-      ['jobs', '処理ステータス', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。'],
+      ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
       ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
       ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。']]
       .map(function (t) { return { label: t[1], tip: t[2], cls: s.tab === t[0] ? 'tab tab-on' : 'tab', pick: function () { self.setState({ tab: t[0], view: false }); } }; });
@@ -1406,12 +1464,13 @@ class Component extends DCLogic {
       },
       indexes: function () { return mk(['index_id', 'embedding_provider', 'embedding_model', 'dimensions', 'built_at'], VEC_COLLS.filter(function (id) { return self.collMade(id); }).map(function (id) { var bad = id === 'flat_1500' && mm; return [id, 'openai', bad ? 'text-embedding-3-large' : 'text-embedding-3-small', bad ? 3072 : 1536, s.collAt[id] + ':00']; })); },
       settings: function () { return mk(['key', 'value'], [['active_pipeline', s.active]]); },
+      job_logs: function () { var rows = []; s.jobs.slice(0, 3).forEach(function (j) { (j.log || sampleLog(j)).forEach(function (l, i) { rows.push([j.id, i + 1, l.t, l.lv, l.text]); }); }); return mk(['job_id', 'seq', 'at', 'level', 'text'], rows); },
       jobs: function () { return mk(['job_id', 'kind', 'target', 'status', 'done', 'total', 'message', 'created_at'], s.jobs.map(function (j) { return [j.id, j.kind, j.target, j.status, j.done, j.total, j.msg, j.created]; })); },
       eval_runs: function () { return mk(['run_id', 'pipeline_id', 'status', 'started_at', 'summary_json'], s.runs.slice().reverse().map(function (r) { var st2 = M(r.m).st; return [r.no, r.m, '完了', r.at + ':00', '{"correct": ' + (self.runAcc(r) / 100).toFixed(3) + ', "recall": ' + (recOf(st2) / 100).toFixed(3) + ', "mrr": ' + st2.mrr + '}']; })); },
       eval_results: function () { var last = s.runs[s.runs.length - 1], o = okSet(M(last.m).st); return mk(['run_id', 'question_id', 'category', 'correct', 'llm_calls'], Object.keys(QTEXT).slice(0, 24).map(function (id) { var t = 'ABCDEFGHIJKL'.indexOf(id[0]); return [last.no, id, TYPE_NAMES[t], o[id] ? 1 : 0, M(last.m).st.calls]; })); }
     };
     var madeVec = VEC_COLLS.filter(function (id) { return self.collMade(id); });
-    var rowsOf = { documents: 30, nodes: chunkTotal + collCount.pc_parent, indexes: madeVec.length, settings: 1, jobs: s.jobs.length, eval_runs: s.runs.length, eval_results: s.runs.length * 48, md_500_fts: collCount.md_500_fts };
+    var rowsOf = { documents: 30, nodes: chunkTotal + collCount.pc_parent, indexes: madeVec.length, settings: 1, jobs: s.jobs.length, job_logs: s.jobs.reduce(function (n, j) { return n + (j.log || sampleLog(j)).length; }, 0), eval_runs: s.runs.length, eval_results: s.runs.length * 48, md_500_fts: collCount.md_500_fts };
     tables.md_500_fts = function () {
       return mk(['rowid', 'node_id', 'text'], [
         [1, 'md_500-00001', cut('[お知らせ_2026年度からの貸出規程の改訂] 2026年度からの貸出規程の改訂について 総務課 4月1日から、備品貸出規程が第3版に変わります。')],
@@ -1454,7 +1513,7 @@ class Component extends DCLogic {
         { label: '文書', items: [IT('sqlite:documents', 'SQLite3', '文書', 'documents', '30', '文書の台帳。形式・ハッシュ・状態・投入日時。', tables.documents)] },
         { label: '文書ストア', items: [IT('sqlite:nodes', 'SQLite3', '文書ストア', 'nodes', rowsOf.nodes.toLocaleString(), 'すべての保存先のチャンクの本文と位置（start/end・見出しのパス・親）。Chroma は本文を持たず、ここから引く。kind は chunk／parent。', tables.nodes)] },
         { label: '保存先の記録', items: [IT('sqlite:indexes', 'SQLite3', '保存先の記録', 'indexes', String(rowsOf.indexes), 'Chroma のコレクションごとの、作ったときの埋め込みのモデル・次元数・作成日時（BR-02）。', tables.indexes)] },
-        { label: '処理', items: [IT('sqlite:jobs', 'SQLite3', '処理', 'jobs', String(rowsOf.jobs), '投入・作成・再計算・評価の状態と進み具合（BR-04）。', tables.jobs)] },
+        { label: '処理', items: [IT('sqlite:jobs', 'SQLite3', '処理', 'jobs', String(rowsOf.jobs), '投入・作成・再計算・評価の状態と進み具合（BR-04）。', tables.jobs), IT('sqlite:job_logs', 'SQLite3', '処理のログ', 'job_logs', String(rowsOf.job_logs), '処理ごとのログ（受付・段階・結果・エラーとスタックトレース）。質問・回答・チャンクの本文と API キーは入れない（BR-16）。', tables.job_logs)] },
         { label: '評価', items: [IT('sqlite:eval_runs', 'SQLite3', '評価', 'eval_runs', String(rowsOf.eval_runs), '評価の実行と、その集計（BR-05）。', tables.eval_runs), IT('sqlite:eval_results', 'SQLite3', '評価', 'eval_results', rowsOf.eval_results.toLocaleString(), '質問ごとの結果。ここでは最新の実行の一部の列だけを表示。', tables.eval_results)] },
         { label: '設定', items: [IT('sqlite:settings', 'SQLite3', '設定', 'settings', '1', 'LLM のモデル。', tables.settings)] },
         { label: '検索用', items: [IT('sqlite:md_500_fts', 'SQLite3', '検索用', 'md_500_fts', rowsOf.md_500_fts.toLocaleString(), 'md_500 と同じチャンクのキーワード検索用の表（FTS5・trigram、B-04）。', tables.md_500_fts),
@@ -1630,7 +1689,15 @@ class Component extends DCLogic {
     };
   }
   jobRow(j) {
-    return Object.assign({}, j, { badgeCls: { '待ち': 'badge b-mute', '実行中': 'badge b-info', '完了': 'badge b-ok', '失敗': 'badge b-err' }[j.status], barCls: j.status === '失敗' ? 'bar bar-err' : 'bar', pct: Math.round(j.done / j.total * 100), start: j.start || '—', end: j.end || '—' });
+    var self = this, open = this.state.jobOpen === j.id, log = j.log || sampleLog(j);
+    var cls = { INFO: 'log-line', WARN: 'log-line log-warn', ERROR: 'log-line log-err', STACK: 'log-line log-stack' };
+    return Object.assign({}, j, {
+      expanded: open, expandedStr: open ? 'true' : 'false', iconPath: open ? 'M1 5h8' : 'M1 5h8M5 1v8', rowCls: open ? 'row-on' : '',
+      toggleLabel: '処理 ' + j.id + ' のログを' + (open ? '閉じる' : '開く'),
+      toggle: function () { self.setState({ jobOpen: self.state.jobOpen === j.id ? null : j.id }); },
+      logs: log.map(function (l) { return { cls: cls[l.lv], text: l.lv === 'STACK' ? l.text : l.t + '  ' + (l.lv + '    ').slice(0, 5) + ' ' + l.text }; }),
+      logCount: log.length, logLabel: '処理 ' + j.id + ' のログ',
+      logNote: j.status === '実行中' ? '実行中は新しい行が下に足されます（tail -f と同じ見え方）' : j.status === '待ち' ? '始まると、ここに行が足されます' : '', badgeCls: { '待ち': 'badge b-mute', '実行中': 'badge b-info', '完了': 'badge b-ok', '失敗': 'badge b-err' }[j.status], barCls: j.status === '失敗' ? 'bar bar-err' : 'bar', pct: Math.round(j.done / j.total * 100), start: j.start || '—', end: j.end || '—' });
   }
 }
 </script>

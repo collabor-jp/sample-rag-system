@@ -17,6 +17,8 @@ export type Task = 'answer' | 'grade' | 'faith' | 'rerank' | 'route_table' | 'sq
 
 export class Meter {
   calls = 0;
+  /** 埋め込みの呼び出し回数（処理のログ用。LLM の呼び出し回数には含めない） */
+  embedCalls = 0;
   tokens = 0;
 }
 
@@ -33,6 +35,11 @@ function fakeGate(kind: 'llm' | 'embedding'): void {
   if (!Number.isNaN(limit) && fakeCalls > limit) {
     throw new AiError(kind, kind === 'llm' ? MSG.E41('FakeError: 500') : MSG.E42('FakeError: 500'));
   }
+}
+/** 仮の AI の 1 回の呼び出しに待ち時間を入れる（FAKE_DELAY_MS。実行中の画面の動きをテストで見るため） */
+function fakeDelay(): Promise<void> {
+  const ms = Number(process.env.FAKE_DELAY_MS ?? 0);
+  return ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
 }
 export function resetFakeCalls(): void {
   fakeCalls = 0;
@@ -66,8 +73,10 @@ export async function embed(texts: string[], meter?: Meter): Promise<number[][]>
   const out: number[][] = [];
   for (let i = 0; i < texts.length; i += 96) {
     const part = texts.slice(i, i + 96).map((t) => t.slice(0, 8000) || ' ');
+    if (meter) meter.embedCalls++;
     if (CONFIG.aiProvider === 'fake') {
       fakeGate('embedding');
+      await fakeDelay();
       out.push(...part.map(fakeEmbedding));
       continue;
     }
@@ -76,7 +85,7 @@ export async function embed(texts: string[], meter?: Meter): Promise<number[][]>
       out.push(...res.data.sort((a, b) => a.index - b.index).map((d) => d.embedding));
       if (meter) meter.tokens += res.usage?.total_tokens ?? 0;
     } catch (e) {
-      throw new AiError('embedding', MSG.E42(describeOpenAiError(e)));
+      throw new AiError('embedding', MSG.E42(describeOpenAiError(e)), e);
     }
   }
   return out;
@@ -115,6 +124,7 @@ export async function complete(o: CompleteOptions): Promise<string> {
   if (o.meter) o.meter.calls++;
   if (CONFIG.aiProvider === 'fake') {
     fakeGate('llm');
+    await fakeDelay();
     const text = fakeComplete(o.task, o.user);
     if (o.meter) o.meter.tokens += Math.ceil((o.system.length + o.user.length + text.length) / 2);
     return text;
@@ -147,7 +157,7 @@ export async function complete(o: CompleteOptions): Promise<string> {
     return content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
   } catch (e) {
     if (e instanceof AiError) throw e;
-    throw new AiError('llm', MSG.E41(describeAnthropicError(e)));
+    throw new AiError('llm', MSG.E41(describeAnthropicError(e)), e);
   }
 }
 

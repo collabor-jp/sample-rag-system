@@ -29,6 +29,7 @@ erDiagram
 | settings | `SettingRecord` | マスタ | 更新 | 1（`llm_model`） |
 | custom_pipelines | `CustomPipelineRecord` | マスタ | 追加・削除（未評価のものだけ。BR-27）。更新しない | 0 から |
 | jobs | `JobRecord` | トランザクション | 追加・更新 | 0 から |
+| job_logs | `JobLogRecord` | トランザクション | 追加だけ。削除しない（FR-73） | 処理ごとに数行〜数十行 |
 | eval_runs | `EvalRunRecord` | トランザクション | 追加・更新（集計を書き込む）。削除しない | 0 から |
 | eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 48 |
 | `<コレクション>_fts`（例：md_500_fts） | — | 検索用（FTS5 の仮想テーブル） | 追加・削除 | md_500 と同じ件数 |
@@ -137,6 +138,16 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 全体の件数 | `total` | 整数 | 必須 | 1 以上 | 48 |
 | エラー | `message` | 文字列 | 任意 | 失敗のとき（MSG-E14・E41〜E43） | LLM の呼び出しに失敗しました（RateLimitError: 429 Too Many Requests）。.env の接続情報を確かめてください。 |
 | 受付日時・開始・終了 | `createdAt`・`startedAt`・`finishedAt` | 日時 | 受付は必須 | 受付 ≦ 開始 ≦ 終了（BR-22） | 2026-11-07 11:03:10 |
+
+### 処理のログ（job_logs）
+
+| 列名 | キー | 型 | 必須 | 制約 | 例 |
+|---|---|---|---|---|---|
+| 処理 | `jobId` | 整数 | 必須 | 外部キー → jobs。主キーは（処理・行の番号） | 27 |
+| 行の番号 | `seq` | 整数 | 必須 | 処理ごとに 1 から | 3 |
+| 時刻 | `at` | 日時 | 必須 | | 2026-11-24 14:21:31 |
+| レベル | `level` | 文字列 | 必須 | INFO／WARN／ERROR／STACK（スタックトレースの 1 行） | WARN |
+| 内容 | `text` | 文字列 | 必須 | 質問・回答・チャンクの本文を入れない。API キーは伏せ字（BR-16） | 完了 チャンク 0 件・0 秒・埋め込み 0 回・LLM 0 回 |
 
 ### 評価の実行（eval_runs）
 
@@ -288,6 +299,15 @@ CREATE TABLE IF NOT EXISTS jobs (
   CHECK (done <= total),
   CHECK (started_at IS NULL OR created_at <= started_at),
   CHECK (finished_at IS NULL OR (started_at IS NOT NULL AND started_at <= finished_at))
+);
+
+CREATE TABLE IF NOT EXISTS job_logs (
+  job_id         INTEGER NOT NULL REFERENCES jobs(job_id),
+  seq            INTEGER NOT NULL CHECK (seq >= 1),
+  at             TEXT NOT NULL,
+  level          TEXT NOT NULL CHECK (level IN ('INFO','WARN','ERROR','STACK')),
+  text           TEXT NOT NULL,
+  PRIMARY KEY (job_id, seq)
 );
 
 CREATE TABLE IF NOT EXISTS eval_runs (

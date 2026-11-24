@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parse } from 'csv-parse/sync';
-import type { QuestionCategory, SourceView } from '../../shared/types.js';
+import type { JobLogLevel, QuestionCategory, SourceView } from '../../shared/types.js';
 import { complete, getLlmModel, parseJson } from './ai.js';
 import path from 'node:path';
 import { ROOT } from './config.js';
@@ -85,9 +85,12 @@ export function overlap(q: Question, sources: Source[]): { recall: number | null
 }
 
 /** 評価の処理（FR-31）。1 問ごとに回答・採点・忠実性を記録する */
-export async function runEvaluation(jobId: number, p: PipelineDef, collectionId: string, onProgress: (done: number, total: number) => void): Promise<number> {
+export async function runEvaluation(jobId: number, p: PipelineDef, collectionId: string, onProgress: (done: number, total: number) => void,
+  log: (text: string, level?: JobLogLevel) => void): Promise<number> {
   const qs = loadQuestions();
   const runId = D.insertRun({ pipelineId: p.id, collectionId, jobId, corpusDigest: corpusDigest(), llmModel: getLlmModel() });
+  // 質問・回答・根拠の本文はログに書かず、質問の番号だけを書く（AC-66）
+  log(`評価の質問セット ${qs.length} 問・LLM のモデル ${getLlmModel()}・評価の実行 ${runId}`);
   const res: { correct: boolean; isBasic: boolean; recall: number | null; rr: number | null; faith: number; lat: number; calls: number; tok: number }[] = [];
   try {
     onProgress(0, qs.length);
@@ -138,6 +141,9 @@ export async function runEvaluation(jobId: number, p: PipelineDef, collectionId:
         latencySec: lat, llmCalls: calls, tokens: tok, answer, sourcesJson: JSON.stringify(sources.map(toSourceView)),
       });
       res.push({ correct, isBasic: q.isBasic, recall, rr, faith, lat, calls, tok });
+      // SQL のエラーの文は質問の語を含みうるので、ログには書かない
+      if (failReason) log(`[${i + 1}/${qs.length}] ${q.id} 表の質問の SQL を実行できず、誤答として記録`, 'WARN');
+      else log(`[${i + 1}/${qs.length}] ${q.id} 回答 ${lat} 秒・LLM ${calls} 回・根拠 ${sources.length} 件 → ${correct ? '正答' : '誤答'}`);
       onProgress(i + 1, qs.length);
     }
   } catch (e) {
@@ -148,6 +154,7 @@ export async function runEvaluation(jobId: number, p: PipelineDef, collectionId:
   const r1 = (x: number) => Math.round(x * 10) / 10;
   const r2 = (x: number) => Math.round(x * 100) / 100;
   const withEv = res.filter((r) => r.recall !== null);
+  log(`評価の集計 正答 ${res.filter((r) => r.correct).length}/${res.length} 問・正答率 ${r1((res.filter((r) => r.correct).length / res.length) * 100)}%`);
   D.finishRun(runId, '完了', {
     accuracy: r1((res.filter((r) => r.correct).length / res.length) * 100),
     basicAccuracy: r1((res.filter((r) => r.isBasic && r.correct).length / Math.max(1, res.filter((r) => r.isBasic).length)) * 100),

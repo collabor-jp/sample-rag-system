@@ -38,7 +38,7 @@ function CollList({ ctx }: { ctx: Ctx }) {
       .then(setPreview).catch(ctx.err);
   }, [form, list]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const accepted = () => { ctx.ok('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。'); ctx.refreshStatus(); };
+  const accepted = () => { ctx.ok('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。'); ctx.refreshStatus(); };
   const create = async () => {
     setBusy(true);
     const heading = form.split === 'heading';

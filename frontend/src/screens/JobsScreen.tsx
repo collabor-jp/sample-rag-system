@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { JobView, PipelineRowView } from '../../../shared/types';
 import { api, qs } from '../api';
+import { JobLog } from '../components/JobLog';
 import { Pill, jobCls } from '../components/ui';
 import type { Ctx } from '../ctx';
 import { clock } from '../format';
 
-/** SC-04 処理ステータス（Main.dc.html 579〜604 行） */
+/** SC-04 処理（Main.dc.html 676〜711 行） */
 export function JobsScreen({ ctx }: { ctx: Ctx }) {
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [pipelines, setPipelines] = useState<PipelineRowView[]>([]);
+  const [openId, setOpenId] = useState<number | null>(null);
   const { jobKind, jobPipeline } = ctx.nav;
 
   useEffect(() => {
@@ -36,9 +38,12 @@ export function JobsScreen({ ctx }: { ctx: Ctx }) {
         <table className="tbl">
           <thead><tr><th>受付日時</th><th>種類</th><th>対象</th><th>状態</th><th>進み具合</th><th>開始</th><th>終了</th><th>エラー</th></tr></thead>
           <tbody>
-            {jobs.map((j) => (
-              <tr key={j.jobId} data-testid="jobs-row" data-kind={j.kind} data-status={j.status}>
-                <td className="mono">{j.createdAt}</td><td>{j.kind}</td><td style={{ minWidth: 160 }}>{j.target}</td>
+            {jobs.map((j) => { const open = openId === j.jobId; return (
+              <Fragment key={j.jobId}>
+              <tr className={open ? 'row-on' : ''} data-testid="jobs-row" data-kind={j.kind} data-status={j.status} data-job-id={j.jobId}>
+                <td className="mono" style={{ minWidth: 170 }}><button className="btn-link" style={{ padding: 0, minHeight: 0, textAlign: 'left', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={() => setOpenId(open ? null : j.jobId)} aria-expanded={open} aria-label={`処理 ${j.jobId} のログを${open ? '閉じる' : '開く'}`} data-testid="job-toggle">
+                  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style={{ flex: 'none' }}><path d={open ? 'M1 5h8' : 'M1 5h8M5 1v8'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>{j.createdAt}</button></td><td>{j.kind}</td><td style={{ minWidth: 160 }}>{j.target}</td>
                 <td><Pill cls={jobCls(j.status)}>{j.status}</Pill></td>
                 <td style={{ minWidth: 180 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div className={j.status === '失敗' ? 'bar bar-err' : 'bar'} style={{ flex: 1 }}><div style={{ width: `${j.progressPct}%` }} /></div>
@@ -46,7 +51,9 @@ export function JobsScreen({ ctx }: { ctx: Ctx }) {
                 <td className="mono">{clock(j.startedAt)}</td><td className="mono">{clock(j.finishedAt)}</td>
                 <td style={{ minWidth: 240, color: '#7E2A12', lineHeight: 1.5 }} data-testid="job-error">{j.message}</td>
               </tr>
-            ))}
+              {open && <tr className="row-detail"><td colSpan={8} style={{ padding: 0, background: '#F4F7F5', borderBottom: '2px solid #C5D6D2' }}><JobLog jobId={j.jobId} status={j.status} onError={ctx.err} /></td></tr>}
+              </Fragment>
+            ); })}
           </tbody>
         </table>
       </div>

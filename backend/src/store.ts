@@ -3,7 +3,7 @@ import path from 'node:path';
 import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
   CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, Delta, DocumentListView, DocumentView, EvalResultRecord,
-  EvalRunRecord, EvaluationView, JobAccepted, JobKind, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
+  EvalRunRecord, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
   PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, StatusView, StoreContentView,
   StoreItemView, StoreTreeView, TypeCompareRow,
 } from '../../shared/types.js';
@@ -111,7 +111,7 @@ export function startIngest(): JobAccepted {
   const bad = D.listCollections().find(isMismatch);
   if (bad) throw ruleViolation(mismatchMsg(bad));
   const target = targets.length === 1 ? targets[0].record.docId.replace(/^corpus\//, '') : `未利用・更新ありの文書（${targets.length} 件）`;
-  return { jobId: enqueue('投入', target, null, null, targets.length).jobId };
+  return { jobId: enqueue('投入', target, null, null, targets.length, 'POST /api/documents/ingest').jobId };
 }
 
 export async function removeDocument(docId: string): Promise<DocumentView> {
@@ -311,7 +311,7 @@ export async function ask(pipelineId: string, input: Partial<AskInput>): Promise
 export function startEvaluation(pipelineId: string, input: { collectionId?: string }): JobAccepted {
   const { p, cid } = resolveKey(pipelineId, input.collectionId);
   ensureRunnable(p);
-  return { jobId: enqueue('評価', p.id, p.id, cid || null, 48).jobId };
+  return { jobId: enqueue('評価', p.id, p.id, cid || null, 48, `POST /api/pipelines/${p.id}/evaluations`).jobId };
 }
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v.toFixed(1)}%`);
@@ -464,6 +464,14 @@ export function jobsView(kind: unknown, pipelineId: unknown): JobView[] {
     .map(toJobView);
 }
 
+/** 処理のログ（FR-73）。after より後の行だけを返す（実行中の画面が続きを取るため） */
+export function jobLogs(jobId: string, after: unknown): JobLogView[] {
+  if (!/^\d+$/.test(jobId)) throw notFound();
+  if (after !== undefined && (typeof after !== 'string' || !/^\d+$/.test(after))) throw badRequest(MSG.E02, ['after']);
+  if (!D.getJob(Number(jobId))) throw notFound();
+  return D.listJobLogs(Number(jobId), after === undefined ? 0 : Number(after));
+}
+
 // ===== コレクション =====
 const COLL_ORDER = ['flat_200', 'flat_500', 'flat_1500', 'files_500', 'md_500', 'md_500_fts', 'pc_child', 'pc_parent', 'pc_child_fts',
   '*', 'am_leaf', 'am_nodes', 'mr_reps', 'mr_parent', 'xl_tables', 'raptor_nodes', 'graph_entities', 'graph_communities', 'graph_relations'];
@@ -535,17 +543,18 @@ export function createCollection(input: Partial<CollectionInput>): JobAccepted {
     if (r.ftsName) D.insertCollection({ collectionId: r.ftsName, kind: 'fts5', loadMode: 'converted', splitMode: 'heading', chunkSize: Number(input.size) as CollectionInput['size'],
       hasMeta: false, ftsCollectionId: null, baseCollectionId: r.name }, false);
   });
-  return { jobId: enqueue('作成', r.name, null, r.name, Math.max(1, inUseDocs().length)).jobId, collectionId: r.name };
+  return { jobId: enqueue('作成', r.name, null, r.name, Math.max(1, inUseDocs().length), 'POST /api/collections').jobId, collectionId: r.name };
 }
 
 export function startRebuild(collectionId: string): JobAccepted {
   const c = D.getCollection(collectionId);
   if (!c) throw notFound();
+  const api = `POST /api/collections/${c.collectionId}/rebuild`;
   const owner = c.kind === 'fts5' ? ownerOfFts(c.collectionId) : undefined;
-  if (owner?.builtAt) return { jobId: enqueue(c.builtAt ? '再計算' : '作成', c.collectionId, null, c.collectionId, 1).jobId, collectionId: c.collectionId };
+  if (owner?.builtAt) return { jobId: enqueue(c.builtAt ? '再計算' : '作成', c.collectionId, null, c.collectionId, 1, api).jobId, collectionId: c.collectionId };
   const primary = primaryOf(c);
   const made = membersOf(primary).every((m) => !!m.builtAt) && !!primary.builtAt;
-  return { jobId: enqueue(made ? '再計算' : '作成', primary.collectionId, null, primary.collectionId, Math.max(1, inUseDocs().length)).jobId, collectionId: primary.collectionId };
+  return { jobId: enqueue(made ? '再計算' : '作成', primary.collectionId, null, primary.collectionId, Math.max(1, inUseDocs().length), api).jobId, collectionId: primary.collectionId };
 }
 
 export function chunkCounts(): ChunkCountView {
@@ -565,6 +574,7 @@ const SQLITE_DESC: Record<string, [string, string]> = {
   nodes: ['文書ストア', 'すべてのコレクションのチャンクの本文と位置（開始・終了・見出しのパス・親）。Chroma は本文を持たず、ここから引く。'],
   collections: ['コレクションの記録', 'コレクションごとの設定と、作ったときの埋め込みのモデル・次元数・作成日時（BR-02）。'],
   jobs: ['処理', '投入・作成・再計算・評価の状態と進み具合（BR-04）。'],
+  job_logs: ['処理', '処理ごとのログ（受付・段階・結果・エラーとスタックトレース。FR-73）。質問・回答・チャンクの本文と API キーは入れない（BR-16）。'],
   eval_runs: ['評価', '評価の実行と、その集計（BR-05）。'],
   eval_results: ['評価', '質問ごとの結果（回答・根拠・採点の理由）。'],
   settings: ['設定', '使用中のパイプラインと LLM のモデル。'],
@@ -584,7 +594,7 @@ const envRows = (): [string, string][] => (fs.existsSync(ENV_PATH) ? fs.readFile
 
 function sqliteItems(): { kind: string; name: string; rows: number | null; disabled: boolean }[] {
   const items: { kind: string; name: string; rows: number | null; disabled: boolean }[] = [];
-  for (const name of ['documents', 'nodes', 'collections', 'jobs', 'eval_runs', 'eval_results', 'settings']) items.push({ kind: SQLITE_DESC[name][0], name, rows: D.tableCount(name), disabled: false });
+  for (const name of ['documents', 'nodes', 'collections', 'jobs', 'job_logs', 'eval_runs', 'eval_results', 'settings']) items.push({ kind: SQLITE_DESC[name][0], name, rows: D.tableCount(name), disabled: false });
   for (const c of orderedCollections().filter((x) => x.kind === 'fts5')) items.push({ kind: '検索用', name: c.collectionId, rows: c.builtAt ? D.ftsCount(c.collectionId) : null, disabled: !c.builtAt });
   const xl = D.getCollection('xl_tables');
   items.push({ kind: '検索用', name: 'xl_tables', rows: xl?.builtAt ? D.tableCount('xl_tables') : null, disabled: !xl?.builtAt });

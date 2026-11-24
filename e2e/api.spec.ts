@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import type {
-  AskResult, ChunkCountView, CollectionListView, ComparisonView, EvaluationView, JobView, PipelineDetailView, PipelineRowView,
+  AskResult, ChunkCountView, CollectionListView, ComparisonView, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView,
   StatusView, StoreContentView, StoreTreeView,
 } from '../shared/types';
 import { FAKE_SECRET, MAIN, ROOT } from './env';
@@ -514,7 +514,7 @@ test('AC-17 評価の実行中に質問すると回答が返り、文書の削�
   expect(a.answer.length).toBeGreaterThan(0);
   const r = await api.delete(`/api/documents/${encodeURIComponent('corpus/引継ぎメモ_東京工場.txt')}`);
   expect(r.status()).toBe(422);
-  expect(await errorOf(r)).toBe('処理の実行中・待ちがあるあいだは、文書を削除できません。処理ステータスのタブで終わるのを待ってください。');
+  expect(await errorOf(r)).toBe('処理の実行中・待ちがあるあいだは、文書を削除できません。処理のタブで終わるのを待ってください。');
   await waitIdle(api);
 });
 
@@ -631,7 +631,7 @@ test.describe('別の構成で起動するもの', () => {
     }
   });
 
-  test('AC-56 LLM の呼び出しが失敗した処理は「失敗」になり、エラーに MSG-E41 の文が出る／AC-64 投入の途中で失敗すると、投入の前のままになる', async () => {
+  test('AC-56 LLM の呼び出しが失敗した処理は「失敗」になり、エラーに MSG-E41 の文が出る／AC-64 投入の途中で失敗すると、投入の前のままになる／AC-85 ログにエラーとスタックトレースが出て、キーが出ない', async () => {
     const s = await new Stack('fail-api', 3202, 8202).start();
     try {
       expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
@@ -650,6 +650,19 @@ test.describe('別の構成で起動するもの', () => {
       const j = await job(s.api, jobId);
       expect(j.status).toBe('失敗');
       expect(j.message).toBe('埋め込みの呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
+      // AC-85 ログの終わりに、エラーの文とスタックトレース、取り消したことが出る。キーの値は出ない
+      const logs = (await (await s.api.get(`/api/jobs/${jobId}/logs`)).json()) as JobLogView[];
+      expect(logs[0].text).toBe(`受付 POST /api/documents/ingest（処理 ${jobId}・投入・未利用・更新ありの文書（2 件））`);
+      expect(logs.some((l) => l.level === 'ERROR' && l.text === `失敗 ${j.message}`)).toBe(true);
+      expect(logs.filter((l) => l.level === 'STACK').length).toBeGreaterThan(0);
+      expect(logs[logs.length - 1].text).toBe('取り消し この処理で変えたデータを、処理の前に戻しました');
+      expect(logs.map((l) => l.seq)).toEqual(logs.map((_, i) => i + 1));
+      const logText = JSON.stringify(logs);
+      for (const x of [FAKE_SECRET, 'DO-NOT-LEAK']) expect(logText).not.toContain(x);
+      // 続きの行だけを取れる。形の違う after は 400、ない処理は 404
+      expect(((await (await s.api.get(`/api/jobs/${jobId}/logs?after=${logs.length - 1}`)).json()) as JobLogView[]).map((l) => l.seq)).toEqual([logs.length]);
+      expect((await s.api.get(`/api/jobs/${jobId}/logs?after=x`)).status()).toBe(400);
+      expect((await s.api.get('/api/jobs/99999/logs')).status()).toBe(404);
       const d = await documents(s.api);
       for (const n of del) expect(d.documents.find((x) => x.name === n)?.status).toBe('未利用');
       expect(await (await s.api.get('/api/collections/chunk-counts')).json()).toEqual(countsBefore);
@@ -664,6 +677,25 @@ test.describe('別の構成で起動するもの', () => {
       expect(e.message).toBe('LLM の呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
       const jobsView = (await (await s.api.get(`/api/jobs?kind=${encodeURIComponent('評価')}`)).json()) as JobView[];
       expect(jobsView.map((x) => x.jobId)).toEqual([ev.jobId]);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test('AC-84 使用中の文書が 0 件のまま再計算すると「完了」になり、ログに受け付けた API と「チャンク 0 件」の警告が出る', async () => {
+    const s = await new Stack('nodocs-api', 3203, 8203).start();
+    try {
+      const { jobId } = await (await s.api.post('/api/collections/flat_200/rebuild')).json();
+      await waitIdle(s.api);
+      expect((await job(s.api, jobId)).status).toBe('完了');
+      const logs = (await (await s.api.get(`/api/jobs/${jobId}/logs`)).json()) as JobLogView[];
+      expect(logs[0]).toMatchObject({ seq: 1, level: 'INFO', text: `受付 POST /api/collections/flat_200/rebuild（処理 ${jobId}・作成・flat_200）` });
+      expect(logs.some((l) => l.level === 'WARN' && l.text.startsWith('使用中の文書がありません'))).toBe(true);
+      expect(logs[logs.length - 1]).toMatchObject({ level: 'WARN' });
+      expect(logs[logs.length - 1].text).toMatch(/^完了 チャンク 0 件・\d+ 秒・埋め込み 0 回・LLM 0 回$/);
+      // データ管理に処理のログの表が出る
+      const tree = (await (await s.api.get('/api/stores')).json()) as StoreTreeView;
+      expect(JSON.stringify(tree)).toContain('"name":"job_logs"');
     } finally {
       await s.stop();
     }

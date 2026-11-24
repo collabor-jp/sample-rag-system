@@ -30,6 +30,7 @@ routes.delete('/custom-pipelines/:pipelineId', (req, res) => { S.deleteCustom(pa
 
 routes.get('/comparison', (req, res) => { res.json(S.comparisonView(req.query.keys)); });
 routes.get('/jobs', (req, res) => { res.json(S.jobsView(req.query.kind, req.query.pipelineId)); });
+routes.get('/jobs/:jobId/logs', (req, res) => { res.json(S.jobLogs(param(req, 'jobId'), req.query.after)); });
 
 routes.get('/collections', (_req, res) => { res.json(S.collectionsView()); });
 routes.get('/collections/preview', (req, res) => { res.json(S.collectionPreview(req.query as Record<string, unknown>)); });

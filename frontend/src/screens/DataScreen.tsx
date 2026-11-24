@@ -21,7 +21,7 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
     setBusy(true);
     try {
       await api.post<JobAccepted>('/api/documents/ingest');
-      ctx.ok('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+      ctx.ok('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
       ctx.refreshStatus();
     } catch (e) { ctx.err(e); } finally { setBusy(false); }
   };

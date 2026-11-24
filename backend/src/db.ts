@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import type {
-  CollectionRecord, CustomPipelineRecord, DocumentRecord, EvalResultRecord, EvalRunRecord, JobRecord, JobStatus, NodeRecord, XlTableRecord,
+  CollectionRecord, CustomPipelineRecord, DocumentRecord, EvalResultRecord, EvalRunRecord, JobLogLevel, JobLogRecord, JobRecord, JobStatus, NodeRecord, XlTableRecord,
 } from '../../shared/types.js';
 import { CONFIG } from './config.js';
 import { now } from './dates.js';
@@ -92,6 +92,14 @@ CREATE TABLE IF NOT EXISTS jobs (
   CHECK (done <= total),
   CHECK (started_at IS NULL OR created_at <= started_at),
   CHECK (finished_at IS NULL OR (started_at IS NOT NULL AND started_at <= finished_at))
+);
+CREATE TABLE IF NOT EXISTS job_logs (
+  job_id INTEGER NOT NULL REFERENCES jobs(job_id),
+  seq INTEGER NOT NULL CHECK (seq >= 1),
+  at TEXT NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('INFO','WARN','ERROR','STACK')),
+  text TEXT NOT NULL,
+  PRIMARY KEY (job_id, seq)
 );
 CREATE TABLE IF NOT EXISTS nodes_backup (
   job_id INTEGER NOT NULL REFERENCES jobs(job_id),
@@ -467,6 +475,17 @@ export function updateJob(id: number, patch: Partial<Pick<JobRecord, 'status' | 
   const map: Record<string, string> = { status: 'status', done: 'done', total: 'total', message: 'message', startedAt: 'started_at', finishedAt: 'finished_at' };
   for (const [k, v] of Object.entries(patch)) { sets.push(`${map[k]} = ?`); vals.push(v); }
   if (sets.length) db.prepare(`UPDATE jobs SET ${sets.join(', ')} WHERE job_id = ?`).run(...vals, id);
+}
+
+// ===== 処理のログ（job_logs） =====
+export function insertJobLog(jobId: number, level: JobLogLevel, text: string): void {
+  tx(() => {
+    const seq = ((db.prepare('SELECT MAX(seq) AS m FROM job_logs WHERE job_id = ?').get(jobId) as { m: number | null }).m ?? 0) + 1;
+    db.prepare('INSERT INTO job_logs (job_id, seq, at, level, text) VALUES (?, ?, ?, ?, ?)').run(jobId, seq, now(), level, text);
+  });
+}
+export function listJobLogs(jobId: number, after: number): JobLogRecord[] {
+  return all<JobLogRecord>(db.prepare('SELECT * FROM job_logs WHERE job_id = ? AND seq > ? ORDER BY seq').all(jobId, after));
 }
 
 // ===== 評価 =====

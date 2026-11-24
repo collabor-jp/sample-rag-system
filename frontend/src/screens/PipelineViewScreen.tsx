@@ -119,7 +119,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
     setBusy(true);
     try {
       await api.post<JobAccepted>(`/api/pipelines/${encodeURIComponent(dm.pipelineId)}/evaluations`, { collectionId: dm.collectionId });
-      ctx.ok('処理を受け付けました（処理ステータスのタブで進み具合を確かめられます）。');
+      ctx.ok('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
       ctx.refreshStatus(); onChanged();
     } catch (e) { ctx.err(e); } finally { setBusy(false); }
   };

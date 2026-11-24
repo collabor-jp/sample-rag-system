@@ -40,6 +40,9 @@ export interface JobRecord {
   jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
+/** 処理のログの 1 行（FR-73）。STACK はスタックトレースの 1 行 */
+export type JobLogLevel = 'INFO' | 'WARN' | 'ERROR' | 'STACK';
+export interface JobLogRecord { jobId: number; seq: number; at: string; level: JobLogLevel; text: string }
 export interface EvalRunRecord {
   runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
   startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
@@ -106,6 +109,7 @@ export interface ComparisonView {
   table: CompareTableRow[]; chart: { category: QuestionCategory; values: number[] }[];
 }
 export interface JobView extends JobRecord { progressPct: number }
+export type JobLogView = JobLogRecord;
 export interface CollectionView {
   collectionId: string; kindLabel: string; usedBy: string[]; count: number | null; countNote: string;
   readiness: '準備済み' | '未作成' | 'モデル不一致'; recordedModel: string | null; recordedDimensions: number | null;
