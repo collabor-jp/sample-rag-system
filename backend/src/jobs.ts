@@ -3,6 +3,7 @@ import { now } from './dates.js';
 import * as D from './db.js';
 import { AiError, AppError, JobError, maskSecrets } from './errors.js';
 import { runEvaluation } from './eval.js';
+import { runGenerate } from './questionSets.js';
 import { JobCtx, recoverInterrupted, runIngest, runRebuild } from './ingest.js';
 import { MSG } from './messages.js';
 import { type PipelineDef, pipelineOf } from './pipelines/index.js';
@@ -12,8 +13,9 @@ import { type PipelineDef, pipelineOf } from './pipelines/index.js';
 let running = false;
 
 /** api は受け付けた API のメソッドとパス（処理のログの最初の行。FR-73） */
-export function enqueue(kind: JobKind, target: string, pipelineId: string | null, collectionId: string | null, total: number, api: string, sourceId: number | null = null): JobRecord {
-  const job = D.insertJob({ kind, target, pipelineId, collectionId, sourceId, total: Math.max(1, total) });
+export function enqueue(kind: JobKind, target: string, pipelineId: string | null, collectionId: string | null, total: number, api: string, sourceId: number | null = null,
+  extra: { questionSetId?: number; questionParamsJson?: string } = {}): JobRecord {
+  const job = D.insertJob({ kind, target, pipelineId, collectionId, sourceId, questionSetId: extra.questionSetId ?? null, questionParamsJson: extra.questionParamsJson ?? null, total: Math.max(1, total) });
   D.insertJobLog(job.jobId, 'INFO', `受付 ${api}（処理 ${job.jobId}・${kind}・${target}）`);
   setImmediate(kick);
   return job;
@@ -44,10 +46,12 @@ async function run(job: JobRecord): Promise<void> {
       await runIngest(ctx, progress, job.sourceId);
     } else if (job.kind === '作成' || job.kind === '再計算') {
       await runRebuild(ctx, job.collectionId as string, progress);
+    } else if (job.kind === '質問の作成') {
+      await runGenerate(job.questionParamsJson ?? '{}', progress, (t, l) => ctx.log(t, l), ctx.meter);
     } else {
       const p = pipelineOf(job.pipelineId ?? '') as PipelineDef;
-      if (!p) throw new JobError(MSG.E06);
-      await runEvaluation(job.jobId, p, job.collectionId as string, progress, (t, l) => ctx.log(t, l));
+      if (!p || job.questionSetId === null) throw new JobError(MSG.E06);
+      await runEvaluation(job.jobId, p, job.collectionId as string, job.questionSetId, progress, (t, l) => ctx.log(t, l));
     }
     const saved = ctx.savedCount;
     await ctx.commit();
@@ -55,7 +59,7 @@ async function run(job: JobRecord): Promise<void> {
     D.updateJob(job.jobId, { status: '完了', done: cur.total, finishedAt: now() });
     const sec = Math.round((Date.now() - started) / 1000);
     log(job, `完了（${sec} 秒・LLM ${ctx.meter.calls} 回）`);
-    if (job.kind === '評価') ctx.log(`完了 ${sec} 秒`);
+    if (job.kind === '評価' || job.kind === '質問の作成') ctx.log(`完了 ${sec} 秒・LLM ${ctx.meter.calls} 回`);
     // チャンクが 0 件で終わると、画面では成功と見分けにくいので警告にする（B-052）
     else ctx.log(`完了 チャンク ${saved} 件・${sec} 秒・埋め込み ${ctx.meter.embedCalls} 回・LLM ${ctx.meter.calls} 回`, saved ? 'INFO' : 'WARN');
   } catch (e) {

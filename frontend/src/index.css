@@ -52,6 +52,7 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .num{text-align:right;font-variant-numeric:tabular-nums;font-family:'M PLUS 1p',sans-serif}
 .row-on td{background:#EEF3F1}
 .row-mute td{color:#6F665A}
+.row-warn td{background:#FBF3E3}
 .cell-hi{background:#D4E2DF}
 .cell-mid{background:#EEF3F1}
 .dpos{color:#4A6420;font-weight:700}

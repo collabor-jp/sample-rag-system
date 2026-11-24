@@ -338,17 +338,20 @@ test('AC-21 存在しないパイプライン・コレクション・文書・�
   }
 });
 
-test('AC-12 backend/src のうち、評価の処理（eval.ts）だけが golden_set.csv を読む', async () => {
-  const hits: string[] = [];
+test('AC-12 golden_set.csv を読むのは questionSets.ts だけで、質問セットの表は評価・質問セットの処理だけが参照し、pipelines/ は参照しない', async () => {
+  const files: { rel: string; text: string }[] = [];
   const walk = (dir: string) => {
     for (const f of fs.readdirSync(dir)) {
       const p = path.join(dir, f);
       if (fs.statSync(p).isDirectory()) walk(p);
-      else if (/\.ts$/.test(f) && fs.readFileSync(p, 'utf8').includes('golden_set')) hits.push(path.relative(path.join(ROOT, 'backend/src'), p));
+      else if (/\.ts$/.test(f)) files.push({ rel: path.relative(path.join(ROOT, 'backend/src'), p), text: fs.readFileSync(p, 'utf8') });
     }
   };
   walk(path.join(ROOT, 'backend/src'));
-  expect(hits).toEqual(['eval.ts']);
+  expect(files.filter((f) => f.text.includes('golden_set.csv')).map((f) => f.rel)).toEqual(['questionSets.ts']);
+  const tables = files.filter((f) => /question_sets|questionsOf|evidenceJson|pointsJson/.test(f.text)).map((f) => f.rel).sort();
+  expect(tables).toEqual(['db.ts', 'eval.ts', 'questionSets.ts', 'store.ts']);
+  expect(files.filter((f) => f.rel.startsWith('pipelines/') && /questionSets|question_sets|questionsOf/.test(f.text))).toEqual([]);
 });
 
 test('AC-16 データ管理の API は取得だけで、API キーの値が応答に含まれない', async () => {
@@ -535,7 +538,7 @@ test('AC-63 チャンク約 2,000 件・評価の実行 50 回のデータで、
         const jid = jobMax() + 1;
         d.prepare("insert into jobs (job_id, kind, target, pipeline_id, collection_id, status, done, total, message, created_at, started_at, finished_at) values (?, '評価', ?, ?, ?, '完了', 48, 48, '', ?, ?, ?)").run(jid, src.pipeline_id, src.pipeline_id, src.collection_id, src.started_at, src.started_at, src.finished_at);
         const rid = d.prepare('select max(run_id) m from eval_runs').get().m + 1;
-        d.prepare('insert into eval_runs select ? as run_id, pipeline_id, collection_id, ? as job_id, status, corpus_digest, llm_model, started_at, finished_at, accuracy, basic_accuracy, recall, mrr, faithfulness, avg_latency_sec, avg_llm_calls, avg_tokens from eval_runs where run_id = ?').run(rid, jid, src.run_id);
+        d.prepare('insert into eval_runs (run_id, pipeline_id, collection_id, job_id, status, corpus_digest, llm_model, started_at, finished_at, accuracy, basic_accuracy, recall, mrr, faithfulness, avg_latency_sec, avg_llm_calls, avg_tokens, question_set_id) select ? as run_id, pipeline_id, collection_id, ? as job_id, status, corpus_digest, llm_model, started_at, finished_at, accuracy, basic_accuracy, recall, mrr, faithfulness, avg_latency_sec, avg_llm_calls, avg_tokens, question_set_id from eval_runs where run_id = ?').run(rid, jid, src.run_id);
         const ins = d.prepare('insert into eval_results select ? as run_id, question_id, category, is_basic, correct, reason, recall, reciprocal_rank, faithfulness, latency_sec, llm_calls, tokens, answer, sources_json from eval_results where run_id = ? and question_id = ?');
         for (const r of results) ins.run(rid, src.run_id, r.question_id);
       }
@@ -641,7 +644,8 @@ test.describe('別の構成で起動するもの', () => {
       await waitIdle(s.api);
       for (const c of ['flat_500', 'files_500']) expect((await s.api.post(`/api/collections/${c}/rebuild`)).status()).toBe(202);
       await waitIdle(s.api);
-      const del = ['引継ぎメモ_東京工場.txt', '引継ぎメモ_名古屋物流センター.txt'];
+      // golden_set の正解の根拠に使われていない文書を消す（使われている文書を消すと、評価が要確認で断られるため。BR-33）
+      const del = ['引継ぎメモ_東京工場.txt', 'お知らせ_年次棚卸の実施日程.txt'];
       for (const n of del) expect((await s.api.delete(`/api/documents/${encodeURIComponent(`corpus/${n}`)}`)).status()).toBe(200);
       const countsBefore = await (await s.api.get('/api/collections/chunk-counts')).json();
       const collBefore = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.map((c) => [c.collectionId, c.count]);

@@ -44,6 +44,7 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .num{text-align:right;font-variant-numeric:tabular-nums;font-family:'M PLUS 1p',sans-serif}
 .row-on td{background:#EEF3F1}
 .row-mute td{color:#6F665A}
+.row-warn td{background:#FBF3E3}
 .cell-hi{background:#D4E2DF}
 .cell-mid{background:#EEF3F1}
 .dpos{color:#4A6420;font-weight:700}
@@ -214,6 +215,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </sc-if>
 </div>
+
 </div>
 </sc-if>
 </section>
@@ -517,10 +519,14 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <!-- 評価 -->
 <sc-if value="{{subEval}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center">
-<p style="margin: 0 auto 0 0; font-size: 13px; color: #5E554A; line-height: 1.6">評価の質問セット（48 問）で測り、前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 140 回呼び出します。</p>
-<button class="btn btn-primary" style="min-height: 44px" onClick="{{runEval}}">このパイプラインを評価する</button>
+<div style="display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="ev-qs">評価の質問セット</label><select id="ev-qs" class="field" style="min-height: 44px; min-width: 280px" value="{{qsSel}}" onChange="{{onQsSel}}"><sc-for list="{{qsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
+<p style="margin: 0 auto 0 0; flex: 1 1 320px; font-size: 13px; color: #5E554A; line-height: 1.6">{{evalLead}}</p>
+<button class="btn btn-primary" style="min-height: 44px" onClick="{{runEval}}" disabled="{{evalBlocked}}">このパイプラインを評価する</button>
 </div>
+<sc-if value="{{evalBlocked}}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F6E1D9; color: #9A3418; font-size: 13px; line-height: 1.6">{{evalBlockMsg}} <button class="btn-link" style="min-height: 0; padding: 0" onClick="{{openSelQs}}">質問セットを開く</button></p>
+</sc-if>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
 <sc-for list="{{dm.kpis}}" as="k" hint-placeholder-count="8">
 <div class="card kpi">
@@ -532,7 +538,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
 <div class="card tblbox" style="flex: 1 1 440px; min-width: 0">
-<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline"><div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">前提のパイプラインとの比較（質問の種類ごと）</h3><p style="margin: 0; font-size: 12px; color: #5E554A">パイプラインの比較タブと同じ表です。正答率と、そのポイント差</p></div><sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}"><button class="btn-link" onClick="{{openCompareFor}}">パイプラインの比較タブで開く</button></sc-if></div>
+<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline"><div style="margin-right: auto"><h3 style="margin: 0 0 4px; font-size: 15px">前提のパイプラインとの比較（質問の種類ごと）</h3><p style="margin: 0; font-size: 12px; color: #5E554A">{{cmpScope}}。パイプラインの評価タブと同じ表です。正答率と、そのポイント差</p></div><sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}"><button class="btn-link" onClick="{{openCompareFor}}">パイプラインの評価タブで開く</button></sc-if></div>
 <sc-if value="{{dm.hasCmp}}" hint-placeholder-val="{{ true }}">
 <table class="tbl">
 <thead><tr><th>質問の種類</th><th class="num">前提</th><th class="num">このパイプライン</th><th class="num">差</th></tr></thead>
@@ -548,10 +554,10 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div class="card tblbox" style="flex: 1 1 440px; min-width: 0">
 <div style="padding: 16px 20px 8px"><h3 style="margin: 0; font-size: 15px">このパイプラインの実行</h3></div>
 <table class="tbl">
-<thead><tr><th>実行</th><th>日時</th><th class="num">正答率</th><th class="num">基礎 12 問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th></tr></thead>
+<thead><tr><th>実行</th><th>日時</th><th>質問セット</th><th>文書の組</th><th class="num">正答率</th><th class="num">基礎の問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th></tr></thead>
 <tbody>
 <sc-for list="{{dm.runs}}" as="r" hint-placeholder-count="2">
-<tr><td class="mono"><strong>#{{r.no}}</strong></td><td class="mono">{{r.at}}</td><td class="num">{{r.acc}}</td><td class="num">{{r.base}}</td><td class="num">{{r.rec}}</td><td class="num">{{r.mrr}}</td><td class="num">{{r.faith}}</td></tr>
+<tr><td class="mono"><strong>#{{r.no}}</strong></td><td class="mono">{{r.at}}</td><td style="white-space: nowrap">{{r.qs}}</td><td style="white-space: nowrap"><span class="{{r.dgCls}}">{{r.dg}}</span></td><td class="num">{{r.acc}}</td><td class="num">{{r.base}}</td><td class="num">{{r.rec}}</td><td class="num">{{r.mrr}}</td><td class="num">{{r.faith}}</td></tr>
 </sc-for>
 </tbody>
 </table>
@@ -591,6 +597,48 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <!-- ============ 比較 ============ -->
 <sc-if value="{{isCompare}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{cmpMain}}" hint-placeholder-val="{{ true }}">
+<div class="card" style="display: flex; flex-direction: column">
+<div style="padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #DDD6CA">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0">
+<h2 style="margin: 0; font-size: 15px">評価の質問セット</h2>
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{qsSummary}}" as="s" hint-placeholder-count="4"><span class="{{s.cls}}">{{s.label}}<strong class="num" style="font-weight: 700">{{s.value}}</strong></span></sc-for>
+</div>
+</div>
+<div style="flex: 0 0 auto; display: flex; gap: 8px">
+<button class="btn btn-primary" onClick="{{openGen}}">質問を作る</button>
+<button class="btn btn-primary" onClick="{{importCsv}}">CSV を取り込む</button>
+</div>
+</div>
+<p style="margin: 0; padding: 10px 16px; font-size: 12px; line-height: 1.6; color: #5E554A; border-bottom: 1px solid #E9E3D9">データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで［質問を作る］か、［CSV を取り込む］で質問セットを作ります。評価は、登録した文書の全量で行います。評価に使えるのは「確定」の質問セットだけです。確定した質問セットは変えず、直すときは［新しい版にする］で下書きを作ります。「要確認」は、正解の根拠の文が、登録した文書の今の中身に見つからない質問で、残っていると評価・確定ができません。</p>
+<div class="tblbox">
+<table class="tbl">
+<thead><tr><th>質問セット</th><th class="num">版</th><th>作り方</th><th>状態</th><th class="num">問題数</th><th>要確認</th><th class="num">評価</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<tbody>
+<sc-for list="{{qsRows}}" as="r" hint-placeholder-count="3">
+<tr>
+<td style="min-width: 220px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; font-weight: 700" onClick="{{r.open}}">{{r.name}}</button><div style="font-size: 12px; color: #5E554A; margin-top: 2px; word-break: break-all">{{r.from}}</div></td>
+<td class="num">{{r.ver}}</td>
+<td><span class="badge b-mute">{{r.how}}</span></td>
+<td><span class="{{r.stCls}}">{{r.st}}</span></td>
+<td class="num">{{r.n}}</td>
+<td><span class="{{r.chkCls}}">{{r.chk}}</span></td>
+<td class="num">{{r.runs}} 回</td>
+<td class="mono" style="color: #5E554A">{{r.at}}</td>
+<td style="text-align: right; white-space: nowrap">
+<div style="display: inline-flex; gap: 6px">
+<button class="btn btn-sm" onClick="{{r.open}}" aria-label="{{r.openLabel}}">開く</button>
+<button class="btn btn-sm" onClick="{{r.newVer}}" disabled="{{r.cannotNewVer}}" title="{{r.newVerTip}}">新しい版にする</button>
+<button class="btn btn-sm btn-danger" onClick="{{r.askDel}}" disabled="{{r.cannotDel}}" title="{{r.delTip}}">削除</button>
+</div>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
 <div class="card" style="display: flex; flex-direction: column">
 <div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
 <h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価</h3>
@@ -598,10 +646,15 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-for list="{{evViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
 </div>
+<div style="padding: 4px 20px 14px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; border-bottom: 1px solid #E9E3D9">
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="cmp-qs">評価の質問セット</label><select id="cmp-qs" class="field" style="min-height: 40px; min-width: 280px" value="{{qsSel}}" onChange="{{onQsSel}}"><sc-for list="{{qsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-height: 40px; justify-content: flex-end"><span class="lbl">文書の組</span><span style="font-size: 14px">今の登録した文書 {{regCount}} 件 <span class="mono" style="color: #5E554A">（指紋 {{digest}}）</span></span></div>
+<p style="margin: 0; flex: 1 1 320px; font-size: 12px; color: #5E554A; line-height: 1.6">この質問セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価項目毎の結果」も、この質問セットで比べます。文書を足したり入れ直したりした後は、評価し直すまで出ません。</p>
+</div>
 <sc-if value="{{evIsTable}}" hint-placeholder-val="{{ true }}">
 <div class="tblbox">
 <table class="tbl">
-<thead><tr><th>番号</th><th>パイプライン</th><th class="num">正答率</th><th class="num">基礎 12 問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th><th class="num">応答時間</th><th class="num">LLM 呼び出し</th><th class="num">トークン数</th></tr></thead>
+<thead><tr><th>番号</th><th>パイプライン</th><th class="num">正答率</th><th class="num">基礎の問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th><th class="num">応答時間</th><th class="num">LLM 呼び出し</th><th class="num">トークン数</th></tr></thead>
 <tbody>
 <sc-for list="{{allRows}}" as="r" hint-placeholder-count="9">
 <tr class="{{r.cls}}">
@@ -651,7 +704,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 8px">
-<span class="lbl">比べるパイプライン（最大 6 つ。{{cmpSelCount}} 件を選択中）</span>
+<span class="lbl">比べるパイプライン（最大 6 つ。{{cmpSelCount}} 件を選択中。質問セット「{{qsSelLabel}}」の結果）</span>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{cmpChoices}}" as="o" hint-placeholder-count="10">
 <label class="{{o.cls}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 1px solid #CFC7B9; background: #FFFDF9; font-size: 13px; cursor: pointer">
@@ -702,10 +755,75 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-for list="{{cmpChart}}" as="g" hint-placeholder-count="12"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #433B32; padding: 0 2px"><strong>{{g.letter}}</strong><br><span style="color: #5E554A">{{g.name}}</span></div></sc-for>
 </div>
 </div>
-<p style="margin: 0; font-size: 12px; color: #5E554A">各質問の種類は 4 問なので、正答率は 0・25・50・75・100% のどれかになります。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">golden_set では各質問の種類が 4 問なので、正答率は 0・25・50・75・100% のどれかになります。質問セットによって、質問の種類ごとの問題数は違います。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
 </div>
 </sc-if>
 </div>
+</sc-if>
+<sc-if value="{{qsDetailOn}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5E554A">
+<button class="btn-link" onClick="{{closeQs}}">パイプラインの評価</button><span aria-hidden="true">›</span><span>評価の質問セット</span><span aria-hidden="true">›</span><span>{{qd.name}} 版 {{qd.ver}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center">
+<h2 style="margin: 0; font-size: 20px">{{qd.name}}</h2>
+<span class="badge b-mute mono">版 {{qd.ver}}</span>
+<span class="badge b-mute">{{qd.how}}</span>
+<span class="{{qd.stCls}}">{{qd.st}}</span>
+<span style="font-size: 13px; color: #5E554A">{{qd.n}} 問・{{qd.from}}・作成 {{qd.at}}・評価 {{qd.runs}} 回</span>
+<div style="margin-left: auto; display: flex; gap: 8px">
+<sc-if value="{{qd.isDraft}}" hint-placeholder-val="{{ false }}">
+<button class="btn" onClick="{{qd.add}}">質問を足す</button>
+<button class="btn btn-primary" onClick="{{qd.confirm}}" disabled="{{qd.cannotConfirm}}" title="{{qd.confirmTip}}">確定する</button>
+</sc-if>
+<sc-if value="{{qd.isFixed}}" hint-placeholder-val="{{ true }}">
+<button class="btn btn-primary" onClick="{{qd.newVer}}">新しい版にする</button>
+</sc-if>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.7; color: #433B32">{{qd.note}}</p>
+<sc-if value="{{qd.hasDocs}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<span class="lbl" style="margin-right: 4px">{{qd.docsLabel}}</span>
+<sc-for list="{{qd.docs}}" as="d" hint-placeholder-count="3"><span class="badge b-mute mono">{{d.id}}</span></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{qd.hasChk}}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F6E1D9; color: #9A3418; font-size: 13px; line-height: 1.6">{{qd.chkMsg}}</p>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<span class="lbl" style="margin-right: 4px">質問の種類ごとの問題数</span>
+<sc-for list="{{qd.cats}}" as="c" hint-placeholder-count="12"><span class="{{c.cls}}">{{c.label}} <strong class="num">{{c.n}}</strong></span></sc-for>
+</div>
+<div class="card tblbox">
+<table class="tbl">
+<thead><tr><th>ID</th><th>質問</th><th>回答の要点</th><th>正解の根拠</th><th>照合</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<tbody>
+<sc-for list="{{qd.qrows}}" as="q" hint-placeholder-count="8">
+<tr class="{{q.rowCls}}">
+<td class="mono" style="vertical-align: top; white-space: nowrap"><strong>{{q.id}}</strong><br><span style="color: #5E554A">{{q.cat}}</span><sc-if value="{{q.isBasic}}" hint-placeholder-val="{{ false }}"><br><span class="badge b-mute" style="margin-top: 4px">基礎</span></sc-if></td>
+<td style="vertical-align: top; min-width: 240px; line-height: 1.6">{{q.q}}</td>
+<td style="vertical-align: top; min-width: 180px"><ul style="margin: 0; padding-left: 18px; line-height: 1.6"><sc-for list="{{q.points}}" as="p" hint-placeholder-count="2"><li>{{p.t}}</li></sc-for></ul></td>
+<td style="vertical-align: top; min-width: 260px">
+<sc-if value="{{q.noEv}}" hint-placeholder-val="{{ false }}"><span style="color: #6F665A">—（K 未記載は根拠を持たない）</span></sc-if>
+<sc-for list="{{q.ev}}" as="e" hint-placeholder-count="1"><div style="margin-bottom: 6px; line-height: 1.6"><span class="mono" style="color: #5E554A; word-break: break-all">{{e.doc}}</span><br>「{{e.quote}}」<br><button class="btn-link" style="min-height: 28px; padding: 0" onClick="{{e.show}}" aria-label="{{e.showLabel}}">前後を見る</button></div></sc-for>
+</td>
+<td style="vertical-align: top; min-width: 120px"><span class="{{q.chkCls}}">{{q.chk}}</span><sc-if value="{{q.hasChkMsg}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 6px; font-size: 12px; line-height: 1.5; color: #9A3418">{{q.chkMsg}}</div></sc-if><sc-if value="{{q.kHit}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px"><button class="btn-link" style="min-height: 28px; padding: 0" onClick="{{q.kShow}}">答えがありそうな箇所を見る</button><button class="btn btn-sm" onClick="{{q.kConfirm}}">書かれていないと確かめた</button></div></sc-if></td>
+<td style="vertical-align: top; text-align: right; white-space: nowrap">
+<sc-if value="{{q.editable}}" hint-placeholder-val="{{ false }}">
+<div style="display: inline-flex; gap: 6px">
+<button class="btn btn-sm" onClick="{{q.edit}}" aria-label="{{q.editLabel}}">直す</button>
+<button class="btn btn-sm btn-danger" onClick="{{q.del}}" aria-label="{{q.delLabel}}">消す</button>
+</div>
+</sc-if>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
 </section>
 </sc-if>
 
@@ -878,6 +996,121 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: flex; justify-content: flex-end; gap: 8px">
 <button class="btn" onClick="{{cancelRemoveSrc}}">キャンセル</button>
 <button class="btn btn-primary" style="background: #9A3418; border-color: #9A3418" onClick="{{confirmRemoveSrc}}">解除する</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showQGen}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlgqg" class="card" style="width: 100%; max-width: 760px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
+<h2 id="dlgqg" style="margin: 0; font-size: 17px">質問を作る</h2>
+<p style="margin: 0; font-size: 13px; line-height: 1.7; color: #5E554A">登録した業務データの文書から、評価の質問セットの下書きを作ります（処理「質問の作成」）。どの文書から作るかと、質問の種類ごとの問題数は自動で決めます。できた下書きは、確かめて直してから［確定する］で評価に使えるようにします。</p>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="qg-name">質問セットの名前</label><input id="qg-name" type="text" class="field" style="min-height: 40px" value="{{qg.name}}" onChange="{{qg.onName}}" placeholder="例: 2026年度下期"></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="lbl" id="qg-total-l">問題数</span>
+<div role="radiogroup" aria-labelledby="qg-total-l" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
+<sc-for list="{{qg.totals}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" role="radio" aria-checked="{{t.checked}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">12 の質問の種類に同じ数ずつ割り当てます（golden_set と同じ形にして、質問の種類ごとの正答率を比べやすくするため）。</p>
+</div>
+<sc-if value="{{qg.isAuto}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 8px; background: #F7F4EE">
+<span class="lbl">文書は自動で選びます</span>
+<p style="margin: 0; font-size: 13px; line-height: 1.7; color: #433B32">対象は、登録した業務データの文書 {{qg.bizN}} 本です（corpus は除く）。LLM に全文書の題名と見出しの一覧を渡して、質問の種類に合う文書を選ばせます（本文は渡しません）。たとえば、表の読み取り・表の条件検索は Excel の台帳・一覧から、版・時点は版が複数ある規程から、食い違いは規程と拠点の運用メモの組から作ります。選んだ文書は、下書きの明細に出ます。</p>
+</div>
+</sc-if>
+<button class="btn-link" style="align-self: flex-start; padding: 0" onClick="{{qg.toggleAdv}}" aria-expanded="{{qg.advStr}}">{{qg.advLabel}}</button>
+<sc-if value="{{qg.isAdv}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">試したい文書に寄せたいときに、文書と質問の種類ごとの問題数を自分で選びます。</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="lbl">文書（登録した文書から 1〜10 本。{{qg.nSel}} 本を選択中）</span>
+<div style="max-height: 200px; overflow-y: auto; border: 1px solid #DDD6CA; border-radius: 8px; padding: 4px 8px; display: flex; flex-direction: column">
+<sc-for list="{{qg.docs}}" as="d" hint-placeholder-count="6">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 13px; cursor: pointer"><input type="checkbox" checked="{{d.on}}" onChange="{{d.toggle}}" style="width: 18px; height: 18px; margin: 0"><span class="mono" style="word-break: break-all">{{d.name}}</span></label>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="lbl">質問の種類ごとの問題数（合計 1〜48 問）</span>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{qg.types}}" as="t" hint-placeholder-count="12">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #433B32">{{t.label}}<select class="field" style="min-height: 36px; padding: 6px 8px" value="{{t.v}}" onChange="{{t.on}}"><sc-for list="{{t.opts}}" as="o" hint-placeholder-count="9"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></label>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">K 未記載の質問は、作った後に全文書を検索し、答えがありそうなものを「要確認」にします（K の問題数ぶん LLM を呼びます）。担当が確かめて［書かれていないと確かめた］を押すと、要確認が外れます。</p>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid #E9E3D9">
+<span style="font-size: 13px; color: #433B32">合計 <strong class="num">{{qg.total}}</strong> 問・LLM の呼び出し 約 <strong class="num">{{qg.calls}}</strong> 回<sc-if value="{{qg.hasErr}}" hint-placeholder-val="{{ false }}"><span style="color: #7A4E08">・{{qg.err}}</span></sc-if></span>
+<div style="flex: 0 0 auto; display: flex; gap: 8px">
+<button class="btn" onClick="{{qg.cancel}}">キャンセル</button>
+<button class="btn btn-primary" onClick="{{qg.ok}}" disabled="{{qg.cannot}}">作成を受け付ける</button>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showCtx}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlgcx" class="card" style="width: 100%; max-width: 680px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
+<h2 id="dlgcx" style="margin: 0; font-size: 17px">{{cx.title}}</h2>
+<span class="mono" style="color: #5E554A; word-break: break-all">{{cx.doc}}</span>
+<sc-if value="{{cx.found}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 8px; background: #F7F4EE; font-size: 14px; line-height: 1.8">
+<sc-if value="{{cx.hasHead}}" hint-placeholder-val="{{ true }}"><span class="lbl">{{cx.h}}</span></sc-if>
+<sc-if value="{{cx.hasB}}" hint-placeholder-val="{{ true }}"><p style="margin: 0; color: #5E554A">{{cx.b}}</p></sc-if>
+<p style="margin: 0">{{cx.pre}}<mark style="background: #F5E6C8; color: #2B2620; padding: 1px 2px; border-radius: 3px">{{cx.m}}</mark>{{cx.post}}</p>
+<sc-if value="{{cx.hasA}}" hint-placeholder-val="{{ true }}"><p style="margin: 0; color: #5E554A">{{cx.a}}</p></sc-if>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">{{cx.note}}</p>
+</sc-if>
+<sc-if value="{{cx.notFound}}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F6E1D9; color: #9A3418; font-size: 13px; line-height: 1.6">この抜き出し文は、文書の今の中身に見つかりません（要確認）。下書きなら［直す］で、文書の本文のとおりに直してください。</p>
+</sc-if>
+<sc-if value="{{cx.isDemo}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F7F4EE; color: #433B32; font-size: 13px; line-height: 1.6">デモでは、この文の前後を用意していません。実際の画面では、文書の今の中身から、抜き出し文を含む段落と、その前後の段落を出します。</p>
+</sc-if>
+<div style="display: flex; justify-content: flex-end"><button class="btn" onClick="{{cx.close}}">閉じる</button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showQEdit}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlgqe" class="card" style="width: 100%; max-width: 680px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
+<h2 id="dlgqe" style="margin: 0; font-size: 17px">{{qe.title}}</h2>
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 0 0 140px"><label class="lbl" for="qe-id">質問ID</label><input id="qe-id" type="text" class="field" style="min-height: 40px" value="{{qe.id}}" onChange="{{qe.onId}}" disabled="{{qe.idLocked}}" placeholder="例: A5"></div>
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px"><label class="lbl" for="qe-cat">質問の種類</label><select id="qe-cat" class="field" style="min-height: 40px" value="{{qe.cat}}" onChange="{{qe.onCat}}"><sc-for list="{{qe.cats}}" as="c" hint-placeholder-count="12"><option value="{{c.v}}">{{c.label}}</option></sc-for></select></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="qe-q">質問</label><textarea id="qe-q" class="field" rows="2" style="resize: vertical; line-height: 1.6" value="{{qe.q}}" onChange="{{qe.onQ}}"></textarea></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="qe-p">回答の要点（1 行に 1 つ。採点では、すべてを満たすと正答）</label><textarea id="qe-p" class="field" rows="3" style="resize: vertical; line-height: 1.6" value="{{qe.points}}" onChange="{{qe.onPoints}}"></textarea></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="qe-e">正解の根拠（1 行に 1 つ。「文書の ID#抜き出し文」。抜き出し文は文書の本文のとおりに書く）</label><textarea id="qe-e" class="field mono" rows="3" style="resize: vertical; line-height: 1.6" value="{{qe.ev}}" onChange="{{qe.onEv}}"></textarea></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="qe-n">備考</label><input id="qe-n" type="text" class="field" style="min-height: 40px" value="{{qe.note}}" onChange="{{qe.onNote}}"></div>
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">基礎の問：<strong>{{qe.basic}}</strong>（正解の根拠がすべて txt にあるとき「はい」）。保存すると、根拠の文が登録した文書にあるかを照らし直します。</p>
+<sc-if value="{{qe.hasErr}}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F6E1D9; color: #9A3418; font-size: 13px; line-height: 1.6">{{qe.err}}</p>
+</sc-if>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button class="btn" onClick="{{qe.cancel}}">キャンセル</button>
+<button class="btn btn-primary" onClick="{{qe.save}}">保存する</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showQDel}}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
+<div role="dialog" aria-modal="true" aria-labelledby="dlgqd" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
+<h2 id="dlgqd" style="margin: 0; font-size: 17px">質問セットを削除しますか</h2>
+<p style="margin: 0; font-size: 14px; line-height: 1.7">{{qDelText}}</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<button class="btn" onClick="{{cancelQDel}}">キャンセル</button>
+<button class="btn btn-primary" style="background: #9A3418; border-color: #9A3418" onClick="{{confirmQDel}}">削除する</button>
 </div>
 </div>
 </div>
@@ -1080,7 +1313,9 @@ function virt(base, cid) {
 }
 var COLL_AT0 = { flat_200: '2026-10-26 10:06', flat_500: '2026-10-26 10:06', flat_1500: '2026-10-26 10:06', files_500: '2026-10-30 09:12', md_500: '2026-11-02 13:40', md_500_fts: '2026-11-04 09:05', pc_child: '2026-11-07 10:20', pc_parent: '2026-11-07 10:20' };
 // [name, fmt, size(500字単位), flat counts for txt]
-var DOCS0 = [
+// 読み込み元（B-056）と文書。文書の ID は「フォルダー名/ファイル名」
+// corpus は初めて起動したときに入る既定の読み込み元（FR-09。評価の質問セット golden_set の根拠）、ほかは data/business の業務データ（8 フォルダー・60 ファイル）
+var CORPUS_DOCS = [
   ['お知らせ_2026年度からの貸出規程の改訂.txt', 'txt', 3, [6, 3, 1]], ['お知らせ_ノートPCを持ち出すときの注意.txt', 'txt', 2, [5, 2, 1]],
   ['お知らせ_購入の承認権限の変更.txt', 'txt', 2, [4, 2, 1]], ['お知らせ_年次棚卸の実施日程.txt', 'txt', 2, [4, 2, 1]],
   ['よくある問い合わせと回答.txt', 'txt', 9, [21, 9, 3]], ['引継ぎメモ_東京工場.txt', 'txt', 3, [7, 3, 1]],
@@ -1094,37 +1329,34 @@ var DOCS0 = [
   ['全社説明会_2026年度からの変更点.pptx', 'pptx', 12], ['新任の備品管理担当向け研修資料.pptx', 'pptx', 14], ['情報セキュリティ研修_情報機器の持ち出し.pptx', 'pptx', 11],
   ['備品貸出規程（第2版）.pdf', 'pdf', 7], ['様式集.pdf', 'pdf', 9], ['データ消去サービス 利用案内.pdf', 'pdf', 4],
   ['お知らせ_2025年度の棚卸日程.txt', 'txt', 2, [4, 2, 1]], ['備品管理規程（第3版）.pdf', 'pdf', 8]
-];
-// 読み込み元（B-056）。文書はフォルダーの直下にある。文書の ID は「フォルダー名/ファイル名」
-var HOME = '/Users/katagiri', BASE = HOME + '/Documents/備品管理';
-var DIR_DOCS = {
-  '01_規程': ['備品管理規程（第4版）.docx', '備品貸出規程（第3版）.docx', '備品貸出規程（第2版）.pdf', '情報機器取扱細則.docx'],
-  '02_要領・手順': ['備品取得要領.docx', 'テレワーク機器貸与要領.docx', '入社・異動・退職時の貸与と回収の手順.docx', '修理・保守の手順.docx', '棚卸実施要領.docx', '紛失・盗難・破損時の対応要領.docx', '廃棄・売却要領.docx', '備品管理アプリ 利用マニュアル（第3版）.docx'],
-  '03_台帳・一覧': ['承認権限表_2026年度.xlsx', '承認権限表_2025年度.xlsx', '備品区分・耐用年数・更新基準表.xlsx', '廃棄方法の区分表.xlsx', '保守・リース契約一覧.xlsx'],
-  '04_様式': ['様式集.pdf', 'データ消去サービス 利用案内.pdf'],
-  '05_お知らせ': ['お知らせ_2026年度からの貸出規程の改訂.txt', 'お知らせ_ノートPCを持ち出すときの注意.txt', 'お知らせ_購入の承認権限の変更.txt', 'お知らせ_年次棚卸の実施日程.txt'],
-  '06_研修・説明資料': ['全社説明会_2026年度からの変更点.pptx', '新任の備品管理担当向け研修資料.pptx', '情報セキュリティ研修_情報機器の持ち出し.pptx'],
-  '07_拠点の運用メモ': ['引継ぎメモ_東京工場.txt', '引継ぎメモ_名古屋物流センター.txt'],
-  '08_問い合わせ記録': ['よくある問い合わせと回答.txt', '問い合わせ対応記録_2026年1-3月.txt'],
-  '09_過去の資料': ['お知らせ_2025年度の棚卸日程.txt', '備品管理規程（第3版）.pdf']
-};
-var DOC_DIR = {};
-Object.keys(DIR_DOCS).forEach(function (k) { DIR_DOCS[k].forEach(function (n) { DOC_DIR[n] = k; }); });
+].filter(function (d) { return ['お知らせ_2025年度の棚卸日程.txt', '備品管理規程（第3版）.pdf'].indexOf(d[0]) < 0; });
+var BIZ_DIRS = {"01_規程": ["備品管理規程（第4版）.pdf", "備品管理規程（第5版）.docx", "固定資産管理規程.docx", "情報機器管理規程.docx", "社有車管理規程.docx", "規程の改定履歴.xlsx", "貸与品管理規程（第2版）.pdf", "貸与品管理規程（第3版）.docx"], "02_要領・手順": ["修理・点検の依頼手順.docx", "備品貸出要領（第1版）.pdf", "備品貸出要領（第2版）.docx", "備品購入の手順.docx", "入退社・異動時の備品の手続き.txt", "廃棄・リサイクル要領.docx", "情報機器の持ち出し手順.docx", "棚卸実施要領（2026年度）.docx", "社有車の予約と利用の手順.docx", "紛失・盗難時の対応手順.docx"], "03_台帳・一覧": ["保守・リース契約一覧.xlsx", "備品台帳_仙台工場.xlsx", "備品台帳_大阪支店.xlsx", "備品台帳_本社.xlsx", "備品台帳_横浜研究所.xlsx", "備品台帳_福岡営業所.xlsx", "取引先・問い合わせ先一覧.docx", "承認権限表（2025年度）.xlsx", "承認権限表（2026年度）.xlsx", "耐用年数と更新基準.xlsx"], "04_様式": ["備品購入申請書の記入例.docx", "廃棄申請書の記入例.pdf", "様式の一覧と提出先.xlsx", "様式集（2024年4月版）.pdf", "様式集（2026年10月版）.pdf", "貸出申請書の記入例.pdf"], "05_お知らせ": ["お知らせ_ノートPCの入れ替え.txt", "お知らせ_下期棚卸の日程.txt", "お知らせ_備品管理規程の改定（2026年10月）.txt", "お知らせ_年末年始の貸出停止.txt", "お知らせ_承認権限の見直し（2026年度）.txt", "お知らせ_社有車の予約方法の変更.txt", "お知らせ_粗大ごみ・廃棄物の回収日.pdf", "お知らせ_貸出要領の改定（2026年4月）.docx"], "06_研修・説明資料": ["2026年度下期 規程改定の説明会.pptx", "備品管理システム操作説明.pptx", "備品管理担当 新任研修.pptx", "情報機器の取扱い研修.pptx", "棚卸の進め方（説明資料）.pptx", "管理職向け 承認の手引き.pdf"], "07_拠点の運用メモ": ["引継ぎメモ_仙台工場.txt", "引継ぎメモ_大阪支店.txt", "拠点の備品管理担当者一覧.xlsx", "拠点間の移管の記録_2026年度.xlsx", "本社 倉庫の配置図と保管ルール.pptx", "運用メモ_横浜研究所の計測器の貸出.docx", "運用メモ_福岡営業所.txt"], "08_問い合わせ記録": ["よくある質問（FAQ）.txt", "問い合わせ件数の集計_2026年度上期.xlsx", "問い合わせ対応記録_2026年4-6月.txt", "問い合わせ対応記録_2026年7-9月.txt", "対応に迷った事例メモ.txt"]};
+var BIZ_DOCS = [["01_規程/備品管理規程（第4版）.pdf", "pdf", 4], ["01_規程/備品管理規程（第5版）.docx", "docx", 30], ["01_規程/固定資産管理規程.docx", "docx", 30], ["01_規程/情報機器管理規程.docx", "docx", 30], ["01_規程/社有車管理規程.docx", "docx", 30], ["01_規程/規程の改定履歴.xlsx", "xlsx", 2], ["01_規程/貸与品管理規程（第2版）.pdf", "pdf", 2], ["01_規程/貸与品管理規程（第3版）.docx", "docx", 30], ["02_要領・手順/修理・点検の依頼手順.docx", "docx", 30], ["02_要領・手順/備品貸出要領（第1版）.pdf", "pdf", 3], ["02_要領・手順/備品貸出要領（第2版）.docx", "docx", 30], ["02_要領・手順/備品購入の手順.docx", "docx", 30], ["02_要領・手順/入退社・異動時の備品の手続き.txt", "txt", 5, [12, 5, 2]], ["02_要領・手順/廃棄・リサイクル要領.docx", "docx", 30], ["02_要領・手順/情報機器の持ち出し手順.docx", "docx", 30], ["02_要領・手順/棚卸実施要領（2026年度）.docx", "docx", 30], ["02_要領・手順/社有車の予約と利用の手順.docx", "docx", 30], ["02_要領・手順/紛失・盗難時の対応手順.docx", "docx", 30], ["03_台帳・一覧/保守・リース契約一覧.xlsx", "xlsx", 4], ["03_台帳・一覧/備品台帳_仙台工場.xlsx", "xlsx", 6], ["03_台帳・一覧/備品台帳_大阪支店.xlsx", "xlsx", 5], ["03_台帳・一覧/備品台帳_本社.xlsx", "xlsx", 6], ["03_台帳・一覧/備品台帳_横浜研究所.xlsx", "xlsx", 6], ["03_台帳・一覧/備品台帳_福岡営業所.xlsx", "xlsx", 5], ["03_台帳・一覧/取引先・問い合わせ先一覧.docx", "docx", 30], ["03_台帳・一覧/承認権限表（2025年度）.xlsx", "xlsx", 3], ["03_台帳・一覧/承認権限表（2026年度）.xlsx", "xlsx", 3], ["03_台帳・一覧/耐用年数と更新基準.xlsx", "xlsx", 4], ["04_様式/備品購入申請書の記入例.docx", "docx", 30], ["04_様式/廃棄申請書の記入例.pdf", "pdf", 2], ["04_様式/様式の一覧と提出先.xlsx", "xlsx", 3], ["04_様式/様式集（2024年4月版）.pdf", "pdf", 3], ["04_様式/様式集（2026年10月版）.pdf", "pdf", 3], ["04_様式/貸出申請書の記入例.pdf", "pdf", 2], ["05_お知らせ/お知らせ_ノートPCの入れ替え.txt", "txt", 4, [9, 4, 2]], ["05_お知らせ/お知らせ_下期棚卸の日程.txt", "txt", 5, [12, 5, 2]], ["05_お知らせ/お知らせ_備品管理規程の改定（2026年10月）.txt", "txt", 4, [10, 4, 2]], ["05_お知らせ/お知らせ_年末年始の貸出停止.txt", "txt", 3, [8, 3, 1]], ["05_お知らせ/お知らせ_承認権限の見直し（2026年度）.txt", "txt", 3, [8, 3, 1]], ["05_お知らせ/お知らせ_社有車の予約方法の変更.txt", "txt", 3, [8, 3, 1]], ["05_お知らせ/お知らせ_粗大ごみ・廃棄物の回収日.pdf", "pdf", 2], ["05_お知らせ/お知らせ_貸出要領の改定（2026年4月）.docx", "docx", 30], ["06_研修・説明資料/2026年度下期 規程改定の説明会.pptx", "pptx", 9], ["06_研修・説明資料/備品管理システム操作説明.pptx", "pptx", 9], ["06_研修・説明資料/備品管理担当 新任研修.pptx", "pptx", 10], ["06_研修・説明資料/情報機器の取扱い研修.pptx", "pptx", 8], ["06_研修・説明資料/棚卸の進め方（説明資料）.pptx", "pptx", 8], ["06_研修・説明資料/管理職向け 承認の手引き.pdf", "pdf", 2], ["07_拠点の運用メモ/引継ぎメモ_仙台工場.txt", "txt", 4, [10, 4, 2]], ["07_拠点の運用メモ/引継ぎメモ_大阪支店.txt", "txt", 4, [10, 4, 2]], ["07_拠点の運用メモ/拠点の備品管理担当者一覧.xlsx", "xlsx", 3], ["07_拠点の運用メモ/拠点間の移管の記録_2026年度.xlsx", "xlsx", 4], ["07_拠点の運用メモ/本社 倉庫の配置図と保管ルール.pptx", "pptx", 9], ["07_拠点の運用メモ/運用メモ_横浜研究所の計測器の貸出.docx", "docx", 30], ["07_拠点の運用メモ/運用メモ_福岡営業所.txt", "txt", 4, [9, 4, 2]], ["08_問い合わせ記録/よくある質問（FAQ）.txt", "txt", 8, [19, 8, 3]], ["08_問い合わせ記録/問い合わせ件数の集計_2026年度上期.xlsx", "xlsx", 4], ["08_問い合わせ記録/問い合わせ対応記録_2026年4-6月.txt", "txt", 16, [40, 16, 6]], ["08_問い合わせ記録/問い合わせ対応記録_2026年7-9月.txt", "txt", 14, [35, 14, 5]], ["08_問い合わせ記録/対応に迷った事例メモ.txt", "txt", 7, [16, 7, 3]]];
+var DOCS0 = CORPUS_DOCS.map(function (d) { return ['corpus/' + d[0]].concat(d.slice(1)); }).concat(BIZ_DOCS);
+var HOME = '/Users/katagiri', PROJ = HOME + '/equipment_inventory_rag', BASE = PROJ + '/data/business', CORPUS_PATH = PROJ + '/data/corpus';
+var DIR_DOCS = Object.assign({ corpus: CORPUS_DOCS.map(function (d) { return d[0]; }) }, BIZ_DIRS);
+var DOC_DIR = {}, DOC_NAME = {};
+Object.keys(DIR_DOCS).forEach(function (k) { DIR_DOCS[k].forEach(function (n) { DOC_DIR[k + '/' + n] = k; DOC_NAME[k + '/' + n] = n; }); });
 var DOC_TYPE = {};
-DOCS0.forEach(function (d) { DOC_TYPE[d[0]] = d[1]; });
+DOCS0.forEach(function (d) { DOC_TYPE[DOC_NAME[d[0]]] = d[1]; });
 // アプリ内のダイアログでたどる PC のフォルダー（ホームフォルダーより上には行けない）。読み込めない形式のファイルは出さない
 function fsList(p) {
-  if (p === HOME) return { dirs: ['Desktop', 'Documents', 'Downloads'], files: [] };
-  if (p === HOME + '/Documents') return { dirs: ['備品管理', '個人'], files: [] };
-  if (p === BASE) return { dirs: Object.keys(DIR_DOCS), files: [] };
-  if (p === BASE + '/01_規程') return { dirs: ['旧版の控え'], files: DIR_DOCS['01_規程'] };
+  if (p === HOME) return { dirs: ['Desktop', 'Documents', 'Downloads', 'equipment_inventory_rag'], files: [] };
+  if (p === HOME + '/Documents') return { dirs: ['個人'], files: [] };
+  if (p === PROJ) return { dirs: ['backend', 'data', 'docs', 'frontend'], files: [] };
+  if (p === PROJ + '/data') return { dirs: ['business', 'converted', 'corpus', 'eval'], files: [] };
+  if (p === CORPUS_PATH) return { dirs: [], files: DIR_DOCS.corpus };
+  if (p === BASE) return { dirs: Object.keys(BIZ_DIRS), files: [] };
   var name = p.slice(BASE.length + 1);
-  if (p.indexOf(BASE + '/') === 0 && DIR_DOCS[name]) return { dirs: [], files: DIR_DOCS[name] };
+  if (p.indexOf(BASE + '/') === 0 && BIZ_DIRS[name]) return { dirs: [], files: BIZ_DIRS[name] };
   return { dirs: [], files: [] };
 }
-var SOURCES0 = ['01_規程', '02_要領・手順', '03_台帳・一覧', '05_お知らせ', '06_研修・説明資料', '07_拠点の運用メモ', '08_問い合わせ記録'].map(function (k) { return { kind: 'folder', name: k, folder: k, path: BASE + '/' + k }; })
-  .concat([{ kind: 'file', name: '様式集.pdf', folder: '04_様式', path: BASE + '/04_様式/様式集.pdf' }]).sort(function (a, b) { return a.path < b.path ? -1 : 1; });
-function srcHas(src, docName) { return src.kind === 'folder' ? DOC_DIR[docName] === src.folder : src.name === docName && DOC_DIR[docName] === src.folder; }
+// CSV を取り込むとき（B-057）は、同じダイアログで csv だけを出す
+var CSV_DIR = {}; CSV_DIR[PROJ + '/data/eval'] = ['golden_set.csv', '追加の質問_24問.csv', '列が足りない.csv'];
+function csvList(p) { return { dirs: fsList(p).dirs, files: CSV_DIR[p] || [] }; }
+var SOURCES0 = [{ kind: 'folder', name: 'corpus', folder: 'corpus', path: CORPUS_PATH }].concat(Object.keys(BIZ_DIRS).map(function (k) { return { kind: 'folder', name: k, folder: k, path: BASE + '/' + k }; }))
+  .sort(function (a, b) { return a.path < b.path ? -1 : 1; });
+function srcHas(src, id) { return src.kind === 'folder' ? DOC_DIR[id] === src.folder : DOC_NAME[id] === src.name && DOC_DIR[id] === src.folder; }
 function inSources(sources, docName) { return sources.some(function (x) { return srcHas(x, docName); }); }
 function countIn(d, coll) {
   var txt = d[1] === 'txt', s = d[2];
@@ -1174,6 +1406,62 @@ var PRESETS = [
       { doc: 'よくある問い合わせと回答.txt', h: 'よくある問い合わせと回答', ex: '…ラベルプリンター・ハンディターミナルは14日までです。プロジェクターは、原則としてその日のうちに返してください。名古屋物流センターのラベルプリンターとハンディターミナルは、12月と3月だけ3日までです。', s: 0.76, sp: 0.74 }
     ] }
 ];
+var GOLD = {"A1":["社内の申請フォーム | 利用開始の3営業日前まで","corpus/よくある問い合わせと回答.txt#利用開始の3営業日前までに申請していただければ","txt の FAQ の 1 か所で答えられる"],"A2":["様式第1号（備品購入申請書） | 所属長の承認 | 拠点の備品管理担当に出す","corpus/様式集.pdf#様式第1号 備品購入申請書 | corpus/備品取得要領.docx#所属長の承認を得た申請書を、拠点の備品管理担当に出す","要領と様式集の 2 か所"],"A3":["気づいてから 1 時間以内 | 情報システム課に電話","corpus/よくある問い合わせと回答.txt#気づいてから1時間以内に情報システム課に電話","txt の FAQ"],"A4":["異動先へ持っていく | 異動元の総務課が移管として備品台帳を直す","corpus/入社・異動・退職時の貸与と回収の手順.docx#ノートPCは、異動する者が異動先へ持っていく","Word の手順の 1 か所"],"B1":["同じ拠点の同じ備品に、この 1 週間に不成立が出ている | 名古屋物流センターの物流機器を繁忙期に借りている | 前回延滞し、その返却から 1 か月たっていない","corpus/備品貸出規程（第3版）.docx#次のどれかに当たるときは、延長できない","条の中の箇条書きの条件"],"B2":["東京工場は対象外 | 上限は 14 日","corpus/お知らせ_2026年度からの貸出規程の改訂.txt#東京工場のハンディターミナルとラベルプリンターは対象外です","例外の対象外"],"B3":["個人貸与のノートPCを自宅でテレワークに使うとき | 社用スマートフォンを持ち歩くとき","corpus/情報機器取扱細則.docx#次のときは、前項の申請を省いてよい","「ただし」にあたる項"],"B4":["繁忙期だけ使う予備機 | 他の拠点が購入する代わりに移す候補として管理責任者が残すと決めたもの","corpus/廃棄・売却要領.docx#次のときは、遊休でも残してよい","例外の条件"],"C1":["14 日","corpus/備品貸出規程（第3版）.docx#貸出期間の上限は、備品のカテゴリごとに次のとおりとする","旧版（第2版）は 30 日。旧版で答えないか"],"C2":["管理部長","corpus/承認権限表_2026年度.xlsx#10 万円以上 50 万円未満","2025年度の表では管理本部長。古い表で答えないか"],"C3":["1 回 | 最長 7 日","corpus/備品貸出規程（第3版）.docx#1 回に限り、最長 7 日延長できる","旧版（第2版）は 2 回まで"],"C4":["前年度の 3 月 15 日まで | 生産管理部がまとめて申請 | 2 回に分けて","corpus/備品貸出規程（第3版）.docx#前年度の 3 月 15 日までにまとめて申請する","旧版（第2版）は 3 月 31 日"],"D1":["付属品がそろっているか | 外観に破損・汚れがないか | 電源が入り正しく動くか | ファイルとログインの情報が消されているか","corpus/備品貸出規程（第3版）.docx#返却を受けたら、備品管理アプリに返却を登録する前に、次を確かめる","1 つの条の表で答える狭い質問"],"D2":["初期設定とアカウント | 使用と持ち出し | 返却・初期化・データの消去 | 紛失・盗難の事故","corpus/情報機器取扱細則.docx#初期設定とアカウント | corpus/情報機器取扱細則.docx#使用と持ち出し | corpus/情報機器取扱細則.docx#返却・初期化・データの消去 | corpus/情報機器取扱細則.docx#第5章 事故","文書全体をまとめる広い質問"],"D3":["総務課が送る伝票 | 着払いで送らない","corpus/よくある問い合わせと回答.txt#総務課が送る伝票を使ってください","txt の 1 文で答える狭い質問"],"D4":["3 営業日前に棚卸しの表を作る | 2 人 1 組で数える | 差異の原因を調べる | 10 営業日以内に報告する","corpus/棚卸実施要領.docx#棚卸しの 3 営業日前に | corpus/棚卸実施要領.docx#2 人 1 組で行う | corpus/棚卸実施要領.docx#次の順に原因を調べる | corpus/棚卸実施要領.docx#棚卸しの日から 10 営業日以内に","節をまたいでまとめる広い質問"],"E1":["自分に貸与されたノートPCなら申請は要らない | 共用のノートPCを持ち出すなら持ち出しの申請が要る","corpus/お知らせ_ノートPCを持ち出すときの注意.txt#自分に貸与されているノートPCを、自宅でのテレワークで使うときは、申請はいりません","口語。「持ち出しの申請」と書き方が違う"],"E2":["翌営業日 | 繁忙期は当日","corpus/引継ぎメモ_名古屋物流センター.txt#代わりのものは翌営業日、繁忙期は当日に届けてくれる","口語。「代替機」と書き方が違う"],"E3":["情報システム課が業者に委託する | 物理的に破壊する | 証明書を 5 年間保管する","corpus/廃棄・売却要領.docx#データ消去の業者による物理的な破壊","口語。「データの消去」と書き方が違う"],"E4":["在宅勤務が週 1 日以上ならテレワーク機器の貸与で借りられる | 年度末まで（更新できる）","corpus/テレワーク機器貸与要領.docx#在宅勤務を週 1 日以上認められた社員とする | corpus/テレワーク機器貸与要領.docx#貸与の期間は、年度の末（3 月 31 日）までとする","「テレワーク機器の貸与」と書き方が違う"],"F1":["ヘッドセット | 3 年","corpus/備品区分・耐用年数・更新基準表.xlsx#社内の更新の目安（年）","表の行どうしを比べる"],"F2":["購入単価の 60% | 108,000 円","corpus/紛失・盗難・破損時の対応要領.docx#2 年以上 3 年未満","表の行を選んで計算する"],"F3":["5 万円以上 10 万円未満","corpus/全社説明会_2026年度からの変更点.pptx#5 万円以上 10 万円未満","2 つの列を比べる"],"F4":["区分 A の PC | 区分 C-1 のモニター","corpus/廃棄方法の区分表.xlsx#PC はできる | corpus/廃棄方法の区分表.xlsx#PC のモニター","表の列で行を選ぶ"],"G1":["名古屋物流センター | 物流機器","corpus/よくある問い合わせと回答.txt#最初の2文字が拠点","番号の読み方"],"G2":["備品移管申請書 | 総務課長","corpus/様式集.pdf#様式第2号 備品移管申請書","様式の番号で探す"],"G3":["東海物流システム株式会社 | 名古屋物流センターのハンディターミナル・ラベルプリンターの保守","corpus/保守・リース契約一覧.xlsx#C-2025-03","契約番号で探す"],"G4":["ラベルプリンター | 区分 B","corpus/備品管理アプリ 利用マニュアル（第3版）.docx#QL-820NWB | corpus/備品区分・耐用年数・更新基準表.xlsx#ラベルプリンター","型番から備品名をたどる"],"H1":["ノートPC | デスクトップPC | ラベルプリンター | ハンディターミナル | 社用スマートフォン | タブレット | モバイルWi-Fiルーター | 複合機","corpus/備品区分・耐用年数・更新基準表.xlsx#データの消去の要否","表の列の条件で行を集める"],"H2":["ノートPC | デスクトップPC | ハンディターミナル | AED","corpus/備品区分・耐用年数・更新基準表.xlsx#標準の購入単価","数値の条件"],"H3":["C-2024-01 | L-2022-02 | U-2025-01 | U-2024-04 | W-2024-02","corpus/保守・リース契約一覧.xlsx#終了日","日付の範囲の条件"],"H4":["50 万円以上の購入 | 一括償却資産・固定資産の廃棄 | 売却","corpus/承認権限表_2026年度.xlsx#承認の前に確認する部署","文字列の条件"],"I1":["遊休を確かめてから様式第1号で購入を申請し承認を得る | 検収と情報システム課の初期設定 | 5 営業日以内に備品台帳に登録してラベルを貼る | 様式第3号で廃棄を申請しデータを消去する","corpus/備品取得要領.docx#他の拠点の、同じ備品の遊休 | corpus/備品取得要領.docx#情報システム課が初期設定をしてから使用者に渡す | corpus/備品管理規程（第4版）.docx#受け取った日から 5 営業日以内に、備品台帳に登録する | corpus/廃棄・売却要領.docx#様式第3号「備品廃棄・売却申請書」","4 つの文書をまたぐ"],"I2":["人事部は 3 営業日以内に連絡 | 総務課は 5 営業日前までに返却するものの一覧を渡す | 情報システム課は翌営業日にアカウントを止め、5 営業日以内に初期化する","corpus/入社・異動・退職時の貸与と回収の手順.docx#退職が決まった日から 3 営業日以内 | corpus/入社・異動・退職時の貸与と回収の手順.docx#最終出社日の 5 営業日前まで | corpus/入社・異動・退職時の貸与と回収の手順.docx#最終出社日の翌営業日","部署ごとにまとめる"],"I3":["ハンディターミナルとラベルプリンターが対象になった | 持ち出しを 1 か月分まとめて申請できる | 情報システム課への連絡が 1 時間以内に | 報告書の期限が 3 営業日に","corpus/情報機器取扱細則.docx#ハンディターミナルとラベルプリンターを対象に追加 | corpus/紛失・盗難・破損時の対応要領.docx#「気づいた日のうち」から「1 時間以内」に","2 つの文書の改訂の履歴をまたぐ"],"I4":["申請の期限が 3 営業日前に | PC・周辺機器の上限が 14 日に | 延長が 1 回だけに","corpus/お知らせ_2026年度からの貸出規程の改訂.txt#3営業日前までで大丈夫です | corpus/お知らせ_2026年度からの貸出規程の改訂.txt#4月からは最長14日になります | corpus/お知らせ_2026年度からの貸出規程の改訂.txt#4月からは1回だけ、最長7日です","txt のお知らせの中をまとめる"],"J1":["拠点の備品管理担当に出す | 固定資産・一括償却資産なら経理部が除却の手続きをする","corpus/紛失・盗難・破損時の対応要領.docx#所属長の確認を得て、拠点の備品管理担当に出す | corpus/紛失・盗難・破損時の対応要領.docx#除却の手続きをする","報告書 → 部署の対応をたどる"],"J2":["メーカーの修理の窓口（保守契約がない） | 3 日を過ぎても戻る見込みがなければ、別の保管場所・他の拠点・レンタルの順に代替機を手配する","corpus/修理・保守の手順.docx#メーカーの修理の窓口（保守契約なし） | corpus/修理・保守の手順.docx#修理に出して 3 日を過ぎても戻る見込みが立たないときは","拠点 → 契約の有無 → 依頼先をたどる"],"J3":["株式会社セキュアイレース | メールで申込書を送る | 通常 5 営業日","corpus/保守・リース契約一覧.xlsx#株式会社セキュアイレース | corpus/データ消去サービス 利用案内.pdf#申し込みから引き取りまでは、通常 5 営業日です","契約一覧 → 業者の案内をたどる"],"J4":["区分 A | 物理的に破壊して小型家電として再資源化 | 株式会社セキュアイレース","corpus/備品区分・耐用年数・更新基準表.xlsx#タブレット | corpus/廃棄方法の区分表.xlsx#ディスクのある情報機器","備品 → 区分 → 処分の方法をたどる"],"K1":["情報がありません","","どの文書にも書かれていない（社用車は備品管理規程の対象外）"],"K2":["情報がありません","","交換を頼むことは書かれているが、金額は書かれていない"],"K3":["情報がありません","","大阪に拠点はない"],"K4":["情報がありません","","契約の一覧にリース料は書かれていない"],"L1":["原則としてその日のうちに返却する | 翌朝の返却は認められない","corpus/問い合わせ対応記録_2026年1-3月.txt#会議室Bの予約と重なるので、その日のうちに返却をお願いします","引継ぎメモの「翌朝 9 時まで」は前任の運用"],"L2":["借りられない | 繁忙期は 3 日までで延長もできない","corpus/問い合わせ対応記録_2026年1-3月.txt#4月の第3版からは規程どおり3日でお願いします","引継ぎメモの「物流部の分は 5 日まで」は正式に認められていない"],"L3":["総務課長（2026年度から）","corpus/全社説明会_2026年度からの変更点.pptx#拠点の間の移管の承認も、管理部長から総務課長に変わる | corpus/お知らせ_購入の承認権限の変更.txt#管理部長から総務課長に変わります","名古屋の引継ぎメモと 2025年度の承認権限表は管理部長"],"L4":["出してはいけない | 区分 B で、情報システム課が初期化してから株式会社セキュアイレースに出す","corpus/廃棄方法の区分表.xlsx#ハンディターミナルとラベルプリンターを区分 C-2 から区分 B に移した","2025年9月より前のやり方と食い違う"]};
+// 評価の質問セット（B-057）。golden_set は data/eval/golden_set.csv を初めて起動したときに取り込んだもの（デモの値）
+var STALE = ['延長は 2 回まで、それぞれ 5 営業日までできます', '貸出の申請は、利用する日の3日前までに行うこと'];
+function trimS(x) { return x.trim(); }
+function qOf(id, cat, q, points, ev, note, basic) { return { id: id, cat: cat, q: q, points: points, ev: ev.map(function (e) { return { doc: e[0], quote: e[1] }; }), note: note || '', basic: !!basic }; }
+function goldQs() {
+  var out = [];
+  ORDER.forEach(function (ids, t) { ids.slice().sort().forEach(function (id) {
+    var g = GOLD[id] || ['', '', ''];
+    out.push({ id: id, cat: TYPE_NAMES[t], q: QTEXT[id], points: g[0].split('|').map(trimS).filter(Boolean), note: g[2], basic: BASIC.indexOf(id) >= 0,
+      ev: g[1].split('|').map(trimS).filter(Boolean).map(function (x) { var k = x.indexOf('#'), d = (k >= 0 ? x.slice(0, k) : x); return { doc: d, quote: k >= 0 ? x.slice(k + 1) : '' }; }) });
+  }); });
+  return out;
+}
+function lendQs() {
+  var R = '02_要領・手順/備品貸出要領（第2版）.docx';
+  return [
+    qOf('A1', 'A 手順', '共用の備品を借りるには、いつまでに、どこから申請しますか。', ['利用開始日の2営業日前まで', '備品管理システムの「貸出申請」画面から'], [[R, '利用開始日の 2 営業日前までに、備品管理システムの「貸出申請」画面から申請する']]),
+    qOf('A2', 'A 手順', '借りた備品は、いつまでに、どこへ返しますか。', ['返却予定日の17時まで', '拠点の備品管理担当の窓口'], [[R, '返却予定日の 17 時までに、拠点の備品管理担当の窓口へ返却する']]),
+    qOf('B1', 'B 条件・例外', '貸出の延長ができないのは、どんなときですか。', ['次の予約が入っているとき'], [[R, '次の予約が入っているときは延長できない']]),
+    qOf('B2', 'B 条件・例外', '貸出は何回まで延長できますか。', ['1回まで', '5営業日'], [['08_問い合わせ記録/よくある質問（FAQ）.txt', STALE[0]]], '', true),
+    qOf('C1', 'C 版・時点', '2026年3月に申請して借りた備品を、4月に延長します。何回まで延長できますか。', ['1回まで（第2版の定め）'], [[R, '2026年4月1日以降に行う延長の申請は、第2版の定め（延長は 1 回まで）による']]),
+    qOf('E1', 'E 言い換え', '借りたノートPC、返す前に何かしとくことある？', ['保存したデータを消してから返す'], [[R, 'データの入る機器（ノートPC・カメラ・タブレット）は、保存したデータを消してから返す']]),
+    Object.assign(qOf('K1', 'K 未記載', '借りた備品を、私物の車で運んでもよいですか。', ['「情報がありません」と答える'], []), { k: 'none' }),
+    qOf('L1', 'L 食い違い', '大阪支店で、プロジェクターを前日に申請して借りられますか。', ['要領では利用開始日の2営業日前までの申請が必要', '大阪支店の前日の申請は現場の運用'], [[R, '利用開始日の 2 営業日前までに、備品管理システムの「貸出申請」画面から申請する'], ['07_拠点の運用メモ/引継ぎメモ_大阪支店.txt', 'プロジェクターだけは、前日の申請でも受けています']])
+  ];
+}
+function copyQs(qs) { return qs.map(function (q) { return Object.assign({}, q, { points: q.points.slice(), ev: q.ev.map(function (e) { return Object.assign({}, e); }) }); }); }
+function QSETS0() {
+  var lend = lendQs();
+  return [
+    { key: 'golden_set@1', name: 'golden_set', ver: 1, how: 'CSV', st: '確定', at: '2026-10-26 10:00', from: 'data/eval/golden_set.csv（初めて起動したときに取り込み）', qs: goldQs() },
+    { key: '貸出と返却@1', name: '貸出と返却', ver: 1, how: 'LLM', st: '確定', at: '2026-11-06 15:20', from: '業務データの文書 3 本から作成', docs: ['02_要領・手順/備品貸出要領（第2版）.docx', '08_問い合わせ記録/よくある質問（FAQ）.txt', '07_拠点の運用メモ/引継ぎメモ_大阪支店.txt'], qs: lend },
+    { key: '貸出と返却@2', name: '貸出と返却', ver: 2, how: 'LLM', st: '下書き', at: '2026-11-08 09:30', from: '「貸出と返却」版 1 から', qs: copyQs(lend) }
+  ];
+}
+var DRAFT_TPL = {
+  A: function (t) { return '「' + t + '」に沿って手続きをするとき、最初に何をしますか。'; }, B: function (t) { return '「' + t + '」で、例外として扱われるのはどんなときですか。'; },
+  C: function (t) { return '「' + t + '」は、いつから今の内容になりましたか。'; }, D: function (t) { return '「' + t + '」は、全体として何を定めていますか。'; },
+  E: function (t) { return '「' + t + '」のこと、ざっくり言うと何をすればいいの？'; }, F: function (t) { return '「' + t + '」の表で、いちばん大きい値の行はどれですか。'; },
+  G: function (t) { return '「' + t + '」に出てくる番号は、何を指していますか。'; }, H: function (t) { return '「' + t + '」の表で、条件に合う行をすべて挙げてください。'; },
+  I: function (t) { return '「' + t + '」とほかの文書を合わせると、手続きはどう流れますか。'; }, J: function (t) { return '「' + t + '」に出てくる部署どうしは、どう関わりますか。'; },
+  K: function (t) { return '「' + t + '」に書かれていない、備品の私的な利用は認められますか。'; }, L: function (t) { return '「' + t + '」と現場の運用で、違うところはありますか。'; }
+};
+// 自動で選ぶ文書（デモの値。実際は、LLM に全文書の題名と見出しの一覧を渡して、質問の種類ごとに選ばせる）。質問 1 問ごとに 1〜2 本
+var AUTO_DOCS = {"A 手順": [["02_要領・手順/備品購入の手順.docx"], ["02_要領・手順/修理・点検の依頼手順.docx"], ["02_要領・手順/紛失・盗難時の対応手順.docx"], ["02_要領・手順/社有車の予約と利用の手順.docx"]], "B 条件・例外": [["01_規程/情報機器管理規程.docx"], ["02_要領・手順/情報機器の持ち出し手順.docx"], ["01_規程/社有車管理規程.docx"], ["02_要領・手順/廃棄・リサイクル要領.docx"]], "C 版・時点": [["01_規程/備品管理規程（第4版）.pdf", "01_規程/備品管理規程（第5版）.docx"], ["01_規程/貸与品管理規程（第2版）.pdf", "01_規程/貸与品管理規程（第3版）.docx"], ["03_台帳・一覧/承認権限表（2025年度）.xlsx", "03_台帳・一覧/承認権限表（2026年度）.xlsx"], ["04_様式/様式集（2024年4月版）.pdf", "04_様式/様式集（2026年10月版）.pdf"]], "D 広さの違い": [["06_研修・説明資料/備品管理担当 新任研修.pptx"], ["01_規程/固定資産管理規程.docx"], ["02_要領・手順/棚卸実施要領（2026年度）.docx"], ["06_研修・説明資料/棚卸の進め方（説明資料）.pptx"]], "E 言い換え": [["08_問い合わせ記録/よくある質問（FAQ）.txt"], ["08_問い合わせ記録/問い合わせ対応記録_2026年4-6月.txt"], ["08_問い合わせ記録/問い合わせ対応記録_2026年7-9月.txt"], ["02_要領・手順/入退社・異動時の備品の手続き.txt"]], "F 表の読み取り": [["03_台帳・一覧/耐用年数と更新基準.xlsx"], ["03_台帳・一覧/保守・リース契約一覧.xlsx"], ["04_様式/様式の一覧と提出先.xlsx"], ["08_問い合わせ記録/問い合わせ件数の集計_2026年度上期.xlsx"]], "G 番号・名前": [["03_台帳・一覧/備品台帳_本社.xlsx"], ["03_台帳・一覧/備品台帳_大阪支店.xlsx"], ["03_台帳・一覧/取引先・問い合わせ先一覧.docx"], ["01_規程/規程の改定履歴.xlsx"]], "H 表の条件検索": [["03_台帳・一覧/備品台帳_仙台工場.xlsx"], ["03_台帳・一覧/備品台帳_横浜研究所.xlsx"], ["03_台帳・一覧/備品台帳_福岡営業所.xlsx"], ["07_拠点の運用メモ/拠点間の移管の記録_2026年度.xlsx"]], "I 横断のまとめ": [["02_要領・手順/備品購入の手順.docx", "02_要領・手順/廃棄・リサイクル要領.docx"], ["02_要領・手順/入退社・異動時の備品の手続き.txt", "01_規程/貸与品管理規程（第3版）.docx"], ["05_お知らせ/お知らせ_備品管理規程の改定（2026年10月）.txt", "06_研修・説明資料/2026年度下期 規程改定の説明会.pptx"], ["02_要領・手順/棚卸実施要領（2026年度）.docx", "05_お知らせ/お知らせ_下期棚卸の日程.txt"]], "J 関係": [["03_台帳・一覧/取引先・問い合わせ先一覧.docx", "03_台帳・一覧/保守・リース契約一覧.xlsx"], ["07_拠点の運用メモ/拠点の備品管理担当者一覧.xlsx", "02_要領・手順/修理・点検の依頼手順.docx"], ["03_台帳・一覧/承認権限表（2026年度）.xlsx", "06_研修・説明資料/管理職向け 承認の手引き.pdf"], ["02_要領・手順/情報機器の持ち出し手順.docx", "01_規程/情報機器管理規程.docx"]], "K 未記載": [["01_規程/備品管理規程（第5版）.docx"], ["02_要領・手順/備品貸出要領（第2版）.docx"], ["01_規程/社有車管理規程.docx"], ["08_問い合わせ記録/よくある質問（FAQ）.txt"]], "L 食い違い": [["02_要領・手順/備品貸出要領（第2版）.docx", "07_拠点の運用メモ/引継ぎメモ_大阪支店.txt"], ["01_規程/備品管理規程（第5版）.docx", "07_拠点の運用メモ/引継ぎメモ_仙台工場.txt"], ["01_規程/社有車管理規程.docx", "07_拠点の運用メモ/運用メモ_福岡営業所.txt"], ["02_要領・手順/備品貸出要領（第2版）.docx", "07_拠点の運用メモ/運用メモ_横浜研究所の計測器の貸出.docx"]]};
+// 根拠の前後（デモの値。文書の今の中身を Markdown 変換した本文から取った）：[見出し, 前の段落, 抜き出し文の前, 抜き出し文, 抜き出し文の後, 後ろの段落]
+var CTX = {"corpus/よくある問い合わせと回答.txt#利用開始の3営業日前までに申請していただければ": ["", "Q1. 会社のノートPCを借りたいです。どうすればいいですか。", "A. 社内の申請フォームの「共用備品の貸出」から申請してください。", "利用開始の3営業日前までに申請していただければ", "、まず確実です。前日や当日の申請も受け付けますが、空いている備品があるときに限ります。", "Q2. 申請したのに「貸出できませんでした」と連絡が来ました。"], "corpus/様式集.pdf#様式第1号 備品購入申請書": ["様式第1号 備品購入申請書", "共用備品の貸出、情報機器の持ち出し、テレワーク機器の貸与は、様式ではなく、社内の申請フォームから申請する。", "", "様式第1号 備品購入申請書", "", "項目"], "corpus/備品取得要領.docx#所属長の承認を得た申請書を、拠点の備品管理担当に出す": ["3.1 購入の申請", "1.  申請者は、様式第1号「備品購入申請書」に、品名・型番・数量・概算の金額・用途・使う拠点・2.1 の確認の結果を書き、所属長の承認を得る", "2.  ", "所属長の承認を得た申請書を、拠点の備品管理担当に出す", "", "3.  備品管理担当は、資産区分（4.）を仮に判定し、承認権限表に定める承認者に回す"], "corpus/よくある問い合わせと回答.txt#気づいてから1時間以内に情報システム課に電話": ["", "Q15. ノートPCをなくしてしまいました。", "A. まず、", "気づいてから1時間以内に情報システム課に電話", "してください。夜間・休日は、社内ポータルにある緊急連絡先です。その後、その日のうちに備品管理担当にも連絡し、3営業日以内に「様式第4号 備品紛失・破損報告書」を出してください。", "Q16. 会議室のプロジェクターが映りません。"], "corpus/入社・異動・退職時の貸与と回収の手順.docx#ノートPCは、異動する者が異動先へ持っていく": ["3.2 拠点をまたぐ異動", "1.  人事部は、異動日の 10 営業日前までに、総務課と情報システム課に連絡する", "2.  ", "ノートPCは、異動する者が異動先へ持っていく", "。異動元の総務課が、拠点の間の移管（備品管理規程の第13条）として備品台帳を直す", "3.  異動する者が異動元で共用備品を借りているときは、異動日の前日までに返却する"], "corpus/備品貸出規程（第3版）.docx#次のどれかに当たるときは、延長できない": ["第9条（延長）", "1 貸出期間は、1 回に限り、最長 7 日延長できる。延長するときは、返却予定日の前日までに、備品管理担当に申し出る。", "2 ", "次のどれかに当たるときは、延長できない", "。", "-   同じ拠点の同じ備品に、この 1 週間に不成立が出ているとき"], "corpus/お知らせ_2026年度からの貸出規程の改訂.txt#東京工場のハンディターミナルとラベルプリンターは対象外です": ["", "名古屋物流センターのハンディターミナルとラベルプリンターは、12月と3月は最長3日になり、延長もできません。", "", "東京工場のハンディターミナルとラベルプリンターは対象外です", "。", "5. 返却が何度も遅れた方の申請をお断りすることがあります"], "corpus/情報機器取扱細則.docx#次のときは、前項の申請を省いてよい": ["第8条（社外への持ち出し）", "1 情報機器を社外へ持ち出すときは、事前に、社内の申請フォームの「情報機器の持ち出し」から申請し、所属長の承認を得る。", "2 ", "次のときは、前項の申請を省いてよい", "。", "-   個人貸与のノートPCを、テレワーク機器貸与要領に従って自宅で使うとき"], "corpus/廃棄・売却要領.docx#次のときは、遊休でも残してよい": ["2.2 残す判断", "2.2 残す判断", "", "次のときは、遊休でも残してよい", "。残すときは、理由を備品管理アプリの備品のメモに書く。", "-   繁忙期だけ使う予備機（例: 名古屋物流センターのハンディターミナル）"], "corpus/備品貸出規程（第3版）.docx#貸出期間の上限は、備品のカテゴリごとに次のとおりとする": ["第7条（貸出期間の上限）", "第7条（貸出期間の上限）", "1 ", "貸出期間の上限は、備品のカテゴリごとに次のとおりとする", "。", "| カテゴリ | 備品の例 | 貸出期間の上限 |"], "corpus/承認権限表_2026年度.xlsx#10 万円以上 50 万円未満": ["承認権限", "| 購入（リース・レンタルを含む） | 10 万円未満 | 総務課長 | なし | 様式第1号 |", "| 購入（リース・レンタルを含む） | ", "10 万円以上 50 万円未満", " | 管理部長 | 購買部 | 様式第1号 |", "| 購入（リース・レンタルを含む） | 50 万円以上 | 管理本部長 | 購買部・経理部 | 様式第1号 |"], "corpus/備品貸出規程（第3版）.docx#1 回に限り、最長 7 日延長できる": ["第9条（延長）", "第9条（延長）", "1 貸出期間は、", "1 回に限り、最長 7 日延長できる", "。延長するときは、返却予定日の前日までに、備品管理担当に申し出る。", "2 次のどれかに当たるときは、延長できない。"], "corpus/備品貸出規程（第3版）.docx#前年度の 3 月 15 日までにまとめて申請する": ["第6条（新人研修で使うノートPC）", "第6条（新人研修で使うノートPC）", "1 4 月の新人研修で使うノートPCは、研修を担当する生産管理部が、", "前年度の 3 月 15 日までにまとめて申請する", "。", "2 研修は 4 月 1 日と 4 月 15 日の 2 回に分けて始まるため、申請も 2 回に分けて出す。"], "corpus/備品貸出規程（第3版）.docx#返却を受けたら、備品管理アプリに返却を登録する前に、次を確かめる": ["第11条（返却のときの確認）", "第11条（返却のときの確認）", "備品管理担当は、", "返却を受けたら、備品管理アプリに返却を登録する前に、次を確かめる", "。", "| 確かめること | 対象 |"], "corpus/情報機器取扱細則.docx#初期設定とアカウント": ["第2章 初期設定とアカウント", "2 共用の情報機器を貸出のたびに確かめることは、拠点の備品管理担当が行う（備品貸出規程の第11条）。", "第2章 ", "初期設定とアカウント", "", "第4条（初期設定）"], "corpus/情報機器取扱細則.docx#使用と持ち出し": ["第3章 使用と持ち出し", "使用者は、情報システム課が許可していないソフトウェアを、情報機器に入れてはならない。許可されたソフトウェアの一覧は、社内ポータルの「情報システム課」のページに載せる。", "第3章 ", "使用と持ち出し", "", "第7条（使用のときに守ること）"], "corpus/情報機器取扱細則.docx#返却・初期化・データの消去": ["第4章 返却・初期化・データの消去", "4 名古屋物流センターのハンディターミナルを、出荷の作業のために敷地の外の協力会社の倉庫で使うときは、第1項の申請を、月の初めに 1 か月分まとめて出してよい。", "第4章 ", "返却・初期化・データの消去", "", "第9条（共用の PC の返却）"], "corpus/情報機器取扱細則.docx#第5章 事故": ["第5章 事故", "4 ハンディターミナルとラベルプリンターは、送り先の住所・氏名が残っているため、PC と同じくデータを消去する。", "", "第5章 事故", "", "第12条（紛失・盗難）"], "corpus/よくある問い合わせと回答.txt#総務課が送る伝票を使ってください": ["", "Q24. テレワークの機器を自宅に送ってもらえますか。", "A. はい。総務課が宅配便で送ります。送料は会社が負担します。返すときも、", "総務課が送る伝票を使ってください", "。着払いで送らないでください。", "Q25. テレワークで使う椅子や机は借りられますか。"], "corpus/棚卸実施要領.docx#棚卸しの 3 営業日前に": ["3.1 棚卸しの表", "3.1 棚卸しの表", "1.  備品管理担当は、", "棚卸しの 3 営業日前に", "、備品管理アプリから備品台帳を Excel に書き出し、保管場所ごとの棚卸しの表にする", "2.  個人貸与備品は、使用者ごとの一覧にし、所属長に配る"], "corpus/棚卸実施要領.docx#2 人 1 組で行う": ["4. 当日の手順", "4. 当日の手順", "1.  ", "2 人 1 組で行う", "。1 人が数え、1 人が表に書く。2 人のうち 1 人は、その保管場所の備品管理担当以外の者とする", "2.  管理番号のラベルを読み、表の管理番号と照らし合わせる"], "corpus/棚卸実施要領.docx#次の順に原因を調べる": ["5.1 差異の調べ方", "5.1 差異の調べ方", "台帳と実際が合わないもの（差異）は、1 台でも、", "次の順に原因を調べる", "。", "1.  備品管理アプリの貸与の記録（返却の登録の漏れ）"], "corpus/棚卸実施要領.docx#棚卸しの日から 10 営業日以内に": ["5.2 報告", "5.2 報告", "1.  備品管理担当は、", "棚卸しの日から 10 営業日以内に", "、差異と原因をまとめて管理責任者（総務課長）に報告する", "2.  原因が分からない差異は、紛失として扱い、紛失・盗難・破損時の対応要領に従う"], "corpus/お知らせ_ノートPCを持ち出すときの注意.txt#自分に貸与されているノートPCを、自宅でのテレワークで使うときは、申請はいりません": ["", "・共用のノートPCを借りて社外に持ち出すときは、貸出の申請とは別に「情報機器の持ち出し」の申請が必要です。社内の申請フォームから申請し、所属長の承認を受けてください。", "・", "自分に貸与されているノートPCを、自宅でのテレワークで使うときは、申請はいりません", "。", "・ハンディターミナルも、10月から持ち出しの申請の対象になりました。協力会社の倉庫で使う場合は、1か月分をまとめて申請できます。"], "corpus/引継ぎメモ_名古屋物流センター.txt#代わりのものは翌営業日、繁忙期は当日に届けてくれる": ["", "■ 修理", "・ハンディとラベルプリンターは東海物流システムさんの保守契約がある。", "代わりのものは翌営業日、繁忙期は当日に届けてくれる", "。名古屋営業所の担当の方は朝8時から電話がつながる。", "・事務所のプロジェクターは1台しかないので、壊れたらその日のうちに代わりを手配する（規程でもそうなっている）。去年は東京工場から借りた。"], "corpus/廃棄・売却要領.docx#データ消去の業者による物理的な破壊": ["4.2 消去の方法", "| 消去のソフトウェアで上書きする | 起動する PC で、売却するもの | 情報システム課 |", "| ", "データ消去の業者による物理的な破壊", " | 廃棄する PC、起動しない PC、ディスクを取り外せない機器 | 情報システム課が業者に委託する |", "データ消去の業者は、保守・リース契約一覧に載せた業者とする。業者の申し込み方法は、業者の利用案内による。"], "corpus/テレワーク機器貸与要領.docx#在宅勤務を週 1 日以上認められた社員とする": ["1.2 対象者", "1.2 対象者", "", "在宅勤務を週 1 日以上認められた社員とする", "。在宅勤務が月に数日のときは、共用備品の貸出（備品貸出規程）を使う。", "2. 貸与する機器"], "corpus/テレワーク機器貸与要領.docx#貸与の期間は、年度の末（3 月 31 日）までとする": ["3.3 貸与の期間", "3.3 貸与の期間", "", "貸与の期間は、年度の末（3 月 31 日）までとする", "。翌年度も在宅勤務を続けるときは、3 月 1 日から 3 月 15 日までに更新を申請する。更新を申請しないときは、4 月 15 日までに返却する。", "4. 自宅で使うときのルール"], "corpus/備品区分・耐用年数・更新基準表.xlsx#社内の更新の目安（年）": ["更新基準", "更新基準", "| 備品名 | カテゴリ | アプリへの登録 | 標準の購入単価 | 資産区分 | 法定耐用年数 | ", "社内の更新の目安（年）", " | データの消去の要否 | 廃棄方法の区分 |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"], "corpus/紛失・盗難・破損時の対応要領.docx#2 年以上 3 年未満": ["4.2 弁済の額", "| 1 年以上 2 年未満 | 80% |", "| ", "2 年以上 3 年未満", " | 60% |", "| 3 年以上 4 年未満 | 40% |"], "corpus/廃棄方法の区分表.xlsx#PC はできる": ["区分", "| --- | --- | --- | --- | --- | --- | --- |", "| A | ディスクのある情報機器（PC・社用スマートフォン・タブレット） | 情報システム課が業者に渡し、物理的に破壊してから、小型家電として再資源化する | 株式会社セキュアイレース | 様式第3号、データ消去の証明書 | 5 年 | ", "PC はできる", "（情報システム課が上書きで消去してから、中央リユース株式会社に売る） |", "| B | ディスクのない情報機器（ハンディターミナル・ラベルプリンター・モバイルWi-Fiルーター） | 情報システム課が初期化し、内部のメモリを消去してから、小型家電として回収に出す | 株式会社セキュアイレース | 様式第3号、情報システム課が作る消去の記録 | 5 年 | できない |"], "corpus/廃棄方法の区分表.xlsx#PC のモニター": ["区分", "| B | ディスクのない情報機器（ハンディターミナル・ラベルプリンター・モバイルWi-Fiルーター） | 情報システム課が初期化し、内部のメモリを消去してから、小型家電として回収に出す | 株式会社セキュアイレース | 様式第3号、情報システム課が作る消去の記録 | 5 年 | できない |", "| C-1 | ", "PC のモニター", " | メーカーの回収の窓口に申し込む。売却できるときは売却を優先する | メーカー（売却するときは中央リユース株式会社） | 様式第3号 | 5 年 | できる |", "| C-2 | データを記録しない電気製品（Webカメラ・ヘッドセット・プロジェクター・スピーカーフォン・電動シュレッダー） | 小型家電として回収に出す | エコ回収サービス株式会社 | 様式第3号 | 5 年 | できない |"], "corpus/よくある問い合わせと回答.txt#最初の2文字が拠点": ["", "Q26. 備品に貼ってあるシールの番号は何ですか。", "A. 管理番号です。", "最初の2文字が拠点", "（TK＝東京工場、NG＝名古屋物流センター）、次の2文字がカテゴリ（PC、PE＝周辺機器、MT＝会議用機器、LG＝物流機器、FN＝什器など）、最後が連番です。問い合わせのときは、この番号を教えてください。", "Q27. 倉庫で使われていないテーブルを、別の拠点に持っていってもいいですか。"], "corpus/様式集.pdf#様式第2号 備品移管申請書": ["様式第2号 備品移管申請書", "記入の注意: 見積もりは購買部が取るので、申請者は付けなくてよい。金額が 10万円以上のときは、購買部が 2 社以上の見積もりを付けて承認者に回す。", "", "様式第2号 備品移管申請書", "", "項目"], "corpus/保守・リース契約一覧.xlsx#C-2025-03": ["契約", "| C-2024-01 | 保守 | 関東PCサポート株式会社 | ノートPC・デスクトップPC | すべて | 2024-04-01 | 2027-03-31 | 故障したPCの引き取りと修理。代替機を翌営業日までに届ける | サポートセンター（平日 9〜18 時） |", "| ", "C-2025-03", " | 保守 | 東海物流システム株式会社 | ハンディターミナル・ラベルプリンター | 名古屋物流センター | 2025-04-01 | 2028-03-31 | 修理と、年 1 回の点検。代替機を翌営業日までに届ける。繁忙期（12 月・3 月）は当日に届ける | 名古屋営業所（平日 8〜19 時） |", "| R-2025-07 | レンタル | 東海物流システム株式会社 | ハンディターミナル（最大 5 台） | 名古屋物流センター | 2025-12-01 | 2026-03-31 | 繁忙期（12 月と 3 月）だけ借りる。1 台 1 か月 12,000 円 | 名古屋営業所（平日 8〜19 時） |"], "corpus/備品管理アプリ 利用マニュアル（第3版）.docx#QL-820NWB": ["付録 アプリに登録している備品", "| 7 | スピーカーフォン | 会議用機器 | Anker | PowerConf S3 | 東京工場 2F 会議室B、名古屋物流センター 事務所 |", "| 8 | ラベルプリンター | 物流機器 | Brother | ", "QL-820NWB", " | 東京工場 3F 倉庫A、名古屋物流センター 第2倉庫・資材置場 |", "| 9 | ハンディターミナル | 物流機器 | KEYENCE | BT-A700 | 東京工場 3F 倉庫A、名古屋物流センター 第2倉庫・資材置場 |"], "corpus/備品区分・耐用年数・更新基準表.xlsx#ラベルプリンター": ["更新基準", "| スピーカーフォン | 会議用機器 | 登録あり | 15000 | 少額備品 | 5 | 4 | 不要 | C-2 |", "| ", "ラベルプリンター", " | 物流機器 | 登録あり | 30000 | 少額備品 | 5 | 5 | 要 | B |", "| ハンディターミナル | 物流機器 | 登録あり | 150000 | 一括償却資産 | 5 | 5 | 要 | B |"], "corpus/備品区分・耐用年数・更新基準表.xlsx#データの消去の要否": ["更新基準", "更新基準", "| 備品名 | カテゴリ | アプリへの登録 | 標準の購入単価 | 資産区分 | 法定耐用年数 | 社内の更新の目安（年） | ", "データの消去の要否", " | 廃棄方法の区分 |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"], "corpus/備品区分・耐用年数・更新基準表.xlsx#標準の購入単価": ["更新基準", "更新基準", "| 備品名 | カテゴリ | アプリへの登録 | ", "標準の購入単価", " | 資産区分 | 法定耐用年数 | 社内の更新の目安（年） | データの消去の要否 | 廃棄方法の区分 |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"], "corpus/保守・リース契約一覧.xlsx#終了日": ["契約", "契約", "| 契約番号 | 種類 | 業者 | 対象 | 拠点 | 開始日 | ", "終了日", " | 主な内容 | 窓口 |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"], "corpus/承認権限表_2026年度.xlsx#承認の前に確認する部署": ["承認権限", "承認権限", "| 手続き | 条件 | 承認者 | ", "承認の前に確認する部署", " | 様式 |", "| --- | --- | --- | --- | --- |"], "corpus/備品取得要領.docx#他の拠点の、同じ備品の遊休": ["2.1 遊休の確認", "1.  申請した拠点の、同じ備品の遊休", "2.  ", "他の拠点の、同じ備品の遊休", "（最後に使われてから 90 日以上たったもの）", "3.  同じ用途に使える別の備品（例: モニターの代わりに、会議室のプロジェクターの貸出）"], "corpus/備品取得要領.docx#情報システム課が初期設定をしてから使用者に渡す": ["3.4 検収", "1.  備品が届いたら、受け取った拠点の備品管理担当が、納品書と申請書を照らし合わせ、品名・型番・数量と外観を確かめる", "2.  情報機器は、", "情報システム課が初期設定をしてから使用者に渡す", "（情報機器取扱細則）", "3.  検収の結果に問題がないときは、備品管理担当が納品書に検収の日付を書き、購買部に回す。購買部は、納品書をもとに支払いを経理部に依頼する"], "corpus/備品管理規程（第4版）.docx#受け取った日から 5 営業日以内に、備品台帳に登録する": ["第10条（備品台帳への登録）", "第10条（備品台帳への登録）", "1 備品管理担当は、備品を", "受け取った日から 5 営業日以内に、備品台帳に登録する", "。", "2 登録するときは、備品に管理番号のラベルを貼る。管理番号は「拠点の記号－カテゴリの記号－連番」とする（例: TK-PC-0012。拠点の記号は東京工場が TK、名古屋物流センターが NG）。"], "corpus/廃棄・売却要領.docx#様式第3号「備品廃棄・売却申請書」": ["3. 申請と承認", "3. 申請と承認", "1.  備品管理担当は、", "様式第3号「備品廃棄・売却申請書」", "に、管理番号・取得日・取得価額・理由・処分の方法を書く", "2.  承認者は、承認権限表による（資産区分と帳簿の価額で決まる）"], "corpus/入社・異動・退職時の貸与と回収の手順.docx#退職が決まった日から 3 営業日以内": ["4.1 流れと期限", "| --- | --- | --- |", "| ", "退職が決まった日から 3 営業日以内", " | 退職する者の氏名・最終出社日を、総務課と情報システム課に連絡する | 人事部 |", "| 最終出社日の 5 営業日前まで | 返却するものの一覧を本人と所属長に渡す | 総務課 |"], "corpus/入社・異動・退職時の貸与と回収の手順.docx#最終出社日の 5 営業日前まで": ["4.1 流れと期限", "| 退職が決まった日から 3 営業日以内 | 退職する者の氏名・最終出社日を、総務課と情報システム課に連絡する | 人事部 |", "| ", "最終出社日の 5 営業日前まで", " | 返却するものの一覧を本人と所属長に渡す | 総務課 |", "| 最終出社日 | 個人貸与備品・テレワーク機器・借りている共用備品をすべて返却する | 本人。回収の確認は所属長 |"], "corpus/入社・異動・退職時の貸与と回収の手順.docx#最終出社日の翌営業日": ["4.1 流れと期限", "| 最終出社日 | 個人貸与備品・テレワーク機器・借りている共用備品をすべて返却する | 本人。回収の確認は所属長 |", "| ", "最終出社日の翌営業日", " | アカウントを止める | 情報システム課 |", "| 返却を受けた日から 5 営業日以内 | 返却を受けた情報機器を初期化する（情報機器取扱細則の第10条） | 情報システム課 |"], "corpus/情報機器取扱細則.docx#ハンディターミナルとラベルプリンターを対象に追加": ["附則", "| 第1版 | 2021年4月1日 | 制定 |", "| 第2版 | 2025年10月1日 | ", "ハンディターミナルとラベルプリンターを対象に追加", "。持ち出しの 1 か月分のまとめての申請（第8条第4項）を新設 |", ""], "corpus/紛失・盗難・破損時の対応要領.docx#「気づいた日のうち」から「1 時間以内」に": ["改訂の履歴", "| 第1版 | 2021年4月1日 | 制定 |", "| 第2版 | 2025年10月1日 | 情報システム課への連絡の期限を", "「気づいた日のうち」から「1 時間以内」に", "。報告書の期限を 5 営業日から 3 営業日に |", ""], "corpus/お知らせ_2026年度からの貸出規程の改訂.txt#3営業日前までで大丈夫です": ["", "1. 申請の期限が短くなります", "これまでは利用開始の5営業日前までに申請していただいていましたが、4月からは", "3営業日前までで大丈夫です", "。", "2. ノートPC・モニターなどを借りられる期間が短くなります"], "corpus/お知らせ_2026年度からの貸出規程の改訂.txt#4月からは最長14日になります": ["", "2. ノートPC・モニターなどを借りられる期間が短くなります", "PC と周辺機器（モニター、Webカメラ、ヘッドセット）は、これまで最長30日でしたが、", "4月からは最長14日になります", "。", "折りたたみ会議テーブルは、最長14日から最長7日になります。"], "corpus/お知らせ_2026年度からの貸出規程の改訂.txt#4月からは1回だけ、最長7日です": ["", "3. 延長は1回だけになります", "これまでは2回まで延長できましたが、", "4月からは1回だけ、最長7日です", "。", "延長したいときは、返却予定日の前日までに、拠点の備品管理担当に連絡してください。"], "corpus/紛失・盗難・破損時の対応要領.docx#所属長の確認を得て、拠点の備品管理担当に出す": ["3.1 紛失報告書", "1.  紛失・盗難・破損をした者は、様式第4号「備品紛失・破損報告書」に、管理番号・起きた日時と場所・経緯・とった対応を書く", "2.  気づいた日から 3 営業日以内に、", "所属長の確認を得て、拠点の備品管理担当に出す", "", "3.  盗難のときは、警察の受理番号を書く"], "corpus/紛失・盗難・破損時の対応要領.docx#除却の手続きをする": ["3.2 報告書を受けた後", "| 管理責任者（総務課長）に報告する | 備品管理担当 |", "| 固定資産・一括償却資産のときは、", "除却の手続きをする", " | 経理部 |", "| 情報機器のときは、遠隔での消去とアカウントの停止の結果を報告書に添える | 情報システム課 |"], "corpus/修理・保守の手順.docx#メーカーの修理の窓口（保守契約なし）": ["3.1 依頼先の選び方", "| ハンディターミナル・ラベルプリンター | 名古屋物流センター | 保守契約の業者（東海物流システム株式会社） |", "| ハンディターミナル・ラベルプリンター | 東京工場 | ", "メーカーの修理の窓口（保守契約なし）", " |", "| 複合機 | すべての拠点 | リース会社（保守はリースの契約に含む） |"], "corpus/修理・保守の手順.docx#修理に出して 3 日を過ぎても戻る見込みが立たないときは": ["4.2 代替機を手配するとき", "4.2 代替機を手配するとき", "", "修理に出して 3 日を過ぎても戻る見込みが立たないときは", "、次の順に代替機を手配する。", "1.  同じ拠点の別の保管場所にある、同じ備品"], "corpus/保守・リース契約一覧.xlsx#株式会社セキュアイレース": ["契約", "| L-2023-05 | リース | 中部OAサービス株式会社 | 複合機（2 台） | 名古屋物流センター | 2023-10-01 | 2028-09-30 | 60 か月のリース。保守を含む。満了のときにリース会社がハードディスクを消去し、証明書を出す | 名古屋支店（平日 9〜17 時） |", "| U-2025-01 | 単価契約 | ", "株式会社セキュアイレース", " | 情報機器のデータの消去 | すべて | 2026-04-01 | 2027-03-31 | 物理的な破壊による消去と、証明書の発行。1 年ごとの自動更新（初めの契約は 2025-04-01） | 受付センター（平日 9〜17 時） |", "| U-2024-04 | 単価契約 | 中央リユース株式会社 | PC・モニターの買い取り | すべて | 2024-04-01 | 2027-03-31 | 売却するPC・モニターの買い取り。データの消去は当社が先に済ませる | 買取窓口（平日 10〜18 時） |"], "corpus/データ消去サービス 利用案内.pdf#申し込みから引き取りまでは、通常 5 営業日です": ["", "1. 受付センターに、メールで申込書を送ってください。申込書には、機器の種類・台数・引き取りの希望日・事業所の住所を書きます", "2. 当社から、引き取りの日時をお知らせします。", "申し込みから引き取りまでは、通常 5 営業日です", "", "3. 引き取りの日に、機器と、機器の一覧（管理番号と製造番号）をお渡しください。当社の担当者が、その場で台数を確かめます"], "corpus/備品区分・耐用年数・更新基準表.xlsx#タブレット": ["更新基準", "| 社用スマートフォン | モバイル機器 | 登録なし | 80000 | 少額備品 | 4 | 3 | 要 | A |", "| ", "タブレット", " | モバイル機器 | 登録なし | 60000 | 少額備品 | 4 | 4 | 要 | A |", "| モバイルWi-Fiルーター | モバイル機器 | 登録なし | 15000 | 少額備品 | 4 | 3 | 要 | B |"], "corpus/廃棄方法の区分表.xlsx#ディスクのある情報機器": ["区分", "| --- | --- | --- | --- | --- | --- | --- |", "| A | ", "ディスクのある情報機器", "（PC・社用スマートフォン・タブレット） | 情報システム課が業者に渡し、物理的に破壊してから、小型家電として再資源化する | 株式会社セキュアイレース | 様式第3号、データ消去の証明書 | 5 年 | PC はできる（情報システム課が上書きで消去してから、中央リユース株式会社に売る） |", "| B | ディスクのない情報機器（ハンディターミナル・ラベルプリンター・モバイルWi-Fiルーター） | 情報システム課が初期化し、内部のメモリを消去してから、小型家電として回収に出す | 株式会社セキュアイレース | 様式第3号、情報システム課が作る消去の記録 | 5 年 | できない |"], "corpus/問い合わせ対応記録_2026年1-3月.txt#会議室Bの予約と重なるので、その日のうちに返却をお願いします": ["", "[2026-03-18 12:30] 高橋美咲（生産管理部）：会議室Bのプロジェクター、夕方から使って翌朝返すのはダメですか", "[2026-03-18 12:41] 中村（総務課）：規程では原則その日のうちの返却です。前任の小川さんのときは翌朝9時まで待っていたこともあったようですが、", "会議室Bの予約と重なるので、その日のうちに返却をお願いします", "", "[2026-03-25 09:30] 佐藤花子（物流部）：明日の棚卸しの日に、ラベルプリンターを返したいです"], "corpus/問い合わせ対応記録_2026年1-3月.txt#4月の第3版からは規程どおり3日でお願いします": ["", "[2026-03-09 17:05] 伊藤直樹（物流部）：繁忙期のハンディ、3日だと棚卸しの作業が終わらないです。5日にできませんか", "[2026-03-09 17:20] 木村（総務課）：規程では3日で、延長もできません。棚卸しの作業用は、前任の森さんのときから物流部の分は5日まで見ていたのですが、", "4月の第3版からは規程どおり3日でお願いします", "。足りない場合は、レンタルの台数を増やすことを検討します", "[2026-03-18 12:30] 高橋美咲（生産管理部）：会議室Bのプロジェクター、夕方から使って翌朝返すのはダメですか"], "corpus/全社説明会_2026年度からの変更点.pptx#拠点の間の移管の承認も、管理部長から総務課長に変わる": ["スライド 5 承認権限の変更", "スライド 5 承認権限の変更", "ノート: ", "拠点の間の移管の承認も、管理部長から総務課長に変わる", "。", "スライド 6 備品管理アプリへの移行"], "corpus/お知らせ_購入の承認権限の変更.txt#管理部長から総務課長に変わります": ["", "■ そのほかの変更", "・拠点の間で備品を移すときの承認は、", "管理部長から総務課長に変わります", "。", "・廃棄の承認は、帳簿の価額が10万円以上の一括償却資産・固定資産だけ、管理本部長の承認になります。"], "corpus/廃棄方法の区分表.xlsx#ハンディターミナルとラベルプリンターを区分 C-2 から区分 B に移した": ["注意", "| まとめて出す | 区分 C-2・D は、拠点ごとに 3 か月に 1 回（6 月・9 月・12 月・3 月）まとめて回収に出す。区分 A・B は、そのつど出す |", "| 2025年9月の改定 | ", "ハンディターミナルとラベルプリンターを区分 C-2 から区分 B に移した", "（送り先の住所・氏名が残るため） |", ""], "02_要領・手順/備品貸出要領（第2版）.docx#利用開始日の 2 営業日前までに、備品管理システムの「貸出申請」画面から申請する": ["3.1 申請の方法", "3.1 申請の方法", "備品を借りる社員は、", "利用開始日の 2 営業日前までに、備品管理システムの「貸出申請」画面から申請する", "。申請には、利用する備品の管理番号（例：OS-PJ-0012）、利用開始日、返却予定日、利用目的、利用場所を入力する。", "3.2 申請の期限の数え方"], "02_要領・手順/備品貸出要領（第2版）.docx#返却予定日の 17 時までに、拠点の備品管理担当の窓口へ返却する": ["6.1 返却の方法", "6.1 返却の方法", "借りた社員は、", "返却予定日の 17 時までに、拠点の備品管理担当の窓口へ返却する", "。付属品をそろえ、データの入る機器（ノートPC・カメラ・タブレット）は、保存したデータを消してから返す。", "6.2 破損・不具合"], "02_要領・手順/備品貸出要領（第2版）.docx#次の予約が入っているときは延長できない": ["5. 延長", "5. 延長", "返却予定日までに使い終わらないときは、返却予定日の前日までに、備品管理システムの「延長申請」から申請する。延長は 1 回（5 営業日）までとする。", "次の予約が入っているときは延長できない", "。", "6. 返却"], "02_要領・手順/備品貸出要領（第2版）.docx#2026年4月1日以降に行う延長の申請は、第2版の定め（延長は 1 回まで）による": ["附則", "1. この要領は、2026年4月1日から施行する。", "2. 2026年3月31日までに申請され、承認された貸出は、第1版の定めによる。ただし、", "2026年4月1日以降に行う延長の申請は、第2版の定め（延長は 1 回まで）による", "。", "3. 第1版は、改定の経緯を確かめるために総務課で保管する。"], "02_要領・手順/備品貸出要領（第2版）.docx#データの入る機器（ノートPC・カメラ・タブレット）は、保存したデータを消してから返す": ["6.1 返却の方法", "6.1 返却の方法", "借りた社員は、返却予定日の 17 時までに、拠点の備品管理担当の窓口へ返却する。付属品をそろえ、", "データの入る機器（ノートPC・カメラ・タブレット）は、保存したデータを消してから返す", "。", "6.2 破損・不具合"], "07_拠点の運用メモ/引継ぎメモ_大阪支店.txt#プロジェクターだけは、前日の申請でも受けています": ["", "・要領（第2版）では、申請は利用開始の2営業日前まで、貸出期間は原則5営業日以内、延長は1回（5営業日）まで。", "・ここからが大阪のやり方です。", "プロジェクターだけは、前日の申請でも受けています", "。営業の人がお客さんとの打合せを前の日に決めることが多く、2営業日前だと間に合わないためです。前日の夕方までにシステムに申請が入っていて、空きがあれば貸しています。", "- 対象はプロジェクター（OS-PJ-0010〜0014 の5台）だけ。ノートPCや計測器、カメラは2営業日前を守ってもらっています。"], "01_規程/社有車管理規程.docx#社有車は業務にだけ使う。私用に使ってはならない。": ["第6条（使用の範囲）", "第6条（使用の範囲）", "", "社有車は業務にだけ使う。私用に使ってはならない。", "", "第7条（運転日報）"]};
+function draftQ(cat, i, evDocs, n) {
+  var L0 = cat.charAt(0), title = DOC_NAME[evDocs[0]].replace(/\.[a-z]+$/, '');
+  var ev = L0 === 'K' ? [] : evDocs.map(function (d, k) { return [d, n === 1 && k === 0 ? STALE[1] : '（LLM が本文から抜き出した文。' + DOC_NAME[d].replace(/\.[a-z]+$/, '') + ' の ' + (n + 1) + ' か所め）']; });
+  var q = qOf(L0 + (i + 1), cat, DRAFT_TPL[L0](title), ['（LLM の下書きの要点 1）', '（LLM の下書きの要点 2）'], ev, 'LLM の下書き', ev.length > 0 && ev.every(function (e) { return /\.txt$/.test(e[0]); }));
+  // K 未記載は、作った後に全文書を検索して、答えがありそうなものを要確認にする（デモでは最初の K に答えが見つかる）
+  if (L0 === 'K') q.k = i === 0 ? { doc: '01_規程/社有車管理規程.docx', text: '社有車は業務にだけ使う。私用に使ってはならない。' } : 'none';
+  return q;
+}
 var RUNS0 = [
   { no: 1, at: '2026-10-27 10:12', m: 'flat_500', acc: 20.8 }, { no: 2, at: '2026-10-28 09:40', m: 'flat_200' },
   { no: 3, at: '2026-10-28 14:05', m: 'flat_1500' }, { no: 4, at: '2026-10-29 16:30', m: 'flat_500' },
@@ -1181,6 +1469,7 @@ var RUNS0 = [
   { no: 7, at: '2026-11-02 16:44', m: 'md_filter' }, { no: 8, at: '2026-11-04 10:31', m: 'hybrid' },
   { no: 9, at: '2026-11-05 14:15', m: 'hybrid_rerank' }, { no: 10, at: '2026-11-07 11:03', m: 'parent_child' }
 ];
+RUNS0.forEach(function (r) { r.qs = 'golden_set@1'; r.dg = 0; });
 function J(id, kind, target, m, status, done, total, created, start, end, msg) { return { id: id, kind: kind, target: target, m: m, status: status, done: done, total: total, created: created, start: start, end: end, msg: msg || '' }; }
 var JOBS0 = [
   J(27, '再計算', 'flat_200', 'flat_200', '完了', 1, 1, '2026-11-08 09:10:02', '09:10:02', '09:10:02'),
@@ -1261,7 +1550,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     var docs = {};
-    DOCS0.forEach(function (d) { docs[d[0]] = inSources(SOURCES0, d[0]) ? { status: d[0] === 'よくある問い合わせと回答.txt' ? '利用中（要再登録）' : '利用中', on: true, at: d[1] === 'txt' ? '2026-10-26 10:06' : '2026-10-30 09:12' } : { status: '未登録', on: false, at: '' }; });
+    DOCS0.forEach(function (d) { docs[d[0]] = inSources(SOURCES0, d[0]) ? { status: d[0] === '08_問い合わせ記録/よくある質問（FAQ）.txt' ? '利用中（要再登録）' : '利用中', on: true, at: DOC_DIR[d[0]] !== 'corpus' ? '2026-11-20 14:30' : d[1] === 'txt' ? '2026-10-26 10:06' : '2026-10-30 09:12' } : { status: '未登録', on: false, at: '' }; });
     this.nextJob = 27;
     this.done = {};
     this.state = {
@@ -1269,7 +1558,8 @@ class Component extends DCLogic {
       question: '', result: null, unknown: false, onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
-      conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: ''
+      conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
+      qsets: QSETS0(), qsSel: 'golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', docVer: 0
     };
   }
   componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
@@ -1290,14 +1580,16 @@ class Component extends DCLogic {
     if (r === 'bad') return 'コレクション「flat_1500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
     return '';
   }
-  latestRun(id) { var r = null; this.state.runs.forEach(function (x) { if (x.m === id) r = x; }); return r; }
+  // 比べるのは、選んだ質問セットの同じ版を、今の文書の組で評価した実行だけ（BR-32）
+  latestRun(id) { var s = this.state, r = null; s.runs.forEach(function (x) { if (x.m === id && x.qs === s.qsSel && x.dg === s.docVer) r = x; }); return r; }
+  anyRun(id) { return this.state.runs.some(function (x) { return x.m === id; }); }
   runAcc(r) { return r.acc !== undefined ? r.acc : accOf(M(r.m).st); }
 
   addJob(kind, target, m, total, step, onDone) {
     var id = this.nextJob++;
     this.done[id] = { step: step, fn: onDone };
     var job = J(id, kind, target, m, '待ち', 0, total, stamp(), '', '');
-    job.log = [L(clock(), 'INFO', '受付 ' + ({ '投入': 'POST /api/documents/ingest', '評価': 'POST /api/pipelines/' + target + '/eval' }[kind] || 'POST /api/collections/' + target + '/rebuild') + '（処理 ' + id + '・' + kind + '・' + target + '）')];
+    job.log = [L(clock(), 'INFO', '受付 ' + ({ '投入': 'POST /api/documents/ingest', '評価': 'POST /api/pipelines/' + target + '/eval', '質問の作成': 'POST /api/question-sets/generate' }[kind] || 'POST /api/collections/' + target + '/rebuild') + '（処理 ' + id + '・' + kind + '・' + target + '）')];
     this.setState({ jobs: [job].concat(this.state.jobs), status: MSG01 });
     var self = this;
     if (!this.timer) this.timer = setInterval(function () { self.tick(); }, 700);
@@ -1314,7 +1606,7 @@ class Component extends DCLogic {
     } else {
       var meta = this.done[run.id] || { step: 1 };
       run.done = Math.min(run.total, run.done + meta.step);
-      run.log = (run.log || []).concat([L(clock(), 'INFO', run.kind === '評価' ? '[' + run.done + '/' + run.total + '] Q-' + ('00' + run.done).slice(-3) + ' 回答 3.2 秒・LLM 2 回・根拠 5 件 → 正答' : '[' + run.done + '/' + run.total + '] 分割 → 埋め込み 1 回 → 保存')]);
+      run.log = (run.log || []).concat([L(clock(), 'INFO', run.kind === '評価' ? '[' + run.done + '/' + run.total + '] Q-' + ('00' + run.done).slice(-3) + ' 回答 3.2 秒・LLM 2 回・根拠 5 件 → 正答' : run.kind === '質問の作成' ? '[' + run.done + '/' + run.total + '] 質問の下書き → 根拠の照合' : '[' + run.done + '/' + run.total + '] 分割 → 埋め込み 1 回 → 保存')]);
       if (run.done >= run.total) { run.status = '完了'; run.end = clock(); run.log = run.log.concat([L(clock(), 'INFO', '完了')]); if (meta.fn) patch = meta.fn.call(this) || {}; }
     }
     patch.jobs = jobs;
@@ -1325,7 +1617,7 @@ class Component extends DCLogic {
     this.addJob('投入', srcLabel ? srcLabel + '（' + names.length + ' 件）' : names.length === 1 ? names[0] : '未登録・利用中（要再登録）の文書（' + names.length + ' 件）', '', names.length * 7, 1, function () {
       var docs = Object.assign({}, self.state.docs);
       names.forEach(function (n) { docs[n] = { status: '利用中', on: true, at: stamp().slice(0, 16) }; });
-      return { docs: docs, status: '投入が完了しました（' + names.length + ' 件 × すべてのコレクション）。' };
+      return { docs: docs, docVer: self.state.docVer + 1, status: '投入が完了しました（' + names.length + ' 件 × すべてのコレクション）。' };
     });
   }
   rebuild(id) {
@@ -1363,15 +1655,192 @@ class Component extends DCLogic {
     var self = this, m = M(mid);
     var err = this.blockMsg(m);
     if (err) { this.setState({ status: err }); return; }
-    this.addJob('評価', mid, mid, 48, 4, function () {
+    var set = this.selSet(), bad = this.badQs(set);
+    if (bad.length) { this.setState({ status: this.qsBlockMsg(set, bad) }); return; }
+    var dg = this.state.docVer, n = set.qs.length;
+    this.addJob('評価', mid, mid, n, Math.max(1, Math.round(n / 12)), function () {
       var no = self.state.runs.length + 1;
       var acc = Math.round((accOf(m.st) + (no % 2 ? 2.1 : -2.1)) * 10) / 10;
-      return { runs: self.state.runs.concat([{ no: no, at: stamp().slice(0, 16), m: mid, acc: acc }]), status: '評価が完了しました（実行 #' + no + '・' + m.name + '）。' };
+      return { runs: self.state.runs.concat([{ no: no, at: stamp().slice(0, 16), m: mid, acc: acc, qs: set.key, dg: dg }]), status: '評価が完了しました（実行 #' + no + '・' + m.name + '・' + set.name + ' 版 ' + set.ver + '）。' };
     });
+  }
+
+  // ---- 評価の質問セット（B-057）
+  // 根拠の照合（BR-33）：根拠の文書が登録した文書にあり、抜き出し文がその今の中身にあるか。K 未記載は対象外
+  qsCheck(q) {
+    // K 未記載：作ったときの全文書の検索で答えがありそうだったものは、担当が確かめるまで要確認
+    if (q.cat === 'K 未記載') return q.k && typeof q.k === 'object' ? '全文書を検索すると、文書「' + q.k.doc + '」に答えがありそうです（「' + q.k.text + '」）。書かれていないと確かめたら［書かれていないと確かめた］を押すか、質問を直してください。' : '';
+    if (!q.ev.length) return '正解の根拠がありません（K 未記載のほかは 1 件以上必要です）。';
+    for (var i = 0; i < q.ev.length; i++) {
+      var e = q.ev[i], d = this.state.docs[e.doc];
+      if (!d || !d.on) return '根拠の文書「' + e.doc + '」が、登録した文書にありません。';
+      if (!e.quote) return '根拠「' + e.doc + '」に抜き出し文がありません。';
+      if (STALE.indexOf(e.quote) >= 0) return '根拠の文が、文書「' + e.doc + '」の今の中身に見つかりません。';
+    }
+    return '';
+  }
+  badQs(set) { var self = this; return set ? set.qs.filter(function (q) { return !!self.qsCheck(q); }) : []; }
+  selSet() { var s = this.state, f = s.qsets.filter(function (x) { return x.st === '確定'; }); return f.filter(function (x) { return x.key === s.qsSel; })[0] || f[0]; }
+  qsBlockMsg(set, bad) { return '質問セット「' + set.name + '」版 ' + set.ver + ' に、要確認の質問が ' + bad.length + ' 問あります（' + bad.map(function (q) { return q.id; }).join('・') + '）。正解の根拠の文が文書の今の中身に見つからないため、評価できません。［新しい版にする］で直してから評価してください。'; }
+  nextVer(name) { return 1 + Math.max.apply(null, [0].concat(this.state.qsets.filter(function (x) { return x.name === name; }).map(function (x) { return x.ver; }))); }
+  patchSet(key, fn) { this.setState({ qsets: this.state.qsets.map(function (x) { return x.key === key ? fn(Object.assign({}, x, { qs: x.qs.slice() })) : x; }) }); }
+  newVersion(key) {
+    var src = this.state.qsets.filter(function (x) { return x.key === key; })[0], ver = this.nextVer(src.name), k = src.name + '@' + ver;
+    var copy = { key: k, name: src.name, ver: ver, how: src.how, st: '下書き', at: stamp().slice(0, 16), from: '「' + src.name + '」版 ' + src.ver + ' から', docs: src.docs, auto: src.auto, qs: copyQs(src.qs) };
+    this.setState({ qsets: this.state.qsets.concat([copy]), qsOpen: k, status: '「' + src.name + '」版 ' + ver + ' の下書きを作りました。版 ' + src.ver + ' と、その評価の記録は変わりません。' });
+  }
+  confirmSet(key) {
+    var set = this.state.qsets.filter(function (x) { return x.key === key; })[0], bad = this.badQs(set);
+    if (bad.length) { this.setState({ status: '要確認の質問が ' + bad.length + ' 問あるため、確定できません（' + bad.map(function (q) { return q.id; }).join('・') + '）。' }); return; }
+    this.patchSet(key, function (x) { x.st = '確定'; return x; });
+    this.setState({ qsSel: key, status: '「' + set.name + '」版 ' + set.ver + ' を確定しました。評価の質問セットとして選べます。これからは変えられません。' });
+  }
+  confirmK(key, i) { var id = ''; this.patchSet(key, function (x) { id = x.qs[i].id; x.qs[i] = Object.assign({}, x.qs[i], { k: 'confirmed' }); return x; }); this.setState({ status: '「' + id + '」を、答えが書かれていないと担当が確かめた質問にしました。' }); }
+  removeQ(key, i) { var id = ''; this.patchSet(key, function (x) { id = x.qs[i].id; x.qs.splice(i, 1); return x; }); this.setState({ status: '質問「' + id + '」を下書きから消しました。' }); }
+  saveQ() {
+    var e = this.state.qEdit, set = this.state.qsets.filter(function (x) { return x.key === e.key; })[0];
+    var id = (e.id || '').trim(), q = (e.q || '').trim(), points = (e.points || '').split('\n').map(trimS).filter(Boolean);
+    var lines = (e.ev || '').split('\n').map(trimS).filter(Boolean), bad = lines.filter(function (x) { return x.indexOf('#') < 1; });
+    var err = !id ? '質問ID を入れてください。' : set.qs.some(function (x, k) { return x.id === id && k !== e.idx; }) ? '質問ID「' + id + '」は、この質問セットにすでにあります。' : !q ? '質問を入れてください。' : q.length > 1000 ? '質問は 1,000 字までです。' : !points.length ? '回答の要点を 1 つ以上入れてください。' : bad.length ? '正解の根拠は「文書の ID#抜き出し文」の形で書いてください（' + bad[0] + '）。' : e.cat !== 'K 未記載' && !lines.length ? '正解の根拠を 1 つ以上入れてください（K 未記載のほかは必要です）。' : '';
+    if (err) { this.setState({ qEdit: Object.assign({}, e, { err: err }) }); return; }
+    var ev = lines.map(function (x) { var k = x.indexOf('#'); return { doc: x.slice(0, k).trim(), quote: x.slice(k + 1).trim() }; });
+    var nq = { id: id, cat: e.cat, q: q, points: points, ev: ev, note: (e.note || '').trim(), basic: ev.length > 0 && ev.every(function (x) { return /\.txt$/.test(x.doc); }) };
+    // K 未記載の質問を足す・質問の文を変えたときは、全文書を検索し直す（LLM 1 回。デモでは答えなし）
+    var orig = e.idx >= 0 ? set.qs[e.idx] : null, kMsg = '';
+    if (e.cat === 'K 未記載') { if (orig && orig.cat === e.cat && orig.q === q && orig.k) nq.k = orig.k; else { nq.k = 'none'; kMsg = '全文書を検索し直し、答えは見つかりませんでした。'; } }
+    this.patchSet(e.key, function (x) { if (e.idx < 0) x.qs.push(nq); else x.qs[e.idx] = nq; return x; });
+    var c = this.qsCheck(nq);
+    this.setState({ qEdit: null, status: '質問「' + id + '」を保存しました。' + kMsg + (c ? '要確認：' + c : e.cat === 'K 未記載' ? '' : '根拠の文を、文書の今の中身で照らせました。') });
+  }
+  importCsv(p) {
+    if (p.sel === '列が足りない.csv') { this.setState({ picker: Object.assign({}, p, { err: '「列が足りない.csv」を取り込めません：1 行目に列「正解の根拠」「回答の要点」がありません。列は 質問ID・質問の種類・基礎の単元で答えられるか・質問・正解の根拠・回答の要点・備考 が必要です。' }) }); return; }
+    var name = p.sel.replace(/\.csv$/, ''), ver = this.nextVer(name);
+    var qs = name === 'golden_set' ? goldQs() : goldQs().filter(function (q) { return /[34]$/.test(q.id); });
+    this.setState({ picker: null, qsets: this.state.qsets.concat([{ key: name + '@' + ver, name: name, ver: ver, how: 'CSV', st: '確定', at: stamp().slice(0, 16), from: p.path.replace(HOME, '~') + '/' + p.sel, qs: qs }]),
+      status: '「' + p.sel + '」を、質問セット「' + name + '」版 ' + ver + '（' + qs.length + ' 問・確定）として取り込みました。CSV のファイルは変えていません。' });
+  }
+  genQs() {
+    var self = this, s = this.state, g = s.qGen, name = g.name.trim(), plan = [];
+    if (g.adv) {
+      var picked = DOCS0.map(function (d) { return d[0]; }).filter(function (n) { return g.docs[n]; });
+      TYPE_NAMES.forEach(function (t) { for (var i = 0; i < (g.counts[t] || 0); i++) plan.push({ cat: t, i: i, docs: [picked[plan.length % picked.length]] }); });
+    } else {
+      var per = g.total / 12;
+      TYPE_NAMES.forEach(function (t) { for (var i = 0; i < per; i++) { var c = AUTO_DOCS[t][i % AUTO_DOCS[t].length].filter(function (d) { return s.docs[d] && s.docs[d].on; }); if (c.length) plan.push({ cat: t, i: i, docs: c }); } });
+    }
+    var used = []; plan.forEach(function (p) { p.docs.forEach(function (d) { if (used.indexOf(d) < 0) used.push(d); }); });
+    var total = plan.length, kN = plan.filter(function (p) { return p.cat === 'K 未記載'; }).length;
+    this.setState({ qGen: null });
+    this.addJob('質問の作成', name + '（' + (g.adv ? '選んだ文書 ' : '自動で選んだ文書 ') + used.length + ' 本・' + total + ' 問）', '', total + (g.adv ? 0 : 1) + kN, 1, function () {
+      var ver = self.nextVer(name), qs = plan.map(function (p, n) { return draftQ(p.cat, p.i, p.docs, n); });
+      var bad = qs.filter(function (q) { return !!self.qsCheck(q); }).length;
+      return { qsets: self.state.qsets.concat([{ key: name + '@' + ver, name: name, ver: ver, how: 'LLM', st: '下書き', at: stamp().slice(0, 16), from: (g.adv ? '選んだ文書 ' : '自動で選んだ文書 ') + used.length + ' 本から作成', docs: used, auto: !g.adv, qs: qs }]),
+        status: '質問の作成が完了しました。「' + name + '」版 ' + ver + ' の下書き（' + total + ' 問' + (bad ? '・要確認 ' + bad : '') + '）を確かめて、［確定する］を押してください。' };
+    });
+  }
+  qsView() {
+    var self = this, s = this.state;
+    var busyEval = s.jobs.some(function (j) { return j.kind === '評価' && (j.status === '待ち' || j.status === '実行中'); });
+    var runsOf = function (k) { return s.runs.filter(function (r) { return r.qs === k; }).length; };
+    var nFixed = s.qsets.filter(function (x) { return x.st === '確定'; }).length;
+    var nChk = s.qsets.reduce(function (a, x) { return a + self.badQs(x).length; }, 0);
+    var rows = s.qsets.map(function (x) {
+      var n = self.badQs(x).length, rc = runsOf(x.key), fixed = x.st === '確定';
+      return { name: x.name, ver: x.ver, how: x.how, from: x.from, st: x.st, stCls: fixed ? 'badge b-ok' : 'badge b-warn', n: x.qs.length,
+        chk: n ? '要確認 ' + n : 'なし', chkCls: n ? 'badge b-err' : 'badge b-mute', runs: rc, at: x.at, openLabel: x.name + ' 版 ' + x.ver + ' を開く',
+        open: function () { self.setState({ qsOpen: x.key }); },
+        cannotNewVer: !fixed, newVerTip: fixed ? '' : '下書きは、そのまま直せます', newVer: function () { self.newVersion(x.key); },
+        cannotDel: rc > 0 || busyEval, delTip: rc > 0 ? '評価に使った質問セットは削除できません（BR-31）' : busyEval ? '評価の実行中・待ちのあいだは削除できません' : '',
+        askDel: function () { self.setState({ qDel: x.key }); } };
+    });
+    var open = s.qsets.filter(function (x) { return x.key === s.qsOpen; })[0], qd = { cats: [], qrows: [] };
+    if (open) {
+      var draft = open.st === '下書き', badN = self.badQs(open).length;
+      qd = { name: open.name, ver: open.ver, how: open.how, st: open.st, stCls: draft ? 'badge b-warn' : 'badge b-ok', from: open.from, at: open.at, runs: runsOf(open.key), n: open.qs.length,
+        isDraft: draft, isFixed: !draft,
+        note: draft ? '下書きです。質問・回答の要点・正解の根拠を確かめて直し、［確定する］を押します。確定すると評価に使えるようになり、それからは変えられません。' : '確定した質問セットは変えられません（BR-31）。直すときは［新しい版にする］で、版 ' + self.nextVer(open.name) + ' の下書きを作ります。この版と、この版で評価した記録は残ります。',
+        hasDocs: !!(open.docs && open.docs.length), docsLabel: (open.auto ? '自動で選んだ文書' : '使った文書') + '（' + (open.docs ? open.docs.length : 0) + ' 本）', docs: (open.docs || []).map(function (d) { return { id: d }; }),
+        hasChk: badN > 0,
+        chkMsg: '要確認の質問が ' + badN + ' 問あります。正解の根拠の文が、登録した文書の今の中身に見つかりません。' + (draft ? '［直す］で根拠を直すか、質問を消してください。要確認の質問が残っているあいだは確定できません。' : 'この版では評価できません。［新しい版にする］で直してください。'),
+        cannotConfirm: badN > 0 || !open.qs.length, confirmTip: badN > 0 ? '要確認の質問が残っています' : !open.qs.length ? '質問がありません' : '',
+        confirm: function () { self.confirmSet(open.key); }, newVer: function () { self.newVersion(open.key); },
+        add: function () { self.setState({ qEdit: { key: open.key, idx: -1, id: '', cat: 'A 手順', q: '', points: '', ev: '', note: '', err: '' } }); },
+        cats: TYPE_NAMES.map(function (t) { var c = open.qs.filter(function (q) { return q.cat === t; }).length; return { label: t, n: c, cls: c ? 'badge b-info' : 'badge b-mute' }; }),
+        qrows: open.qs.map(function (q, i) {
+          var c = self.qsCheck(q), isK = q.cat === 'K 未記載';
+          return { id: q.id, cat: q.cat, q: q.q, isBasic: q.basic, points: q.points.map(function (t) { return { t: t }; }),
+            ev: q.ev.map(function (e) { return { doc: e.doc, quote: e.quote || '（抜き出し文なし）', showLabel: q.id + ' の根拠の前後を見る', show: function () { self.setState({ ctx: { qid: q.id, doc: e.doc, quote: e.quote } }); } }; }), noEv: !q.ev.length,
+            chk: c ? '要確認' : !isK ? '照合済み' : q.k === 'confirmed' ? '確かめ済み' : q.k === 'none' ? '答えなし（検索）' : '対象外', chkCls: c ? 'badge b-err' : !isK || q.k === 'confirmed' || q.k === 'none' ? 'badge b-ok' : 'badge b-mute',
+            kHit: isK && !!c && draft, kConfirm: function () { self.confirmK(open.key, i); }, kShow: function () { self.setState({ ctx: { qid: q.id, doc: q.k.doc, quote: q.k.text, kind: 'k' } }); }, chkMsg: c, hasChkMsg: !!c, rowCls: c ? 'row-warn' : '',
+            editable: draft, editLabel: q.id + ' を直す', delLabel: q.id + ' を消す',
+            edit: function () { self.setState({ qEdit: { key: open.key, idx: i, id: q.id, cat: q.cat, q: q.q, points: q.points.join('\n'), ev: q.ev.map(function (e) { return e.doc + '#' + e.quote; }).join('\n'), note: q.note || '', err: '' } }); },
+            del: function () { self.removeQ(open.key, i); } };
+        }) };
+    }
+    var e = s.qEdit, qe = { cats: [] };
+    if (e) {
+      var setE = function (k) { return function (ev) { var x = Object.assign({}, self.state.qEdit); x[k] = ev.target.value; x.err = ''; self.setState({ qEdit: x }); }; };
+      var evl = (e.ev || '').split('\n').map(trimS).filter(Boolean);
+      qe = { title: e.idx < 0 ? '質問を足す' : '質問を直す（' + e.id + '）', id: e.id, idLocked: e.idx >= 0, cat: e.cat, q: e.q, points: e.points, ev: e.ev, note: e.note, err: e.err, hasErr: !!e.err,
+        cats: TYPE_NAMES.map(function (t) { return { v: t, label: t }; }),
+        basic: evl.length && evl.every(function (x) { return /\.txt#/.test(x); }) ? 'はい' : 'いいえ',
+        onId: setE('id'), onCat: setE('cat'), onQ: setE('q'), onPoints: setE('points'), onEv: setE('ev'), onNote: setE('note'),
+        cancel: function () { self.setState({ qEdit: null }); }, save: function () { self.saveQ(); } };
+    }
+    var g = s.qGen, qg = { docs: [], types: [], totals: [] };
+    if (g) {
+      var regDocs = DOCS0.map(function (d) { return d[0]; }).filter(function (n) { return s.docs[n].on; }).sort(function (a, b) { return (DOC_DIR[a] === 'corpus') - (DOC_DIR[b] === 'corpus') || DOCS0.findIndex(function (d) { return d[0] === a; }) - DOCS0.findIndex(function (d) { return d[0] === b; }); });
+      var bizN = regDocs.filter(function (n) { return DOC_DIR[n] !== 'corpus'; }).length;
+      var nSel = regDocs.filter(function (n) { return g.docs[n]; }).length;
+      var total = g.adv ? sum(TYPE_NAMES.map(function (t) { return g.counts[t] || 0; })) : g.total;
+      var kinds = g.adv ? TYPE_NAMES.filter(function (t) { return g.counts[t] > 0; }).length : 12;
+      var gerr = !g.name.trim() ? '名前を入れてください' : !g.adv ? (!bizN ? '登録した業務データの文書がありません' : '') : !nSel ? '文書を 1 本以上選んでください' : nSel > 10 ? '文書は 10 本までです' : !total ? '問題数を 1 問以上にしてください' : total > 48 ? '問題数は合計 48 問までです' : '';
+      var setG = function (fn) { var x = Object.assign({}, self.state.qGen); x.docs = Object.assign({}, x.docs); x.counts = Object.assign({}, x.counts); fn(x); self.setState({ qGen: x }); };
+      qg = { name: g.name, onName: function (ev) { var v = ev.target.value; setG(function (x) { x.name = v; }); },
+        totals: [24, 48].map(function (n) { var on = g.total === n; return { label: n + ' 問（各種類 ' + n / 12 + ' 問）', cls: on ? 'seg seg-on' : 'seg', checked: on ? 'true' : 'false', pick: function () { setG(function (x) { x.total = n; if (x.adv) TYPE_NAMES.forEach(function (t) { x.counts[t] = n / 12; }); }); } }; }),
+        isAuto: !g.adv, isAdv: !!g.adv, advStr: g.adv ? 'true' : 'false', advLabel: g.adv ? '自動で選ぶに戻す' : '詳しく設定する（文書と問題数を自分で選ぶ）',
+        toggleAdv: function () { setG(function (x) { x.adv = !x.adv; if (x.adv) TYPE_NAMES.forEach(function (t) { x.counts[t] = x.total / 12; }); }); },
+        bizN: bizN,
+        docs: regDocs.map(function (n) { return { name: n, on: !!g.docs[n], toggle: function () { setG(function (x) { x.docs[n] = !x.docs[n]; }); } }; }),
+        nSel: nSel, total: total, calls: kinds + (g.adv ? 0 : 1) + (g.adv ? (g.counts['K 未記載'] || 0) : g.total / 12),
+        types: TYPE_NAMES.map(function (t) { return { label: t, v: String(g.counts[t] || 0), opts: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return { v: String(i), label: i + ' 問' }; }), on: function (ev) { var v = parseInt(ev.target.value, 10); setG(function (x) { x.counts[t] = v; }); } }; }),
+        err: gerr, hasErr: !!gerr, cannot: !!gerr, cancel: function () { self.setState({ qGen: null }); }, ok: function () { if (!gerr) self.genQs(); } };
+    }
+    var x = s.ctx, cx = {};
+    if (x) {
+      var t = CTX[x.doc + '#' + x.quote], dd = s.docs[x.doc], on = !!(dd && dd.on), found = !!t && on;
+      cx = { title: x.kind === 'k' ? '答えがありそうな箇所（' + x.qid + '）' : '根拠の前後（' + x.qid + '）', doc: x.doc, found: found,
+        h: found ? t[0] : '', hasHead: found && !!t[0], b: found ? t[1] : '', hasB: found && !!t[1] && t[1] !== t[0], pre: found ? t[2] : '', m: found ? t[3] : '', post: found ? t[4] : '', a: found ? t[5] : '', hasA: found && !!t[5],
+        notFound: !found && (STALE.indexOf(x.quote) >= 0 || !on), isDemo: !found && on && STALE.indexOf(x.quote) < 0,
+        note: x.kind === 'k' ? 'K 未記載の質問で全文書を検索したときに、答えがありそうだと判定された箇所です。本当に答えになっているかを確かめてください。' : '色の付いたところが、正解の根拠の抜き出し文です。前後は、文書の今の中身（Markdown 変換の後）から取っています。',
+        close: function () { self.setState({ ctx: null }); } };
+    }
+    var fixedSets = s.qsets.filter(function (x) { return x.st === '確定'; }), sel = self.selSet(), selBad = self.badQs(sel);
+    var reg = DOCS0.filter(function (d) { return s.docs[d[0]].on; }).length;
+    var dsel = s.qsets.filter(function (x) { return x.key === s.qDel; })[0];
+    return {
+      qsSummary: [{ label: '質問セット', value: s.qsets.length, cls: 'badge b-mute' }, { label: '確定', value: nFixed, cls: 'badge b-ok' }, { label: '下書き', value: s.qsets.length - nFixed, cls: 'badge b-warn' }, { label: '要確認の質問', value: nChk, cls: nChk ? 'badge b-err' : 'badge b-mute' }],
+      qsRows: rows, qsDetailOn: !!open, qd: qd, closeQs: function () { self.setState({ qsOpen: '' }); },
+      openGen: function () { self.setState({ qGen: { name: '', total: 24, adv: false, docs: {}, counts: {} } }); },
+      importCsv: function () { self.setState({ picker: { mode: 'csv', path: PROJ + '/data/eval', sel: '', err: '' } }); },
+      showQEdit: !!e, qe: qe, showQGen: !!g, qg: qg, showCtx: !!x, cx: cx,
+      qsOptions: fixedSets.map(function (x) { var b = self.badQs(x).length; return { v: x.key, label: x.name + ' 版 ' + x.ver + '（' + x.qs.length + ' 問' + (b ? '・要確認 ' + b : '') + '）' }; }),
+      qsSel: sel ? sel.key : '', onQsSel: function (ev) { self.setState({ qsSel: ev.target.value }); },
+      evalLead: sel ? '「' + sel.name + '」版 ' + sel.ver + ' の ' + sel.qs.length + ' 問すべてで測り、同じ質問セット・今の文書の組で評価した前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 ' + sel.qs.length * 3 + ' 回呼び出します。' : '確定した質問セットがありません。パイプラインの評価のタブで質問セットを作るか取り込んでください。',
+      evalBlocked: !sel || selBad.length > 0, evalBlockMsg: sel && selBad.length ? self.qsBlockMsg(sel, selBad) : '確定した質問セットがありません。',
+      openSelQs: function () { self.setState({ tab: 'compare', qsOpen: sel ? sel.key : '' }); },
+      cmpMain: !s.qsOpen, qsSelLabel: sel ? sel.name + ' 版 ' + sel.ver : '—',
+      cmpScope: sel ? '質問セット「' + sel.name + '」版 ' + sel.ver + '・今の文書の組で評価した実行どうし' : '',
+      regCount: reg, digest: hexish(s.docVer + 3),
+      showQDel: !!dsel, qDelText: dsel ? '「' + dsel.name + '」版 ' + dsel.ver + '（' + dsel.qs.length + ' 問）を削除します。まだ評価に使っていないので、評価の記録は消えません。取り込んだ CSV のファイルは消えません。' : '',
+      cancelQDel: function () { self.setState({ qDel: '' }); },
+      confirmQDel: function () { var k = self.state.qDel; self.setState({ qsets: self.state.qsets.filter(function (x) { return x.key !== k; }), qDel: '', qsOpen: self.state.qsOpen === k ? '' : self.state.qsOpen, status: '「' + dsel.name + '」版 ' + dsel.ver + ' を削除しました。' }); }
+    };
   }
 
   renderVals() {
     var self = this, s = this.state, mm = this.mismatch();
+    var qv = this.qsView();
     var openM = function (key) { return function () {
       var parts = String(key).split('@'), pk = Object.assign({}, self.state.pick);
       if (parts[1]) pk[parts[0]] = parts[1];
@@ -1382,7 +1851,7 @@ class Component extends DCLogic {
       ['data', 'データ', 'data/corpus/ の文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。'],
       ['method', '既定のパイプライン','パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。ここに並ぶのは RAG の手法の見本で、変えられません。'],
       ['custom', '独自のパイプライン', '既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります。パイプラインごとに質問・評価できます。保存した定義は変えられず、評価したものは削除できません。'],
-      ['compare', 'パイプラインの比較', 'パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。'],
+      ['compare', 'パイプラインの評価', '評価の質問セットを作って管理し、選んだ質問セットで評価したパイプラインの最新の結果を並べて、選んだパイプラインどうしを質問の種類ごとに比べます。'],
       ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
       ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
       ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
@@ -1402,7 +1871,7 @@ class Component extends DCLogic {
       counts[x.status]++;
       if (x.on) COLLS.forEach(function (c) { if (self.collMade(c.id)) collCount[c.id] += countIn(d, c.id); });
       return {
-        folder: DOC_DIR[d[0]], name: d[0], fmt: d[1], status: x.status,
+        id: d[0], folder: DOC_DIR[d[0]], name: DOC_NAME[d[0]], fmt: d[1], status: x.status,
         badgeCls: { '利用中': 'badge b-ok', '利用中（要再登録）': 'badge b-warn', '未登録': 'badge b-info' }[x.status],
         parse: d[1] === 'txt' ? '不要' : '変換済み', parseCls: d[1] === 'txt' ? 'badge b-mute' : 'badge b-ok',
         count: x.on ? (countIn(d, s.docColl) || '—（対象外）') : '—', at: x.at || '—', cannotDelete: x.status === '未登録',
@@ -1416,10 +1885,10 @@ class Component extends DCLogic {
     // 読み込み元を親の行に、その下の文書を明細の行にする（名前を押して開く・閉じる。いくつでも開ける）
     var srcRows = s.sources.map(function (x) {
       var label = x.kind === 'folder' ? x.name : x.folder + '/' + x.name, open = !!s.openSrc[x.path];
-      var rows = docRows.filter(function (d) { return srcHas(x, d.name); });
+      var rows = docRows.filter(function (d) { return srcHas(x, d.id); });
       var n = { '利用中': 0, '利用中（要再登録）': 0, '未登録': 0 };
       rows.forEach(function (d) { n[d.status]++; });
-      var pending = rows.filter(function (d) { return d.status !== '利用中'; }).map(function (d) { return d.name; });
+      var pending = rows.filter(function (d) { return d.status !== '利用中'; }).map(function (d) { return d.id; });
       var tally = [['利用中', 'badge b-ok'], ['利用中（要再登録）', 'badge b-warn'], ['未登録', 'badge b-info']].filter(function (t) { return n[t[0]]; }).map(function (t) { return { label: t[0] + ' ' + n[t[0]], cls: t[1] }; });
       return { kind: x.kind === 'folder' ? 'フォルダー' : 'ファイル', kindCls: x.kind === 'folder' ? 'badge b-info' : 'badge b-mute', name: label, path: x.path,
         docs: rows.length, docsText: '文書 ' + rows.length + ' 件', tally: tally, docRows: rows,
@@ -1437,13 +1906,13 @@ class Component extends DCLogic {
     var pkv = (function () {
       var p = s.picker;
       if (!p) return { on: false, entries: [] };
-      var ls = fsList(p.path), folderName = p.path.split('/').pop(), isFolder = p.mode === 'folder';
+      var isCsv = p.mode === 'csv', ls = isCsv ? csvList(p.path) : fsList(p.path), folderName = p.path.split('/').pop(), isFolder = p.mode === 'folder';
       var entries = ls.dirs.map(function (dn) {
-        var n = fsList(p.path + '/' + dn).files.length;
+        var n = (isCsv ? csvList : fsList)(p.path + '/' + dn).files.length;
         return { name: dn, icon: 'フォルダー', iconCls: 'badge b-info', meta: n ? 'ファイル ' + n + ' 件' : '', cls: 'pk', disabled: false, aria: dn + ' を開く',
           pick: function () { self.setState({ picker: { mode: p.mode, path: p.path + '/' + dn, sel: '', err: '' } }); } };
       }).concat(ls.files.map(function (fn) {
-        return { name: fn, icon: DOC_TYPE[fn], iconCls: 'badge b-mute', meta: '', cls: !isFolder && p.sel === fn ? 'pk pk-on' : 'pk', disabled: isFolder, aria: fn + ' を選ぶ',
+        return { name: fn, icon: DOC_TYPE[fn] || 'csv', iconCls: 'badge b-mute', meta: '', cls: !isFolder && p.sel === fn ? 'pk pk-on' : 'pk', disabled: isFolder, aria: fn + ' を選ぶ',
           pick: function () { self.setState({ picker: { mode: p.mode, path: p.path, sel: fn, err: '' } }); } };
       }));
       var sameName = function (name, path) {
@@ -1453,6 +1922,7 @@ class Component extends DCLogic {
         return hitDir === path ? 'same' : '同じ名前のフォルダー「' + name + '」が、別の場所（' + hitDir + '）から読み込み元に入っています。文書の ID（フォルダー名/ファイル名）が重なるので、追加できません。';
       };
       var ok = function () {
+        if (isCsv) { self.importCsv(p); return; }
         var src, err = '';
         if (isFolder) {
           var r = sameName(folderName, p.path);
@@ -1473,11 +1943,11 @@ class Component extends DCLogic {
       };
       var nFiles = ls.files.length;
       return { on: true, entries: entries, empty: !entries.length, path: p.path, atHome: p.path === HOME, err: p.err,
-        title: isFolder ? 'フォルダーを追加' : 'ファイルを追加',
-        hint: isFolder ? '追加するフォルダーを開いて、［このフォルダーを追加］を押します。読むのはフォルダーの直下のファイル（txt・docx・xlsx・pptx・pdf）だけで、サブフォルダーの中は読みません。' : '追加するファイルを選んで、［このファイルを追加］を押します。読み込めるファイル（txt・docx・xlsx・pptx・pdf）だけを表示します。',
-        okLabel: isFolder ? 'このフォルダーを追加' : 'このファイルを追加',
+        title: isCsv ? 'CSV を取り込む' : isFolder ? 'フォルダーを追加' : 'ファイルを追加',
+        hint: isCsv ? '取り込む CSV を選んで、［この CSV を取り込む］を押します。列は golden_set.csv と同じ（質問ID・質問の種類・基礎の単元で答えられるか・質問・正解の根拠・回答の要点・備考）で、問題数は 1〜200 問です。取り込んだ質問セットは「確定」になり、名前はファイル名から付けます（同じ名前があれば次の版）。CSV のファイルは書き換えません（BR-06）。' : isFolder ? '追加するフォルダーを開いて、［このフォルダーを追加］を押します。読むのはフォルダーの直下のファイル（txt・docx・xlsx・pptx・pdf）だけで、サブフォルダーの中は読みません。' : '追加するファイルを選んで、［このファイルを追加］を押します。読み込めるファイル（txt・docx・xlsx・pptx・pdf）だけを表示します。',
+        okLabel: isCsv ? 'この CSV を取り込む' : isFolder ? 'このフォルダーを追加' : 'このファイルを追加',
         cannotOk: isFolder ? !nFiles : !p.sel,
-        selText: isFolder ? (nFiles ? '追加するフォルダー：' + folderName + '（直下のファイル ' + nFiles + ' 件）' : 'このフォルダーの直下には、読み込めるファイルがありません。') : (p.sel ? '追加するファイル：' + folderName + '/' + p.sel : 'ファイルを選んでください。'),
+        selText: isCsv ? (p.sel ? '取り込む CSV：' + p.sel + ' → 質問セット「' + p.sel.replace(/\.csv$/, '') + '」版 ' + self.nextVer(p.sel.replace(/\.csv$/, '')) : 'CSV を選んでください。') : isFolder ? (nFiles ? '追加するフォルダー：' + folderName + '（直下のファイル ' + nFiles + ' 件）' : 'このフォルダーの直下には、読み込めるファイルがありません。') : (p.sel ? '追加するファイル：' + folderName + '/' + p.sel : 'ファイルを選んでください。'),
         ok: ok, up: function () { self.setState({ picker: { mode: p.mode, path: p.path.slice(0, p.path.lastIndexOf('/')), sel: '', err: '' } }); } };
     })();
     var docSummary = [{ label: '文書', value: shownDocs.length, cls: 'badge b-mute' }, { label: '利用中', value: counts['利用中'], cls: 'badge b-ok' }, { label: '利用中（要再登録）', value: counts['利用中（要再登録）'], cls: 'badge b-warn' }, { label: '未登録', value: counts['未登録'], cls: 'badge b-info' }];
@@ -1539,7 +2009,7 @@ class Component extends DCLogic {
       var kp = function (label, v, bv, fmt, unit, inv) { var d = diffTxt(v !== null && bv !== null && bv !== undefined ? v - bv : null, unit, inv); return { label: label, v: v === null ? '—' : fmt(v), d: b ? (sb && sb.hasRun ? '前提との差 ' + d.t : '前提が未評価') : '前提のパイプラインなし', dCls: b && sb && sb.hasRun ? d.c : 'dzero' }; };
       var f1 = function (v) { return pct(v); };
       var kpis = sm ? [
-        kp('正答率（全体）', sm.acc, sb && sb.acc, f1, 'pt'), kp('正答率（基礎 12 問）', sm.base, sb && sb.base, f1, 'pt'),
+        kp('正答率（全体）', sm.acc, sb && sb.acc, f1, 'pt'), kp('正答率（基礎の問）', sm.base, sb && sb.base, f1, 'pt'),
         kp('根拠の取得率', sm.rec, sb && sb.rec, f1, 'pt'), kp('根拠の順位（MRR）', sm.mrr, sb && sb.mrr, function (v) { return v.toFixed(2); }, ''),
         kp('忠実性', sm.faith, sb && sb.faith, function (v) { return v.toFixed(2); }, ''), kp('平均の応答時間', sm.lat, sb && sb.lat, function (v) { return v.toFixed(1) + ' 秒'; }, ' 秒', true),
         kp('平均の LLM 呼び出し', sm.calls, sb && sb.calls, function (v) { return v.toFixed(1) + ' 回'; }, ' 回', true), kp('平均のトークン数', sm.tok, sb && sb.tok, function (v) { return v.toLocaleString(); }, '', true)
@@ -1575,7 +2045,8 @@ class Component extends DCLogic {
         });
       });
       var runs = s.runs.filter(function (x) { return x.m === m.key; }).slice().reverse().map(function (x) {
-        return { no: x.no, at: x.at, acc: pct(self.runAcc(x)), base: pct(m.st.base), rec: pct(recOf(m.st)), mrr: m.st.mrr.toFixed(2), faith: m.st.faith.toFixed(2) };
+        var qx = s.qsets.filter(function (y) { return y.key === x.qs; })[0];
+        return { no: x.no, at: x.at, qs: qx ? qx.name + ' 版 ' + qx.ver : x.qs, dg: hexish(x.dg + 3) + (x.dg === s.docVer ? '（今）' : ''), dgCls: x.dg === s.docVer ? 'badge b-info mono' : 'badge b-mute mono', acc: pct(self.runAcc(x)), base: pct(m.st.base), rec: pct(recOf(m.st)), mrr: m.st.mrr.toFixed(2), faith: m.st.faith.toFixed(2) };
       });
       var related = m.colls.concat([m.key]);
       var jobs = s.jobs.filter(function (j) { return related.indexOf(j.m) >= 0; }).map(function (j) { return self.jobRow(j); });
@@ -1585,7 +2056,7 @@ class Component extends DCLogic {
         key: m.key, coll: m.coll,
         readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装（バックログ）' : r === 'nocoll' ? 'コレクション未作成' : 'モデル不一致', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : r === 'nocoll' ? 'badge b-warn' : 'badge b-err',
         canCopy: !!setOf(M(m.id)), copy: function () { var bs = setOf(M(m.id)); self.setState({ build: { base: m.id, name: '', coll: bs.coll, filter: bs.filter, retrieve: bs.retrieve, rerank: bs.rerank, context: bs.context }, detail: '' }); },
-        canDel: !!M(m.id).custom && !self.latestRun(m.key), evaluated: !!M(m.id).custom && !!self.latestRun(m.key), del: function () { self.setState({ delPipe: m.id }); },
+        canDel: !!M(m.id).custom && !self.anyRun(m.key), evaluated: !!M(m.id).custom && self.anyRun(m.key), del: function () { self.setState({ delPipe: m.id }); },
         isActive: s.active === m.key, canPick: s.active !== m.key && r === 'ok', blocked: s.active !== m.key && r !== 'ok', reason: this.blockMsg(m), pick: pickActive(m),
         stages: m.comp.map(function (v, i) { var ch = !!(b && b.comp[i] !== v); return { step: 'STEP ' + (i + 1), label: STEP_NAMES[i], v: v, changed: ch, cls: ch ? 'stage stage-chg' : 'stage' }; }),
         chain: chainIds.map(function (id, i) { return { id: id, notLast: i < chainIds.length - 1, open: openM(id) }; }),
@@ -1654,7 +2125,7 @@ class Component extends DCLogic {
       cmpTable.push({ label: label, labelStyle: style || 'font-weight: 700', cells: vals.map(function (v) { return { v: v === null ? '—' : fmt(v), cls: 'num' + (best !== null && v === best && vals.some(function (w) { return w !== best; }) ? ' cell-hi' : '') }; }) });
     };
     addRow('全体（正答率）', function (x) { return x.acc; }, pct, true, 'font-weight: 700; border-top: 2px solid #DDD6CA');
-    addRow('基礎 12 問（正答率）', function (x) { return x.base; }, pct, true);
+    addRow('基礎の問（正答率）', function (x) { return x.base; }, pct, true);
     addRow('根拠の取得率', function (x) { return Math.round(x.rec * 10) / 10; }, pct, true);
     addRow('根拠の順位（MRR）', function (x) { return x.mrr; }, function (v) { return v.toFixed(2); }, true);
     addRow('平均の応答時間', function (x) { return x.lat; }, function (v) { return v.toFixed(1) + ' 秒'; }, false);
@@ -1696,7 +2167,7 @@ class Component extends DCLogic {
     var mk = function (cols, rows) { return { cols: cols, data: rows.map(function (r) { return { cells: r.map(function (v) { return { v: String(v) }; }) }; }) }; };
     var tables = {
       sources: function () { return mk(['source_id', 'kind', 'name', 'path', 'added_at'], s.sources.map(function (x, i) { return [i + 1, x.kind === 'folder' ? 'folder' : 'file', x.name, x.path, '2026-10-26 10:00:00']; })); },
-      documents: function () { return mk(['doc_id', 'doc_type', 'title', 'sha256', 'status', 'ingested_at'], shownDocs.map(function (d, i) { var x = s.docs[d[0]]; return [DOC_DIR[d[0]] + '/' + d[0], d[1], d[0].replace(/\.[a-z]+$/, ''), hexish(i) + '…', x.status, x.at ? x.at + ':00' : '']; })); },
+      documents: function () { return mk(['doc_id', 'doc_type', 'title', 'sha256', 'status', 'ingested_at'], shownDocs.map(function (d, i) { var x = s.docs[d[0]]; return [d[0], d[1], DOC_NAME[d[0]].replace(/\.[a-z]+$/, ''), hexish(i) + '…', x.status, x.at ? x.at + ':00' : '']; })); },
       nodes: function () {
         return mk(['node_id', 'index_id', 'doc_id', 'kind', 'text', 'start', 'end', 'heading_path', 'parent_id'], [
           ['flat_500-00015', 'flat_500', 'corpus/よくある問い合わせと回答.txt', 'chunk', cut('Q15. ノートPCをなくしてしまいました。A. まず、気づいてから1時間以内に情報システム課に電話してください。'), 3388, 3880, '', ''],
@@ -1712,6 +2183,8 @@ class Component extends DCLogic {
       eval_runs: function () { return mk(['run_id', 'pipeline_id', 'status', 'started_at', 'summary_json'], s.runs.slice().reverse().map(function (r) { var st2 = M(r.m).st; return [r.no, r.m, '完了', r.at + ':00', '{"correct": ' + (self.runAcc(r) / 100).toFixed(3) + ', "recall": ' + (recOf(st2) / 100).toFixed(3) + ', "mrr": ' + st2.mrr + '}']; })); },
       eval_results: function () { var last = s.runs[s.runs.length - 1], o = okSet(M(last.m).st); return mk(['run_id', 'question_id', 'category', 'correct', 'llm_calls'], Object.keys(QTEXT).slice(0, 24).map(function (id) { var t = 'ABCDEFGHIJKL'.indexOf(id[0]); return [last.no, id, TYPE_NAMES[t], o[id] ? 1 : 0, M(last.m).st.calls]; })); }
     };
+    tables.question_sets = function () { return mk(['question_set_id', 'name', 'version', 'origin', 'status', 'created_at'], s.qsets.map(function (x, i) { return [i + 1, x.name, x.ver, x.how === 'CSV' ? 'csv' : 'llm', x.st, x.at + ':00']; })); };
+    tables.questions = function () { var rows = []; s.qsets.forEach(function (x, i) { x.qs.slice(0, 6).forEach(function (q) { rows.push([i + 1, q.id, q.cat, cut(q.q), cut(q.points.join(' | ')), cut(q.ev.map(function (e) { return e.doc + '#' + e.quote; }).join(' | ')), q.basic ? 1 : 0]); }); }); return mk(['question_set_id', 'question_id', 'category', 'question', 'points', 'evidence', 'is_basic'], rows); };
     var madeVec = VEC_COLLS.filter(function (id) { return self.collMade(id); });
     var rowsOf = { documents: 30, nodes: chunkTotal + collCount.pc_parent, indexes: madeVec.length, settings: 1, jobs: s.jobs.length, job_logs: s.jobs.reduce(function (n, j) { return n + (j.log || sampleLog(j)).length; }, 0), eval_runs: s.runs.length, eval_results: s.runs.length * 48, md_500_fts: collCount.md_500_fts };
     tables.md_500_fts = function () {
@@ -1729,7 +2202,7 @@ class Component extends DCLogic {
         var c = countIn(d, cid);
         for (var i = 0; i < c && rows.length < 8; i++) {
           n++;
-          var r = [cid + '-' + ('0000' + n).slice(-5), 'corpus/' + d[0], d[1], i * step, i * step + SIZE[cid]];
+          var r = [cid + '-' + ('0000' + n).slice(-5), d[0], d[1], i * step, i * step + SIZE[cid]];
           if (cid === 'md_500') r.push('');
           if (cid === 'pc_child') r.push('pc_parent-' + ('0000' + (Math.floor(n / 3) + 1)).slice(-5));
           rows.push(r);
@@ -1740,9 +2213,9 @@ class Component extends DCLogic {
       if (cid === 'pc_child') cols.push('parent_id');
       return mk(cols, rows);
     };
-    var fileCorpus = function () { return mk(['文書の ID', '形式', '場所'], shownDocs.map(function (d) { return [DOC_DIR[d[0]] + '/' + d[0], d[1], BASE + '/' + DOC_DIR[d[0]] + '/' + d[0]]; })); };
+    var fileCorpus = function () { return mk(['文書の ID', '形式', '場所'], shownDocs.map(function (d) { return [d[0], d[1], (DOC_DIR[d[0]] === 'corpus' ? CORPUS_PATH : BASE + '/' + DOC_DIR[d[0]]) + '/' + DOC_NAME[d[0]]]; })); };
     var fileEval = function () { var rows = []; ORDER.forEach(function (ids, t) { ids.slice().sort().forEach(function (id) { rows.push([id, TYPE_NAMES[t], BASIC.indexOf(id) >= 0 ? 'はい' : 'いいえ', QTEXT[id]]); }); }); return mk(['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問'], rows); };
-    var fileConv = function () { return mk(['ファイル', '元の文書', '作成日時'], shownDocs.filter(function (d) { return d[1] !== 'txt' && s.docs[d[0]].on; }).map(function (d) { return ['converted/' + DOC_DIR[d[0]] + '/' + d[0] + '.md', DOC_DIR[d[0]] + '/' + d[0], '2026-10-30 09:10']; })); };
+    var fileConv = function () { return mk(['ファイル', '元の文書', '作成日時'], shownDocs.filter(function (d) { return d[1] !== 'txt' && s.docs[d[0]].on; }).map(function (d) { return ['converted/' + d[0] + '.md', d[0], '2026-10-30 09:10']; })); };
     var envRows = function () { return mk(['キー', '値'], [['EMBEDDING_PROVIDER', 'openai'], ['EMBEDDING_MODEL', 'text-embedding-3-small'], ['OPENAI_API_KEY', '••••••••（画面には出さない）'], ['LLM_MODEL', '[設定値]']]); };
     var IT = function (key, store, kind, name, rows, desc, fn, meta) { return { key: key, store: store, kind: kind, name: name, rows: rows, desc: desc, fn: fn, meta: meta || [] }; };
     var NA = function (key, store, kind, name, when) { return { key: key, store: store, kind: kind, name: name, rows: '未作成', desc: when + ' で作る。', fn: null, meta: [], disabled: true }; };
@@ -1757,7 +2230,7 @@ class Component extends DCLogic {
         { label: '文書ストア', items: [IT('sqlite:nodes', 'SQLite3', '文書ストア', 'nodes', rowsOf.nodes.toLocaleString(), 'すべての保存先のチャンクの本文と位置（start/end・見出しのパス・親）。Chroma は本文を持たず、ここから引く。kind は chunk／parent。', tables.nodes)] },
         { label: '保存先の記録', items: [IT('sqlite:indexes', 'SQLite3', '保存先の記録', 'indexes', String(rowsOf.indexes), 'Chroma のコレクションごとの、作ったときの埋め込みのモデル・次元数・作成日時（BR-02）。', tables.indexes)] },
         { label: '処理', items: [IT('sqlite:jobs', 'SQLite3', '処理', 'jobs', String(rowsOf.jobs), '投入・作成・再計算・評価の状態と進み具合（BR-04）。', tables.jobs), IT('sqlite:job_logs', 'SQLite3', '処理のログ', 'job_logs', String(rowsOf.job_logs), '処理ごとのログ（受付・段階・結果・エラーとスタックトレース）。質問・回答・チャンクの本文と API キーは入れない（BR-16）。', tables.job_logs)] },
-        { label: '評価', items: [IT('sqlite:eval_runs', 'SQLite3', '評価', 'eval_runs', String(rowsOf.eval_runs), '評価の実行と、その集計（BR-05）。', tables.eval_runs), IT('sqlite:eval_results', 'SQLite3', '評価', 'eval_results', rowsOf.eval_results.toLocaleString(), '質問ごとの結果。ここでは最新の実行の一部の列だけを表示。', tables.eval_results)] },
+        { label: '評価', items: [IT('sqlite:question_sets', 'SQLite3', '評価', 'question_sets', String(s.qsets.length), '評価の質問セット。名前と版の組で 1 件。作り方（CSV／LLM）・状態（下書き／確定）・作成日時を持つ。確定したものは変えない（BR-31）。', tables.question_sets), IT('sqlite:questions', 'SQLite3', '評価', 'questions', String(s.qsets.reduce(function (a, x) { return a + x.qs.length; }, 0)), '質問セットの質問。質問の種類・質問・回答の要点・正解の根拠・基礎の問。検索と回答の処理からは読まない（BR-12）。', tables.questions), IT('sqlite:eval_runs', 'SQLite3', '評価', 'eval_runs', String(rowsOf.eval_runs), '評価の実行と、その集計（BR-05）。質問セット（question_set_id）と文書の組の指紋（corpus_digest）を持つ。', tables.eval_runs), IT('sqlite:eval_results', 'SQLite3', '評価', 'eval_results', rowsOf.eval_results.toLocaleString(), '質問ごとの結果。ここでは最新の実行の一部の列だけを表示。', tables.eval_results)] },
         { label: '設定', items: [IT('sqlite:settings', 'SQLite3', '設定', 'settings', '1', 'LLM のモデル。', tables.settings)] },
         { label: '検索用', items: [IT('sqlite:md_500_fts', 'SQLite3', '検索用', 'md_500_fts', rowsOf.md_500_fts.toLocaleString(), 'md_500 と同じチャンクのキーワード検索用の表（FTS5・trigram、B-04）。', tables.md_500_fts),
           NA('sqlite:xl', 'SQLite3', '検索用', 'xl_* / xl_tables', 'B-09'), NA('sqlite:graph', 'SQLite3', '検索用', 'graph_entities / graph_relations', 'B-11')] }
@@ -1796,7 +2269,7 @@ class Component extends DCLogic {
     storeTree = storeTree.filter(function (g) { return g.store === curStore; });
     var dbSel = Object.assign({ store: sel.store, kind: sel.kind, name: sel.name, rows: sel.rows, desc: sel.desc, meta: sel.meta, hasMeta: sel.meta.length > 0 }, sel.fn());
     var res = s.result;
-    return {
+    return Object.assign({
       tabs: tabs,
       isData: s.tab === 'data', isMethodList: s.tab === 'method' && !(s.view && dMethod && dMethod.st), isMethodView: (s.tab === 'method' || s.tab === 'custom') && !!(s.view && dMethod && dMethod.st),
       isCustomList: s.tab === 'custom' && !(s.view && dMethod && dMethod.st), customRows: customRows, hasCustoms: customRows.length > 0, noCustoms: customRows.length === 0,
@@ -1824,7 +2297,7 @@ class Component extends DCLogic {
       confirmRemoveSrc: function () {
         var docs = Object.assign({}, self.state.docs), ds = srcDocs(rmSrc);
         ds.forEach(function (d) { docs[d[0]] = { status: '未登録', on: false, at: '' }; });
-        self.setState({ docs: docs, sources: self.state.sources.filter(function (x) { return x !== rmSrc; }), removeSrc: '', status: '「' + (rmSrc.kind === 'folder' ? rmSrc.name : rmSrc.folder + '/' + rmSrc.name) + '」の読み込み元を解除し、文書 ' + ds.length + ' 件のチャンクを、すべてのコレクションから削除しました。' });
+        self.setState({ docs: docs, docVer: self.state.docVer + 1, sources: self.state.sources.filter(function (x) { return x !== rmSrc; }), removeSrc: '', status: '「' + (rmSrc.kind === 'folder' ? rmSrc.name : rmSrc.folder + '/' + rmSrc.name) + '」の読み込み元を解除し、文書 ' + ds.length + ' 件のチャンクを、すべてのコレクションから削除しました。' });
       },
       onDocColl: function (e) { self.setState({ docColl: e.target.value }); },
       ingestPending: function () {
@@ -1869,7 +2342,7 @@ class Component extends DCLogic {
           } };
       })(),
       cancelDelete: function () { self.setState({ deleteTarget: '' }); },
-      confirmDelete: function () { var nm = self.state.deleteTarget, docs = Object.assign({}, self.state.docs); docs[nm] = { status: '未登録', on: false, at: '' }; self.setState({ docs: docs, deleteTarget: '', status: '「' + nm + '」を、すべてのコレクションから削除しました。' }); },
+      confirmDelete: function () { var nm = self.state.deleteTarget, docs = Object.assign({}, self.state.docs); docs[nm] = { status: '未登録', on: false, at: '' }; self.setState({ docs: docs, docVer: self.state.docVer + 1, deleteTarget: '', status: '「' + nm + '」を、すべてのコレクションから削除しました。' }); },
       methodRows: methodRows,
       backToList: function () { self.setState({ detail: '' }); },
       dm: dm, subTabs: subTabs,
@@ -1898,7 +2371,7 @@ class Component extends DCLogic {
       adoptLog: adoptLog,
       jobRows: jobsShown.map(function (j) { return self.jobRow(j); }), jobCount: jobsShown.length, collRows: collRows, nodeKinds: nodeKinds,
       jobKind: s.jobKind, jobMethod: s.jobMethod,
-      jobKindOptions: [['', 'すべて'], ['投入', '投入'], ['作成', '作成'], ['再計算', '再計算'], ['評価', '評価']].map(function (o) { return { v: o[0], label: o[1] }; }),
+      jobKindOptions: [['', 'すべて'], ['投入', '投入'], ['作成', '作成'], ['再計算', '再計算'], ['評価', '評価'], ['質問の作成', '質問の作成']].map(function (o) { return { v: o[0], label: o[1] }; }),
       jobMethodOptions: [{ v: '', label: 'すべて' }].concat(METHODS.filter(function (m) { return !!m.st; }).map(function (m) { return { v: m.id, label: m.no + ' ' + m.name }; })),
       onJobKind: function (e) { self.setState({ jobKind: e.target.value }); },
       onJobMethod: function (e) { self.setState({ jobMethod: e.target.value }); },
@@ -1971,7 +2444,7 @@ class Component extends DCLogic {
       storeTree: storeTree, storeTabs: storeTabs, dbSel: dbSel,
       openStore: function (key) { return function () { self.setState({ tab: 'db', dbStore: '', dbTable: key }); }; },
       statusLine: s.status || '　'
-    };
+    }, qv);
   }
   checkConn(kind) {
     var self = this, cn = Object.assign({}, this.state.conn);

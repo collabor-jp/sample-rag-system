@@ -18,7 +18,7 @@ erDiagram
 ```
 
 - 既定のパイプラインは定数（`backend/src/pipelines/index.ts`。`docs/design-architecture.md`「パイプラインの定義」）で、テーブルには持たない。独自のパイプライン（B-041）は `custom_pipelines` に持つ。`eval_runs.pipeline_id` と `custom_pipelines.base_id` は、定数か `custom_pipelines` にある ID だけを書く（BR-24。業務ロジックで確かめる）
-- 評価の質問セットは `data/eval/golden_set.csv` を評価のたびに読む（テーブルに写さない。BR-06・BR-12）
+- 評価の質問セットは `question_sets`・`questions` に持つ（B-057）。`data/eval/golden_set.csv` などの CSV は、取り込むとき（初めて起動したとき・［CSV を取り込む］）に読むだけで、書き換えない（BR-06）。質問セットの表を参照するのは、評価と質問セットの処理だけ（BR-12）
 - Chroma（`data/vectordb/`）のコレクションは、`collections` のベクトルを持つ行と同じ名前で作り、各ベクトルの ID は `nodes.node_id` と同じにする。本文は持たない
 
 | テーブル | 型名 | 区分 | アプリからの操作 | サンプルの件数 |
@@ -32,8 +32,10 @@ erDiagram
 | custom_pipelines | `CustomPipelineRecord` | マスタ | 追加・削除（未評価のものだけ。BR-27）。更新しない | 0 から |
 | jobs | `JobRecord` | トランザクション | 追加・更新 | 0 から |
 | job_logs | `JobLogRecord` | トランザクション | 追加だけ。削除しない（FR-73） | 処理ごとに数行〜数十行 |
+| question_sets | `QuestionSetRecord` | マスタ | 追加・更新（下書き → 確定）・削除（評価に使っていないものだけ。BR-31） | 1（golden_set 版 1） |
+| questions | `QuestionRecord` | マスタ | 追加・更新・削除（下書きのものだけ。BR-31） | 48（golden_set） |
 | eval_runs | `EvalRunRecord` | トランザクション | 追加・更新（集計を書き込む）。削除しない | 0 から |
-| eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 48 |
+| eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 質問セットの問題数 |
 | `<コレクション>_fts`（例：md_500_fts） | — | 検索用（FTS5 の仮想テーブル） | 追加・削除 | md_500 と同じ件数 |
 | xl_tables と xl_*（表ごと） | `XlTableRecord` | 検索用 | 作り直し（B-09 の作成・再計算・Excel の投入） | 5 本の Excel のシートごと |
 | graph_entities・graph_relations・graph_communities | `GraphEntityRecord` ほか | 検索用 | 作り直し（B-11 の作成・再計算・投入） | — |
@@ -143,11 +145,13 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
 |---|---|---|---|---|---|
 | 処理の番号 | `jobId` | 整数 | 必須 | 主キー。最大値 + 1（BR-21） | 27 |
-| 種類 | `kind` | 文字列 | 必須 | 投入／作成／再計算／評価 | 評価 |
+| 種類 | `kind` | 文字列 | 必須 | 投入／作成／再計算／評価／質問の作成 | 評価 |
 | 対象 | `target` | 文字列 | 必須 | 画面に出す対象の文 | parent_child（pc_child） |
 | パイプライン | `pipelineId` | 文字列 | 任意 | 評価のとき | parent_child |
 | コレクション | `collectionId` | 文字列 | 任意 | 外部キー → collections。作成・再計算・評価のとき | pc_child |
 | 読み込み元 | `sourceId` | 整数 | 任意 | 読み込み元ごとの投入のとき（B-056）。読み込み元を解除しても残す（外部キーにしない） | 2 |
+| 評価の質問セット | `questionSetId` | 整数 | 任意 | 評価のとき（B-057）。質問セットを消しても残す（外部キーにしない。評価に使ったものは消せない） | 1 |
+| 質問の作成の入力 | `questionParamsJson` | 文字列 | 任意 | 質問の作成のとき。名前・自動で選ぶか・種類ごとの問題数・選んだ文書の JSON | {"name":"下期","auto":true,…} |
 | 状態 | `status` | 文字列 | 必須 | 待ち／実行中／完了／失敗 | 完了 |
 | 済んだ件数 | `done` | 整数 | 必須 | 0 ≦ done ≦ total（BR-23） | 48 |
 | 全体の件数 | `total` | 整数 | 必須 | 1 以上 | 48 |
@@ -164,6 +168,35 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | レベル | `level` | 文字列 | 必須 | INFO／WARN／ERROR／STACK（スタックトレースの 1 行） | WARN |
 | 内容 | `text` | 文字列 | 必須 | 質問・回答・チャンクの本文を入れない。API キーは伏せ字（BR-16） | 完了 チャンク 0 件・0 秒・埋め込み 0 回・LLM 0 回 |
 
+### 評価の質問セット（question_sets）
+
+| 列名 | キー | 型 | 必須 | 制約 | 例 |
+|---|---|---|---|---|---|
+| 質問セットの番号 | `questionSetId` | 整数 | 必須 | 主キー。最大値 + 1 | 1 |
+| 名前 | `name` | 文字列 | 必須 | 空でない。（名前・版）で一意 | golden_set |
+| 版 | `version` | 整数 | 必須 | 1 以上。同じ名前の最大 + 1（取り込み・作成・［新しい版にする］） | 1 |
+| 作り方 | `origin` | 文字列 | 必須 | csv／llm（画面では CSV／LLM） | csv |
+| 状態 | `status` | 文字列 | 必須 | 下書き／確定。確定したら質問を変えない（BR-31） | 確定 |
+| 作り方の説明 | `source` | 文字列 | 必須 | CSV の場所、「自動で選んだ文書 n 本から作成」、「〜版 n から」 | data/eval/golden_set.csv（初めて起動したときに取り込み） |
+| 使った文書 | `docsJson` | 文字列 | 必須 | 質問の作成で使った文書の ID の JSON（CSV は `[]`） | ["01_規程/社有車管理規程.docx"] |
+| 自動で選んだか | `autoDocs` | 真偽 | 必須 | 質問の作成で、文書を自動で選んだら 1 | 0 |
+| 作成日時 | `createdAt` | 日時 | 必須 | | 2026-11-24 10:00:00 |
+
+### 評価の質問セットの質問（questions）
+
+| 列名 | キー | 型 | 必須 | 制約 | 例 |
+|---|---|---|---|---|---|
+| 質問セット | `questionSetId` | 整数 | 必須 | 外部キー → question_sets。（質問セット・質問 ID）で主キー | 1 |
+| 並び | `seq` | 整数 | 必須 | 1 から | 1 |
+| 質問 ID | `questionId` | 文字列 | 必須 | 空でない。20 字まで | A1 |
+| 質問の種類 | `category` | 文字列 | 必須 | 12 の質問の種類のどれか | A 手順 |
+| 基礎の問 | `isBasic` | 真偽 | 必須 | CSV は「基礎の単元で答えられるか」。それ以外は正解の根拠がすべて txt なら 1 | 1 |
+| 質問 | `question` | 文字列 | 必須 | 1〜1,000 字 | 共用のノートPCを借りたいです。… |
+| 回答の要点 | `pointsJson` | 文字列 | 必須 | 文字列の配列の JSON（1 つ以上） | ["社内の申請フォーム"] |
+| 正解の根拠 | `evidenceJson` | 文字列 | 必須 | `{ docId, quote }` の配列の JSON。K 未記載のほかは 1 つ以上 | [{"docId":"corpus/よくある問い合わせと回答.txt","quote":"…"}] |
+| 備考 | `note` | 文字列 | 必須 | 空でもよい | txt の FAQ の 1 か所で答えられる |
+| K 未記載の確認 | `kCheckJson` | 文字列 | 任意 | K 未記載だけ。`{"state":"none"}`（検索で答えなし）／`{"state":"found","docId","text"}`（答えがありそう）／`{"state":"confirmed"}`（担当が確かめた）。CSV で取り込んだものは NULL（BR-33） | {"state":"none"} |
+
 ### 評価の実行（eval_runs）
 
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
@@ -174,9 +207,10 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 処理 | `jobId` | 整数 | 必須 | 外部キー → jobs。一意 | 26 |
 | 状態 | `status` | 文字列 | 必須 | 実行中／完了／失敗 | 完了 |
 | LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（FR-95） | claude-haiku-5-5 |
-| 文書の組の指紋 | `corpusDigest` | 文字列 | 必須 | 登録した文書の ID とハッシュを並べた SHA-256。文書を入れ替えた前後の実行を見分ける【推測：企画書 8. の今回の扱い】 | 9c1e… |
+| 文書の組の指紋 | `corpusDigest` | 文字列 | 必須 | 登録した文書の ID とハッシュを並べた SHA-256。文書を入れ替えた前後の実行を見分け、比べるのは同じ指紋の実行どうし（BR-32） | 9c1e… |
+| 評価の質問セット | `questionSetId` | 整数 | 任意 | 外部キー → question_sets。B-057 より前の実行は、初めて起動したときに取り込んだ golden_set 版 1 に結び付ける（FR-37）。取り込めなかったときだけ NULL | 1 |
 | 開始・終了 | `startedAt`・`finishedAt` | 日時 | 開始は必須 | 開始 ≦ 終了 | 2026-11-07 11:03:11 |
-| 正答率・基礎 12 問・根拠の取得率 | `accuracy`・`basicAccuracy`・`recall` | 小数 | 完了のとき | 0〜100（%） | 54.2 |
+| 正答率・基礎の問・根拠の取得率 | `accuracy`・`basicAccuracy`・`recall` | 小数 | 完了のとき | 0〜100（%） | 54.2 |
 | MRR・忠実性 | `mrr`・`faithfulness` | 小数 | 完了のとき | 0〜1 | 0.64 |
 | 平均の応答時間・LLM 呼び出し・トークン数 | `avgLatencySec`・`avgLlmCalls`・`avgTokens` | 小数 | 完了のとき | 0 以上 | 7.9・2.0・11240 |
 
@@ -185,9 +219,9 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
 |---|---|---|---|---|---|
 | 実行の番号 | `runId` | 整数 | 必須 | 外部キー → eval_runs。（runId, questionId）で主キー（BR-25） | 10 |
-| 質問 ID | `questionId` | 文字列 | 必須 | 質問セットの「質問ID」 | L1 |
+| 質問 ID | `questionId` | 文字列 | 必須 | 評価に使った質問セット（`eval_runs.questionSetId`）の質問 ID | L1 |
 | 質問の種類 | `category` | 文字列 | 必須 | 12 の質問の種類のどれか | L 食い違い |
-| 基礎の 12 問 | `isBasic` | 真偽 | 必須 | 「基礎の単元で答えられるか」が「はい」なら 1 | 1 |
+| 基礎の問 | `isBasic` | 真偽 | 必須 | 質問の基礎の問（`questions.isBasic`）を写す | 1 |
 | 正答 | `correct` | 真偽 | 必須 | | 1 |
 | 採点の理由 | `reason` | 文字列 | 必須 | 採点の LLM が返した理由 | 回答の要点をすべて満たす。 |
 | 根拠の取得率 | `recall` | 小数 | 任意 | 0〜1。K（未記載）は NULL | 0.5 |
@@ -308,19 +342,21 @@ CREATE TABLE IF NOT EXISTS custom_pipelines (
 );
 
 CREATE TABLE IF NOT EXISTS jobs (
-  job_id         INTEGER PRIMARY KEY,
-  kind           TEXT NOT NULL CHECK (kind IN ('投入','作成','再計算','評価')),
-  target         TEXT NOT NULL,
-  pipeline_id    TEXT,
-  collection_id  TEXT REFERENCES collections(collection_id),
-  source_id      INTEGER,
-  status         TEXT NOT NULL CHECK (status IN ('待ち','実行中','完了','失敗')),
-  done           INTEGER NOT NULL DEFAULT 0 CHECK (done >= 0),
-  total          INTEGER NOT NULL CHECK (total >= 1),
-  message        TEXT NOT NULL DEFAULT '',
-  created_at     TEXT NOT NULL,
-  started_at     TEXT,
-  finished_at    TEXT,
+  job_id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('投入','作成','再計算','評価','質問の作成')),
+  target TEXT NOT NULL,
+  pipeline_id TEXT,
+  collection_id TEXT REFERENCES collections(collection_id),
+  source_id INTEGER,
+  question_set_id INTEGER,
+  question_params_json TEXT,
+  status TEXT NOT NULL CHECK (status IN ('待ち','実行中','完了','失敗')),
+  done INTEGER NOT NULL DEFAULT 0 CHECK (done >= 0),
+  total INTEGER NOT NULL CHECK (total >= 1),
+  message TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT,
   CHECK (done <= total),
   CHECK (started_at IS NULL OR created_at <= started_at),
   CHECK (finished_at IS NULL OR (started_at IS NOT NULL AND started_at <= finished_at))
@@ -335,24 +371,50 @@ CREATE TABLE IF NOT EXISTS job_logs (
   PRIMARY KEY (job_id, seq)
 );
 
+CREATE TABLE IF NOT EXISTS question_sets (
+  question_set_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL CHECK (name <> ''),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  origin TEXT NOT NULL CHECK (origin IN ('csv','llm')),
+  status TEXT NOT NULL CHECK (status IN ('下書き','確定')),
+  source TEXT NOT NULL,
+  docs_json TEXT NOT NULL DEFAULT '[]',
+  auto_docs INTEGER NOT NULL DEFAULT 0 CHECK (auto_docs IN (0,1)),
+  created_at TEXT NOT NULL,
+  UNIQUE (name, version)
+);
+CREATE TABLE IF NOT EXISTS questions (
+  question_set_id INTEGER NOT NULL REFERENCES question_sets(question_set_id),
+  seq INTEGER NOT NULL CHECK (seq >= 1),
+  question_id TEXT NOT NULL CHECK (question_id <> ''),
+  category TEXT NOT NULL,
+  is_basic INTEGER NOT NULL CHECK (is_basic IN (0,1)),
+  question TEXT NOT NULL,
+  points_json TEXT NOT NULL,
+  evidence_json TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  k_check_json TEXT,
+  PRIMARY KEY (question_set_id, question_id)
+);
 CREATE TABLE IF NOT EXISTS eval_runs (
-  run_id           INTEGER PRIMARY KEY,
-  pipeline_id      TEXT NOT NULL,
-  collection_id    TEXT REFERENCES collections(collection_id),
-  job_id           INTEGER NOT NULL UNIQUE REFERENCES jobs(job_id),
-  status           TEXT NOT NULL CHECK (status IN ('実行中','完了','失敗')),
-  corpus_digest    TEXT NOT NULL,
-  llm_model        TEXT NOT NULL,
-  started_at       TEXT NOT NULL,
-  finished_at      TEXT,
-  accuracy         REAL CHECK (accuracy IS NULL OR accuracy BETWEEN 0 AND 100),
-  basic_accuracy   REAL CHECK (basic_accuracy IS NULL OR basic_accuracy BETWEEN 0 AND 100),
-  recall           REAL CHECK (recall IS NULL OR recall BETWEEN 0 AND 100),
-  mrr              REAL CHECK (mrr IS NULL OR mrr BETWEEN 0 AND 1),
-  faithfulness     REAL CHECK (faithfulness IS NULL OR faithfulness BETWEEN 0 AND 1),
-  avg_latency_sec  REAL CHECK (avg_latency_sec IS NULL OR avg_latency_sec >= 0),
-  avg_llm_calls    REAL CHECK (avg_llm_calls IS NULL OR avg_llm_calls >= 0),
-  avg_tokens       REAL CHECK (avg_tokens IS NULL OR avg_tokens >= 0),
+  run_id INTEGER PRIMARY KEY,
+  pipeline_id TEXT NOT NULL,
+  collection_id TEXT REFERENCES collections(collection_id),
+  job_id INTEGER NOT NULL UNIQUE REFERENCES jobs(job_id),
+  status TEXT NOT NULL CHECK (status IN ('実行中','完了','失敗')),
+  corpus_digest TEXT NOT NULL,
+  llm_model TEXT NOT NULL,
+  question_set_id INTEGER REFERENCES question_sets(question_set_id),
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  accuracy REAL CHECK (accuracy IS NULL OR accuracy BETWEEN 0 AND 100),
+  basic_accuracy REAL CHECK (basic_accuracy IS NULL OR basic_accuracy BETWEEN 0 AND 100),
+  recall REAL CHECK (recall IS NULL OR recall BETWEEN 0 AND 100),
+  mrr REAL CHECK (mrr IS NULL OR mrr BETWEEN 0 AND 1),
+  faithfulness REAL CHECK (faithfulness IS NULL OR faithfulness BETWEEN 0 AND 1),
+  avg_latency_sec REAL CHECK (avg_latency_sec IS NULL OR avg_latency_sec >= 0),
+  avg_llm_calls REAL CHECK (avg_llm_calls IS NULL OR avg_llm_calls >= 0),
+  avg_tokens REAL CHECK (avg_tokens IS NULL OR avg_tokens >= 0),
   CHECK (finished_at IS NULL OR started_at <= finished_at)
 );
 
@@ -418,7 +480,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS md_500_fts USING fts5(node_id UNINDEXED, text
 // ===== 保存するデータの 1 件に対応する型（キーは 4.2. の「キー」） =====
 export type DocType = 'txt' | 'docx' | 'xlsx' | 'pptx' | 'pdf';
 export type DocumentStatus = '利用中' | '利用中（要再登録）' | '未登録';
-export type JobKind = '投入' | '作成' | '再計算' | '評価';
+export type JobKind = '投入' | '作成' | '再計算' | '評価' | '質問の作成';
 export type JobStatus = '待ち' | '実行中' | '完了' | '失敗';
 export type LoadMode = 'txt' | 'converted';
 export type SplitMode = 'para' | 'heading' | 'pc' | 'tree' | 'raptor' | 'graph' | 'table' | 'none';
@@ -455,11 +517,15 @@ export type CustomContext = 'chunk' | 'parent';
 export interface CustomPipelineSettings { collectionId: string; filter: CustomFilter; retrieve: CustomRetrieve; rerank: boolean; context: CustomContext }
 export interface CustomPipelineRecord extends CustomPipelineSettings { pipelineId: string; name: string; baseId: string; createdAt: string }
 export interface JobRecord {
-  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null; status: JobStatus;
+  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null;
+  /** 評価に使う質問セット（評価）。questionParamsJson は質問の作成の入力（GenerateInput の JSON） */
+  questionSetId: number | null; questionParamsJson: string | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
 export interface EvalRunRecord {
   runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
+  /** B-057 より前の実行で、既定の質問セットを取り込めなかったときだけ NULL */
+  questionSetId: number | null;
   startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
   mrr: number | null; faithfulness: number | null; avgLatencySec: number | null; avgLlmCalls: number | null; avgTokens: number | null;
 }
@@ -467,6 +533,21 @@ export interface EvalResultRecord {
   runId: number; questionId: string; category: QuestionCategory; isBasic: boolean; correct: boolean; reason: string;
   recall: number | null; reciprocalRank: number | null; faithfulness: number; latencySec: number; llmCalls: number; tokens: number;
   answer: string; sourcesJson: string;
+}
+/** 評価の質問セット（B-057）。名前と版の組で 1 件。確定したものは変えない（BR-31） */
+export type QuestionSetOrigin = 'csv' | 'llm';
+export type QuestionSetStatus = '下書き' | '確定';
+export interface QuestionSetRecord {
+  questionSetId: number; name: string; version: number; origin: QuestionSetOrigin; status: QuestionSetStatus;
+  /** 作り方の説明（CSV の場所／「自動で選んだ文書 n 本から作成」／「〜版 n から」） */
+  source: string; docsJson: string; autoDocs: boolean; createdAt: string;
+}
+export interface Evidence { docId: string; quote: string }
+/** K 未記載の確認（BR-33）。found は全文書の検索で答えがありそうだった箇所 */
+export type KCheck = { state: 'none' } | { state: 'confirmed' } | { state: 'found'; docId: string; text: string };
+export interface QuestionRecord {
+  questionSetId: number; seq: number; questionId: string; category: QuestionCategory; isBasic: boolean; question: string;
+  pointsJson: string; evidenceJson: string; note: string; kCheckJson: string | null;
 }
 export interface XlTableRecord { tableName: string; docId: string; sheetName: string; columnsJson: string; rowCount: number }
 export interface GraphEntityRecord { entityId: number; name: string; type: '文書' | '手続き' | '様式' | '部署' | '業者' | '備品'; description: string; communityId: number | null }
@@ -487,7 +568,7 @@ export interface DocumentTally { registered: number; stale: number; unregistered
 export interface DocumentSourceView { sourceId: number; kind: SourceKind; label: string; path: string; tally: DocumentTally; canIngest: boolean; documents: DocumentView[] }
 export interface DocumentListView { summary: { total: number } & DocumentTally; sources: DocumentSourceView[]; documents: DocumentView[] }
 export interface FsDirView { name: string; path: string; fileCount: number }
-export interface FsFileView { name: string; path: string; docType: DocType }
+export interface FsFileView { name: string; path: string; docType: DocType | 'csv' }
 export interface FsListView { path: string; parent: string | null; dirs: FsDirView[]; files: FsFileView[] }
 export interface StageCell { value: string; changed: boolean }
 export interface ChoiceOption { value: string; label: string; disabled: boolean; reason: string | null }
@@ -509,13 +590,13 @@ export interface AskResult extends PipelineKey {
 export interface Delta { text: string; tone: 'good' | 'bad' | 'none' }
 export interface KpiView { label: string; value: string; delta: Delta | null; note: string }
 export interface TypeCompareRow { category: QuestionCategory | '全体（根拠の取得率）'; base: string; current: string; currentHigher: boolean; delta: Delta }
-export interface RunView { runId: number; at: string; llmModel: LlmModel; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
+export interface RunView { runId: number; at: string; llmModel: LlmModel; questionSetLabel: string; corpusLabel: string; isCurrentCorpus: boolean; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
 export interface QuestionResultView {
   questionId: string; category: QuestionCategory; question: string; correct: boolean; baseCorrect: boolean | null;
   change: '改善' | '悪化' | '変化なし' | '—'; reason: string;
 }
 export interface EvaluationView extends PipelineKey {
-  name: string; baseKey: PipelineKey | null; baseState: 'なし' | '未評価' | '評価済み';
+  name: string; questionSet: QuestionSetOption | null; baseKey: PipelineKey | null; baseState: 'なし' | '未評価' | '評価済み';
   kpis: KpiView[]; typeCompare: TypeCompareRow[]; runs: RunView[]; questions: QuestionResultView[];
 }
 export interface ComparisonRow extends PipelineKey {
@@ -525,6 +606,7 @@ export interface ComparisonRow extends PipelineKey {
 export interface CompareCell { value: string; best: boolean }
 export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[] }
 export interface ComparisonView {
+  questionSet: QuestionSetOption | null; corpus: { docCount: number; digest: string };
   all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number })[];
   table: CompareTableRow[]; chart: { category: QuestionCategory; values: number[] }[];
 }
@@ -556,7 +638,11 @@ export interface StoreContentView {
 
 // ===== 画面から送る型（〇〇Input） =====
 export interface AskInput { question: string; collectionId?: string }
-export interface EvaluationInput { collectionId?: string }
+export interface EvaluationInput { collectionId?: string; questionSetId?: number }
+export interface QuestionInput { questionId: string; category: QuestionCategory; question: string; points: string[]; evidence: Evidence[]; note: string }
+/** docIds を渡したときは［詳しく設定する］（文書と counts を自分で選ぶ）。渡さないときは total（24／48）を 12 の種類に等分し、文書は自動で選ぶ */
+export interface GenerateInput { name: string; total?: 24 | 48; docIds?: string[]; counts?: Partial<Record<QuestionCategory, number>> }
+export interface CsvImportInput { path: string }
 export interface CustomPipelineInput extends CustomPipelineSettings { name: string; baseId: string }
 export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean }
 
@@ -579,12 +665,17 @@ export interface LlmModelInput { llmModel: LlmModel }
 - チャンクを入れる順：文書 × 作成済みのコレクションごとに、古いチャンクを `nodes_backup` に写して消し（BR-07）、分割・埋め込み・保存する。flat_* のコレクションには txt だけを入れる
 - 文書の削除（FR-04）：その文書のチャンクを、すべてのコレクションの `nodes`・FTS5・Chroma から消し、`documents` の `sha256`・`ingestedAt` を NULL にする（行は残す）。`data/converted/` の Markdown も消さない（文書ではなくアプリが作ったものだが、もう一度投入すれば上書きされる）
 
-### 評価の質問セットの読み込み
+### 評価の質問セットの取り込み（B-057）
+
+- CSV（初めて起動したときの `data/eval/golden_set.csv`〔環境変数 `EVAL_PATH`〕と、［CSV を取り込む］で選んだもの）は、取り込むときに読むだけで書き換えない（BR-06）。UTF-8（BOM 付きでもよい）、見出しは「質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考」
+- 検査の順：形式（見出しの列）→ 値の型（質問の種類が 12 のどれか、基礎が「はい」「いいえ」、質問が 1〜1,000 字）→ 主キーの重複（質問 ID）→ 件数（1〜200 問）。問題はまとめて返し、1 件でもあれば取り込まない（422・MSG-E61）。48 問・種類ごとに 4 問の条件は、B-057 で外した（業務データの一部から作る質問セットを受け付けるため）
+- 「正解の根拠」は `|` で区切り、各項目を `文書の ID#抜き出し文` に分ける。「回答の要点」は `|` で区切る
+- 取り込んだものは「確定」の質問セットにする。名前はファイル名（拡張子を除く）で、同じ名前があれば次の版にする。既定のもの（FR-37）は、質問セットの表を初めて作るときだけ取り込み、それまでの評価の実行（`question_set_id` が NULL）を結び付ける
+- 根拠の照合（BR-33）：登録した文書（利用中・利用中（要再登録））で今ファイルがあるものの、今のファイルを Markdown 変換した本文（空白を除く）に、抜き出し文（空白を除く）が含まれるかを見る。変換した本文は、ファイルの SHA-256 が同じあいだバックエンドで覚えておく
+
+### 接続の設定（.env）
 
 - `.env`（環境変数 `ENV_PATH`）は、`npm run setup` と SC-08（`PUT /api/settings/keys`・`embedding-model`）から書く。`キー=値` の 1 行ずつで、変えるキー（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`EMBEDDING_MODEL`）の行だけを置き換え、ほかの行はそのまま残す。ファイルの権限は 600。キーの値は英数字と「-」「_」だけを受け付ける（改行や `=` で別の行を書き込ませないため。BR-16）
-- `data/eval/golden_set.csv`（環境変数 `EVAL_PATH`）を、評価の処理の初めに読む。UTF-8（BOM 付き）、見出しは「質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考」
-- 検査の順：形式（見出しの列）→ 値の型（質問の種類が 12 のどれか、基礎が「はい」「いいえ」）→ 主キーの重複（質問 ID）→ 件数（48 問、種類ごとに 4 問）。問題はまとめて返し、1 件でもあれば評価を始めない（処理を失敗にして、エラーに問題の一覧を出す）
-- 「正解の根拠」は `|` で区切り、各項目を `corpus/文書#抜き出し文` に分ける。「回答の要点」は `|` で区切る
 
 ### 書き出し・控え・引き継ぎ
 
@@ -608,12 +699,14 @@ export interface LlmModelInput { llmModel: LlmModel }
 | 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
 | コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。ベクトルを持ち、`embeddingModel`・`dimensions` が `.env` と違えば「モデル不一致」。それ以外は「準備済み」 | SC-01・SC-06・帯（BR-02） |
 | パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかがモデル不一致なら「モデル不一致」、未作成なら「コレクション未作成」、すべて準備済みなら「準備済み」 | SC-01（BR-10） |
-| 正答率（`accuracy`） | 正答の数 ÷ 48 × 100。種類ごとは正答の数 ÷ 4 × 100、基礎の 12 問は基礎の正答の数 ÷ 12 × 100 | SC-01〜SC-03 |
-| 根拠の取得率（`recall`） | 1 問ごとに、正解の根拠のうち答えに使った根拠と重なった数 ÷ 正解の根拠の数。全体は K 以外の 44 問の平均 × 100 | SC-02・SC-03 |
-| 根拠の順位（`mrr`） | 1 問ごとに、正解の根拠と最初に重なった根拠の順位の逆数（重ならなければ 0）。全体は K 以外の 44 問の平均 | SC-02・SC-03 |
-| 忠実性（`faithfulness`） | 1 問ごとの値（LLM が判定）の 48 問の平均 | SC-02・SC-03 |
-| 前提との差（`delta`） | このパイプラインの値 − 同じコレクションの前提のパイプラインの最新の完了した実行の値（BR-11）。割合は「+n.npt」、秒・回は少ないほど良い | SC-02 |
+| 正答率（`accuracy`） | 正答の数 ÷ 質問セットの問題数 × 100。種類ごとはその種類の正答の数 ÷ その種類の問題数 × 100、基礎の問は基礎の正答の数 ÷ 基礎の問の数 × 100（golden_set では 48・4・12） | SC-01〜SC-03 |
+| 根拠の取得率（`recall`） | 1 問ごとに、正解の根拠のうち答えに使った根拠と重なった数 ÷ 正解の根拠の数。全体は K 以外の質問の平均 × 100 | SC-02・SC-03 |
+| 根拠の順位（`mrr`） | 1 問ごとに、正解の根拠と最初に重なった根拠の順位の逆数（重ならなければ 0）。全体は K 以外の質問の平均 | SC-02・SC-03 |
+| 忠実性（`faithfulness`） | 1 問ごとの値（LLM が判定）の、質問セットのすべての質問の平均 | SC-02・SC-03 |
+| 前提との差（`delta`） | このパイプラインの値 − 同じコレクションの前提のパイプラインの、同じ質問セット・今の文書の組の最新の完了した実行の値（BR-11・BR-32）。割合は「+n.npt」、秒・回は少ないほど良い | SC-02 |
 | 正誤の変化（`change`） | 最新の実行と、前提の最新の実行の同じ質問の正答を比べる | SC-02 |
 | いちばん良い値（`best`） | 行ごとに、選んだパイプラインの値の最大（正答率・取得率・MRR）か最小（応答時間・呼び出し・トークン数）。全部同じなら付けない | SC-03 |
-| 文書の組の指紋（`corpusDigest`） | 登録した文書の `docId` と `sha256` を `docId` の順に並べた文の SHA-256 | 評価の実行（文書を入れ替えた前後を見分ける） |
+| 文書の組の指紋（`corpusDigest`） | 登録した文書の `docId` と `sha256` を `docId` の順に並べた文の SHA-256 | 評価の実行（文書を入れ替えた前後を見分ける）。比べるのは今の指紋の実行だけ（BR-32） |
+| 要確認（`checkCount`・`check`） | 正解の根拠の文書が登録した文書にないか、抜き出し文が今の中身にない質問。K 未記載は `kCheckJson` が found の質問（BR-33） | SC-03・評価と確定の受付 |
+| パイプラインの表の正答率 | 既定の質問セット（確定したもののうち最初に作ったもの）で評価した最新の実行の正答率 | SC-01・SC-07 |
 | 進み具合（`progressPct`） | `done ÷ total × 100` を整数に丸める | SC-04 |

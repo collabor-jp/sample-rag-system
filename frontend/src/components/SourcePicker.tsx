@@ -1,22 +1,28 @@
 import { useEffect, useState } from 'react';
-import type { DocumentSourceView, FsListView, SourceKind } from '../../../shared/types';
+import type { DocumentSourceView, FsListView, QuestionSetDetailView, SourceKind } from '../../../shared/types';
 import { api, ApiError } from '../api';
 import { Pill } from './ui';
 
 /**
- * 読み込み元を追加するダイアログ（Main.dc.html 886〜919 行。B-056）。
+ * 読み込み元を追加するダイアログ（B-056）と、評価の質問セットの CSV を取り込むダイアログ（kind が csv。B-057）。
  * ブラウザのファイルの選択ではパスが渡らないので、PC のフォルダーはバックエンドがたどって返す（GET /api/fs）
  */
-export function SourcePicker({ kind, onAdded, onCancel }: { kind: SourceKind; onAdded: (src: DocumentSourceView) => void; onCancel: () => void }) {
+export function SourcePicker({ kind, onAdded, onImported, onCancel }: {
+  kind: SourceKind | 'csv'; onAdded?: (src: DocumentSourceView) => void; onImported?: (set: QuestionSetDetailView) => void; onCancel: () => void;
+}) {
   const [view, setView] = useState<FsListView | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const isFolder = kind === 'folder';
+  const isCsv = kind === 'csv';
 
   const go = async (path?: string) => {
     try {
-      setView(await api.get<FsListView>(`/api/fs${path ? `?path=${encodeURIComponent(path)}` : ''}`));
+      const q = new URLSearchParams();
+      if (path) q.set('path', path);
+      if (isCsv) q.set('kind', 'csv');
+      setView(await api.get<FsListView>(`/api/fs${q.toString() ? `?${q.toString()}` : ''}`));
       setSel(null);
       setErr('');
     } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); }
@@ -27,14 +33,18 @@ export function SourcePicker({ kind, onAdded, onCancel }: { kind: SourceKind; on
     const path = isFolder ? view?.path : sel;
     if (!path) return;
     setBusy(true);
-    try { onAdded(await api.post<DocumentSourceView>('/api/sources', { kind, path })); } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); } finally { setBusy(false); }
+    try {
+      if (isCsv) onImported?.(await api.post<QuestionSetDetailView>('/api/question-sets/import', { path }));
+      else onAdded?.(await api.post<DocumentSourceView>('/api/sources', { kind, path }));
+    } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); } finally { setBusy(false); }
   };
 
   const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
   const folderName = view ? baseName(view.path) : '';
   const nFiles = view?.files.length ?? 0;
   const selName = sel ? baseName(sel) : '';
-  const selText = isFolder
+  const csvName = selName.replace(/\.csv$/i, '');
+  const selText = isCsv ? (sel ? `取り込む CSV：${selName} → 評価の質問セット「${csvName}」` : 'CSV を選んでください。') : isFolder
     ? (nFiles ? `追加するフォルダー：${folderName}（直下のファイル ${nFiles} 件）` : 'このフォルダーの直下には、読み込めるファイルがありません。')
     : (sel ? `追加するファイル：${folderName}/${selName}` : 'ファイルを選んでください。');
   const empty = view && !view.dirs.length && !view.files.length;
@@ -42,9 +52,11 @@ export function SourcePicker({ kind, onAdded, onCancel }: { kind: SourceKind; on
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(43, 38, 32, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 10 }}>
       <div role="dialog" aria-modal="true" aria-labelledby="dlgpk" className="card" data-testid="source-picker"
         style={{ width: '100%', maxWidth: 640, padding: 24, display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 12px 40px rgba(43,38,32,0.2)' }}>
-        <h2 id="dlgpk" style={{ margin: 0, fontSize: 17 }}>{isFolder ? 'フォルダーを追加' : 'ファイルを追加'}</h2>
+        <h2 id="dlgpk" style={{ margin: 0, fontSize: 17 }}>{isCsv ? 'CSV を取り込む' : isFolder ? 'フォルダーを追加' : 'ファイルを追加'}</h2>
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: '#5E554A' }}>
-          {isFolder
+          {isCsv
+            ? '取り込む CSV を選んで、［この CSV を取り込む］を押します。列は golden_set.csv と同じ（質問ID・質問の種類・基礎の単元で答えられるか・質問・正解の根拠・回答の要点・備考）で、問題数は 1〜200 問です。取り込んだ質問セットは「確定」になり、名前はファイル名から付けます（同じ名前があれば次の版）。CSV のファイルは書き換えません（BR-06）。'
+            : isFolder
             ? '追加するフォルダーを開いて、［このフォルダーを追加］を押します。読むのはフォルダーの直下のファイル（txt・docx・xlsx・pptx・pdf）だけで、サブフォルダーの中は読みません。'
             : '追加するファイルを選んで、［このファイルを追加］を押します。読み込めるファイル（txt・docx・xlsx・pptx・pdf）だけを表示します。'}
         </p>
@@ -74,7 +86,7 @@ export function SourcePicker({ kind, onAdded, onCancel }: { kind: SourceKind; on
           <div style={{ flex: '0 0 auto', display: 'flex', gap: 8 }}>
             <button type="button" className="btn" onClick={onCancel} data-testid="picker-cancel">キャンセル</button>
             <button type="button" className="btn btn-primary" disabled={busy || (isFolder ? !nFiles : !sel)} onClick={() => { void ok(); }} data-testid="picker-ok">
-              {isFolder ? 'このフォルダーを追加' : 'このファイルを追加'}
+              {isCsv ? 'この CSV を取り込む' : isFolder ? 'このフォルダーを追加' : 'このファイルを追加'}
             </button>
           </div>
         </div>

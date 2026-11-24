@@ -13,7 +13,8 @@ import { updateEnvFile } from './envFile.js';
 import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, badRequest, notFound, notReady, ruleViolation } from './errors.js';
-import { CATEGORIES, evalFileName, questionList, toSourceView } from './eval.js';
+import { CATEGORIES, corpusDigest, evalFileName, toSourceView } from './eval.js';
+import { csvQuestionList, defaultSet, optionOf, setForEvaluation, setLabel } from './questionSets.js';
 import { fileNameOf, isFolder, isReadable, isSymlink, listFolder, readableFilesIn, resolveUnderRoot } from './convert/index.js';
 import { deleteDocument, filesOf, hasVectors, ingestedDocs, membersOf, primaryOf, scanDocuments, sourceHas, ownerOfFts, type ScannedDoc } from './ingest.js';
 import { enqueue, hasActiveJobs } from './jobs.js';
@@ -198,12 +199,17 @@ function sourceById(raw: string): SourceRecord {
 }
 
 /** 追加のダイアログでたどるフォルダー（BROWSE_ROOT の下だけ。BR-29） */
-export function fsView(raw: unknown): FsListView {
+export function fsView(raw: unknown, kind?: unknown): FsListView {
   const want = typeof raw === 'string' && raw ? raw : CONFIG.browseRoot;
   const dir = resolveUnderRoot(want);
   if (!dir || isSymlink(path.resolve(want)) || !isFolder(dir)) throw badRequest(MSG.E56);
   const root = resolveUnderRoot(CONFIG.browseRoot) as string;
-  return { path: dir, parent: dir === root ? null : path.dirname(dir), ...listFolder(dir) };
+  const parent = dir === root ? null : path.dirname(dir);
+  if (kind !== 'csv') return { path: dir, parent, ...listFolder(dir) };
+  // 評価の質問セットの CSV を取り込むとき（FR-36）は、CSV だけを出す
+  const csvIn = (d: string) => { try { return fs.readdirSync(d).filter((n) => /\.csv$/i.test(n) && !n.startsWith('.') && !isSymlink(path.join(d, n)) && fs.statSync(path.join(d, n)).isFile()).sort((a, b) => a.localeCompare(b, 'ja')); } catch { return []; } };
+  const { dirs } = listFolder(dir);
+  return { path: dir, parent, dirs: dirs.map((d) => ({ ...d, fileCount: csvIn(d.path).length })), files: csvIn(dir).map((n) => ({ name: n, path: path.join(dir, n), docType: 'csv' as const })) };
 }
 
 /** 読み込み元を足す（FR-06・FR-07）。重なり・範囲・形式はここで判定する（BR-29） */
@@ -240,7 +246,18 @@ export async function removeSource(rawId: string): Promise<{ removedDocs: number
 }
 
 // ===== パイプライン =====
-const latestRun = (k: PipelineKey): EvalRunRecord | undefined => D.runsOf(k.pipelineId, k.collectionId)[0];
+/** パイプラインの表の正答率：既定の質問セット（確定したもののうち最初）で評価した最新の実行 */
+const latestRun = (k: PipelineKey): EvalRunRecord | undefined => { const qs = defaultSet()?.questionSetId ?? null; return D.runsOf(k.pipelineId, k.collectionId).find((r) => r.questionSetId === qs); };
+/** 比べる実行：同じ質問セット・今の文書の組で評価した最新の実行（BR-32） */
+const latestComparable = (k: PipelineKey, qs: number | null, digest: string): EvalRunRecord | undefined =>
+  D.runsOf(k.pipelineId, k.collectionId).find((r) => r.questionSetId === qs && r.corpusDigest === digest);
+/** 評価・比較で使う質問セット（省いたときは既定のもの）。確定していないものは選べない */
+function pickSet(raw: unknown) {
+  if (raw === undefined || raw === null || raw === '') return defaultSet();
+  const s = D.getQuestionSet(Number(raw));
+  if (!s || s.status !== '確定') throw notFound();
+  return s;
+}
 
 export function parseKeys(raw: unknown): PipelineKey[] {
   if (typeof raw !== 'string' || !raw.trim()) return [];
@@ -422,10 +439,11 @@ export async function ask(pipelineId: string, input: Partial<AskInput>): Promise
 }
 
 // ===== 評価 =====
-export function startEvaluation(pipelineId: string, input: { collectionId?: string }): JobAccepted {
+export async function startEvaluation(pipelineId: string, input: { collectionId?: string; questionSetId?: unknown }): Promise<JobAccepted> {
   const { p, cid } = resolveKey(pipelineId, input.collectionId);
   ensureRunnable(p);
-  return { jobId: enqueue('評価', p.id, p.id, cid || null, 48, `POST /api/pipelines/${p.id}/evaluations`).jobId };
+  const set = await setForEvaluation(input.questionSetId);
+  return { jobId: enqueue('評価', p.id, p.id, cid || null, D.countQuestions(set.questionSetId), `POST /api/pipelines/${p.id}/evaluations`, null, { questionSetId: set.questionSetId }).jobId };
 }
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v.toFixed(1)}%`);
@@ -447,12 +465,15 @@ function categoryStats(results: EvalResultRecord[]): Map<QuestionCategory, { acc
   return m;
 }
 
-export function evaluationView(pipelineId: string, collectionId?: string): EvaluationView {
+export function evaluationView(pipelineId: string, collectionId?: string, questionSetId?: unknown): EvaluationView {
   const { p, cid } = resolveKey(pipelineId, collectionId);
+  const set = pickSet(questionSetId);
+  const qsId = set?.questionSetId ?? null;
+  const digest = corpusDigest();
   const runs = D.runsOf(p.id, cid);
-  const cur = runs[0];
+  const cur = latestComparable({ pipelineId: p.id, collectionId: cid }, qsId, digest);
   const bk = baseKeyOf(p);
-  const base = bk ? latestRun(bk) : undefined;
+  const base = bk ? latestComparable(bk, qsId, digest) : undefined;
   const baseState: EvaluationView['baseState'] = !bk ? 'なし' : base ? '評価済み' : '未評価';
   const hasCmp = !!cur && !!base;
   const noCmpNote = !cur ? 'まだ評価していません' : !bk ? '前提のパイプラインなし' : '前提が未評価';
@@ -465,7 +486,7 @@ export function evaluationView(pipelineId: string, collectionId?: string): Evalu
   const kpis: KpiView[] = [
     { label: '正答率（全体）の前提との差', value: hasCmp ? delta((cur.accuracy ?? 0) - (base.accuracy ?? 0), 'pt').text : '—',
       delta: null, note: hasCmp ? `前提 ${pct(base.accuracy)}` : noCmpNote },
-    kpi('正答率（基礎 12 問）', cur?.basicAccuracy, base?.basicAccuracy, f1, 'pt'),
+    kpi('正答率（基礎の問）', cur?.basicAccuracy, base?.basicAccuracy, f1, 'pt'),
     kpi('根拠の取得率', cur?.recall, base?.recall, f1, 'pt'),
     kpi('根拠の順位（MRR）', cur?.mrr, base?.mrr, (x) => x.toFixed(2), ''),
     kpi('忠実性', cur?.faithfulness, base?.faithfulness, (x) => x.toFixed(2), ''),
@@ -486,7 +507,7 @@ export function evaluationView(pipelineId: string, collectionId?: string): Evalu
     }
     typeCompare.push({ category: '全体（根拠の取得率）', base: pct(base.recall), current: pct(cur.recall), currentHigher: (cur.recall ?? 0) > (base.recall ?? 0), delta: delta((cur.recall ?? 0) - (base.recall ?? 0), 'pt') });
   }
-  const qtext = new Map(questionList().map((q) => [q.id, q.question]));
+  const qtext = new Map((qsId === null ? [] : D.questionsOf(qsId)).map((q) => [q.questionId, q.question]));
   const baseMap = new Map(baseRes.map((r) => [r.questionId, r.correct]));
   const questions: QuestionResultView[] = curRes
     .sort((x, y) => CATEGORIES.indexOf(x.category) - CATEGORIES.indexOf(y.category) || x.questionId.localeCompare(y.questionId))
@@ -498,8 +519,9 @@ export function evaluationView(pipelineId: string, collectionId?: string): Evalu
       };
     });
   return {
-    pipelineId: p.id, collectionId: cid, name: displayName(p), baseKey: bk, baseState, kpis, typeCompare,
-    runs: runs.map((r) => ({ runId: r.runId, at: (r.finishedAt ?? r.startedAt).slice(0, 16), llmModel: r.llmModel, accuracy: r.accuracy ?? 0,
+    pipelineId: p.id, collectionId: cid, name: displayName(p), questionSet: set ? optionOf(set) : null, baseKey: bk, baseState, kpis, typeCompare,
+    runs: runs.map((r) => ({ runId: r.runId, at: (r.finishedAt ?? r.startedAt).slice(0, 16), llmModel: r.llmModel,
+      questionSetLabel: setLabel(r.questionSetId), corpusLabel: r.corpusDigest.slice(0, 8), isCurrentCorpus: r.corpusDigest === digest, accuracy: r.accuracy ?? 0,
       basicAccuracy: r.basicAccuracy ?? 0, recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0 })),
     questions,
   };
@@ -509,8 +531,10 @@ export function evaluationView(pipelineId: string, collectionId?: string): Evalu
 /** 既定のパイプライン（表の並び）、独自のパイプライン（作った順）の順 */
 const order = (k: PipelineKey) => { const i = PIPELINES.findIndex((p) => p.id === k.pipelineId); return i >= 0 ? i : PIPELINES.length + D.listCustomPipelines().findIndex((c) => c.pipelineId === k.pipelineId); };
 
-export function comparisonView(keysRaw: unknown): ComparisonView {
-  const latest = D.latestRuns().filter((r) => pipelineOf(r.pipelineId))
+export function comparisonView(keysRaw: unknown, questionSetId?: unknown): ComparisonView {
+  const set = pickSet(questionSetId);
+  const digest = corpusDigest();
+  const latest = D.latestRuns(set?.questionSetId ?? null, digest).filter((r) => pipelineOf(r.pipelineId))
     .sort((a, b) => order(a) - order(b) || a.collectionId.localeCompare(b.collectionId));
   const all = latest.map((r) => {
     const p = pipelineOf(r.pipelineId) as PipelineDef;
@@ -546,13 +570,14 @@ export function comparisonView(keysRaw: unknown): ComparisonView {
     table.push({ label, isTotal: true, cells: vals.map((v) => ({ value: fmt(v), best: b !== null && v === b })) });
   };
   add('全体（正答率）', (r) => r.accuracy ?? 0, (x) => `${x.toFixed(1)}%`, true);
-  add('基礎 12 問（正答率）', (r) => r.basicAccuracy ?? 0, (x) => `${x.toFixed(1)}%`, true);
+  add('基礎の問（正答率）', (r) => r.basicAccuracy ?? 0, (x) => `${x.toFixed(1)}%`, true);
   add('根拠の取得率', (r) => r.recall ?? 0, (x) => `${x.toFixed(1)}%`, true);
   add('根拠の順位（MRR）', (r) => r.mrr ?? 0, (x) => x.toFixed(2), true);
   add('平均の応答時間', (r) => r.avgLatencySec ?? 0, (x) => `${x.toFixed(1)} 秒`, false);
   add('平均の LLM 呼び出し', (r) => r.avgLlmCalls ?? 0, (x) => `${x.toFixed(1)} 回`, false);
   add('平均のトークン数', (r) => r.avgTokens ?? 0, (x) => Math.round(x).toLocaleString('en-US'), false);
   return {
+    questionSet: set ? optionOf(set) : null, corpus: { docCount: ingestedDocs().length, digest: digest.slice(0, 8) },
     all,
     selected: runs.map((r, i) => ({ pipelineId: r.pipelineId, collectionId: r.collectionId, name: displayName(pipelineOf(r.pipelineId) as PipelineDef), colorIndex: i })),
     table,
@@ -561,7 +586,7 @@ export function comparisonView(keysRaw: unknown): ComparisonView {
 }
 
 // ===== 処理 =====
-const JOB_KINDS: JobKind[] = ['投入', '作成', '再計算', '評価'];
+const JOB_KINDS: JobKind[] = ['投入', '作成', '再計算', '評価', '質問の作成'];
 export function jobsView(kind: unknown, pipelineId: unknown): JobView[] {
   if (kind !== undefined && kind !== '' && !JOB_KINDS.includes(kind as JobKind)) throw badRequest(MSG.E02, ['kind']);
   let rel: Set<string> | null = null;
@@ -693,6 +718,8 @@ const SQLITE_DESC: Record<string, [string, string]> = {
   job_logs: ['処理', '処理ごとのログ（受付・段階・結果・エラーとスタックトレース。FR-73）。質問・回答・チャンクの本文と API キーは入れない（BR-16）。'],
   eval_runs: ['評価', '評価の実行と、その集計（BR-05）。'],
   eval_results: ['評価', '質問ごとの結果（回答・根拠・採点の理由）。'],
+  question_sets: ['評価', '評価の質問セット。名前と版の組で 1 件。作り方（csv／llm）・状態（下書き／確定）・使った文書を持つ。確定したものは変えない（BR-31）。'],
+  questions: ['評価', '評価の質問セットの質問。質問の種類・質問・回答の要点・正解の根拠・基礎の問・K 未記載の確認。検索と回答の処理からは読まない（BR-12）。'],
   settings: ['設定', '使用中のパイプラインと LLM のモデル。'],
   xl_tables: ['検索用', 'Excel の表を読み込んだテーブルの台帳（B-09）。'],
   graph_entities: ['検索用', 'エンティティ（B-11）。'],
@@ -716,7 +743,7 @@ const envRows = (): [string, string][] => (fs.existsSync(ENV_PATH) ? fs.readFile
 
 function sqliteItems(): { kind: string; name: string; rows: number | null; disabled: boolean }[] {
   const items: { kind: string; name: string; rows: number | null; disabled: boolean }[] = [];
-  for (const name of ['sources', 'documents', 'nodes', 'collections', 'jobs', 'job_logs', 'eval_runs', 'eval_results', 'settings']) items.push({ kind: SQLITE_DESC[name][0], name, rows: D.tableCount(name), disabled: false });
+  for (const name of ['sources', 'documents', 'nodes', 'collections', 'jobs', 'job_logs', 'question_sets', 'questions', 'eval_runs', 'eval_results', 'settings']) items.push({ kind: SQLITE_DESC[name][0], name, rows: D.tableCount(name), disabled: false });
   for (const c of orderedCollections().filter((x) => x.kind === 'fts5')) items.push({ kind: '検索用', name: c.collectionId, rows: c.builtAt ? D.ftsCount(c.collectionId) : null, disabled: !c.builtAt });
   const xl = D.getCollection('xl_tables');
   items.push({ kind: '検索用', name: 'xl_tables', rows: xl?.builtAt ? D.tableCount('xl_tables') : null, disabled: !xl?.builtAt });
@@ -731,7 +758,7 @@ export function storeTree(): StoreTreeView {
     kinds.map((label) => ({ label, items: items.filter((i) => i.kind === label).map((i): StoreItemView => ({ store, ...i })) })).filter((g) => g.items.length);
   const files = FILE_ITEMS().map((f) => ({
     ...f, disabled: false,
-    rows: f.name === '読み込み元' ? sourceFiles().length : f.name === 'converted/' ? convertedFiles().length : questionList().length,
+    rows: f.name === '読み込み元' ? sourceFiles().length : f.name === 'converted/' ? convertedFiles().length : csvQuestionList().length,
   }));
   const chroma = orderedCollections().filter(hasVectors).map((c) => ({ kind: 'コレクション', name: c.collectionId, rows: c.builtAt ? D.countNodes(c.collectionId) : null, disabled: !c.builtAt }));
   return {
@@ -758,8 +785,8 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
         columns: ['文書の ID', '形式', '場所'], data: files.slice(0, 100).map((f) => [f.docId, path.extname(f.file).slice(1), f.file]) };
     }
     if (name === evalFileName()) {
-      const qs = questionList();
-      return { ...base, kind: '評価の質問セット', rows: qs.length, description: '評価に使う 48 問。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。',
+      const qs = csvQuestionList();
+      return { ...base, kind: '評価の質問セット', rows: qs.length, description: '初めて起動したときに「golden_set」版 1 として取り込んだ CSV（FR-37）。評価に使うのはデータベースの質問セット（question_sets・questions）。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。',
         columns: ['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問'], data: qs.map((q) => [q.id, q.category, q.isBasic ? 'はい' : 'いいえ', cut(q.question)]) };
     }
     if (name === 'converted/') {

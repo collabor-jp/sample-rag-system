@@ -3,7 +3,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import type {
   CollectionRecord, CustomPipelineRecord, DocumentRecord, EvalResultRecord, EvalRunRecord, JobLogLevel, JobLogRecord, JobRecord, JobStatus, NodeRecord,
-  SourceRecord, SourceKind, XlTableRecord,
+  QuestionRecord, QuestionSetRecord, SourceRecord, SourceKind, XlTableRecord,
 } from '../../shared/types.js';
 import { CONFIG } from './config.js';
 import { now } from './dates.js';
@@ -87,11 +87,13 @@ CREATE TABLE IF NOT EXISTS custom_pipelines (
 );
 CREATE TABLE IF NOT EXISTS jobs (
   job_id INTEGER PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('投入','作成','再計算','評価')),
+  kind TEXT NOT NULL CHECK (kind IN ('投入','作成','再計算','評価','質問の作成')),
   target TEXT NOT NULL,
   pipeline_id TEXT,
   collection_id TEXT REFERENCES collections(collection_id),
   source_id INTEGER,
+  question_set_id INTEGER,
+  question_params_json TEXT,
   status TEXT NOT NULL CHECK (status IN ('待ち','実行中','完了','失敗')),
   done INTEGER NOT NULL DEFAULT 0 CHECK (done >= 0),
   total INTEGER NOT NULL CHECK (total >= 1),
@@ -128,6 +130,31 @@ CREATE TABLE IF NOT EXISTS nodes_backup (
   rep_kind TEXT,
   PRIMARY KEY (job_id, node_id)
 );
+CREATE TABLE IF NOT EXISTS question_sets (
+  question_set_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL CHECK (name <> ''),
+  version INTEGER NOT NULL CHECK (version >= 1),
+  origin TEXT NOT NULL CHECK (origin IN ('csv','llm')),
+  status TEXT NOT NULL CHECK (status IN ('下書き','確定')),
+  source TEXT NOT NULL,
+  docs_json TEXT NOT NULL DEFAULT '[]',
+  auto_docs INTEGER NOT NULL DEFAULT 0 CHECK (auto_docs IN (0,1)),
+  created_at TEXT NOT NULL,
+  UNIQUE (name, version)
+);
+CREATE TABLE IF NOT EXISTS questions (
+  question_set_id INTEGER NOT NULL REFERENCES question_sets(question_set_id),
+  seq INTEGER NOT NULL CHECK (seq >= 1),
+  question_id TEXT NOT NULL CHECK (question_id <> ''),
+  category TEXT NOT NULL,
+  is_basic INTEGER NOT NULL CHECK (is_basic IN (0,1)),
+  question TEXT NOT NULL,
+  points_json TEXT NOT NULL,
+  evidence_json TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  k_check_json TEXT,
+  PRIMARY KEY (question_set_id, question_id)
+);
 CREATE TABLE IF NOT EXISTS eval_runs (
   run_id INTEGER PRIMARY KEY,
   pipeline_id TEXT NOT NULL,
@@ -136,6 +163,7 @@ CREATE TABLE IF NOT EXISTS eval_runs (
   status TEXT NOT NULL CHECK (status IN ('実行中','完了','失敗')),
   corpus_digest TEXT NOT NULL,
   llm_model TEXT NOT NULL,
+  question_set_id INTEGER REFERENCES question_sets(question_set_id),
   started_at TEXT NOT NULL,
   finished_at TEXT,
   accuracy REAL CHECK (accuracy IS NULL OR accuracy BETWEEN 0 AND 100),
@@ -196,24 +224,34 @@ CREATE TABLE IF NOT EXISTS graph_relations (
 `;
 // 読み込み元の表を初めて作るとき（新しいデータベースか、B-056 より前のもの）だけ、既定の読み込み元を入れる（FR-09）
 export const sourcesTableIsNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sources'").get();
+// 質問セットの表を初めて作るときだけ、既定の質問セット（golden_set）を取り込む（FR-37）
+export const questionSetsTableIsNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'question_sets'").get();
+/** SCHEMA の定義で表を作り直し、共通の列を写す（CHECK を変えるため。記録は残す） */
+function rebuildTable(name: string): void {
+  const def = SCHEMA.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${name} \\([\\s\\S]*?\\n\\);`));
+  if (!def) throw new Error(`${name} の定義が見つかりません`);
+  const oldCols = (db.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]).map((c) => c.name);
+  db.pragma('foreign_keys = OFF');
+  db.transaction(() => {
+    db.exec(def[0].replace(`CREATE TABLE IF NOT EXISTS ${name}`, `CREATE TABLE ${name}_new`));
+    const newCols = (db.prepare(`PRAGMA table_info(${name}_new)`).all() as { name: string }[]).map((c) => c.name);
+    const cols = oldCols.filter((c) => newCols.includes(c)).join(', ');
+    db.exec(`INSERT INTO ${name}_new (${cols}) SELECT ${cols} FROM ${name}`);
+    db.exec(`DROP TABLE ${name}`);
+    db.exec(`ALTER TABLE ${name}_new RENAME TO ${name}`);
+  })();
+  db.pragma('foreign_keys = ON');
+}
 db.exec(SCHEMA);
 // B-056 より前のデータベースの jobs に、読み込み元の列を足す
 if (!(db.prepare('PRAGMA table_info(jobs)').all() as { name: string }[]).some((c) => c.name === 'source_id')) db.exec('ALTER TABLE jobs ADD COLUMN source_id INTEGER');
+// B-057 より前の jobs は、種類に「質問の作成」がなく、質問セットの列もない
+if (!(db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'jobs'").get() as { sql: string }).sql.includes('質問の作成')) rebuildTable('jobs');
 // router（B-12）は自分のコレクションを持たないので、eval_runs.collection_id を NULL にできる形に移す（記録は残す）
-{
-  const col = (db.prepare("PRAGMA table_info(eval_runs)").all() as { name: string; notnull: number }[]).find((c) => c.name === 'collection_id');
-  if (col && col.notnull === 1) {
-    const def = SCHEMA.match(/CREATE TABLE IF NOT EXISTS eval_runs \([\s\S]*?\n\);/);
-    if (!def) throw new Error('eval_runs の定義が見つかりません');
-    db.pragma('foreign_keys = OFF');
-    db.transaction(() => {
-      db.exec(def[0].replace('CREATE TABLE IF NOT EXISTS eval_runs', 'CREATE TABLE eval_runs_new'));
-      db.exec('INSERT INTO eval_runs_new SELECT * FROM eval_runs');
-      db.exec('DROP TABLE eval_runs');
-      db.exec('ALTER TABLE eval_runs_new RENAME TO eval_runs');
-    })();
-    db.pragma('foreign_keys = ON');
-  }
+if ((db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string; notnull: number }[]).find((c) => c.name === 'collection_id')?.notnull === 1) rebuildTable('eval_runs');
+// B-057 より前の eval_runs に、質問セットの列を足す
+if (!(db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string }[]).some((c) => c.name === 'question_set_id')) {
+  db.exec('ALTER TABLE eval_runs ADD COLUMN question_set_id INTEGER REFERENCES question_sets(question_set_id)');
 }
 
 // ===== 既定のコレクション（画面イメージのスクリプトの COLLS と docs/design-data-model.md） =====
@@ -493,8 +531,8 @@ export function ftsCount(name: string): number {
 export function insertJob(j: Omit<JobRecord, 'jobId' | 'done' | 'message' | 'startedAt' | 'finishedAt' | 'status' | 'createdAt'>): JobRecord {
   return tx(() => {
     const id = ((db.prepare('SELECT MAX(job_id) AS m FROM jobs').get() as { m: number | null }).m ?? 0) + 1;
-    db.prepare(`INSERT INTO jobs (job_id, kind, target, pipeline_id, collection_id, source_id, status, done, total, message, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, '待ち', 0, ?, '', ?)`).run(id, j.kind, j.target, j.pipelineId, j.collectionId, j.sourceId, j.total, now());
+    db.prepare(`INSERT INTO jobs (job_id, kind, target, pipeline_id, collection_id, source_id, question_set_id, question_params_json, status, done, total, message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, '待ち', 0, ?, '', ?)`).run(id, j.kind, j.target, j.pipelineId, j.collectionId, j.sourceId, j.questionSetId, j.questionParamsJson, j.total, now());
     return getJob(id) as JobRecord;
   });
 }
@@ -527,11 +565,11 @@ export function listJobLogs(jobId: number, after: number): JobLogRecord[] {
 }
 
 // ===== 評価 =====
-export function insertRun(r: Pick<EvalRunRecord, 'pipelineId' | 'collectionId' | 'jobId' | 'corpusDigest' | 'llmModel'>): number {
+export function insertRun(r: Pick<EvalRunRecord, 'pipelineId' | 'collectionId' | 'jobId' | 'corpusDigest' | 'llmModel' | 'questionSetId'>): number {
   return tx(() => {
     const id = ((db.prepare('SELECT MAX(run_id) AS m FROM eval_runs').get() as { m: number | null }).m ?? 0) + 1;
-    db.prepare(`INSERT INTO eval_runs (run_id, pipeline_id, collection_id, job_id, status, corpus_digest, llm_model, started_at)
-      VALUES (?, ?, ?, ?, '実行中', ?, ?, ?)`).run(id, r.pipelineId, r.collectionId || null, r.jobId, r.corpusDigest, r.llmModel, now());
+    db.prepare(`INSERT INTO eval_runs (run_id, pipeline_id, collection_id, job_id, status, corpus_digest, llm_model, question_set_id, started_at)
+      VALUES (?, ?, ?, ?, '実行中', ?, ?, ?, ?)`).run(id, r.pipelineId, r.collectionId || null, r.jobId, r.corpusDigest, r.llmModel, r.questionSetId, now());
     return id;
   });
 }
@@ -554,9 +592,76 @@ export function runsOf(pipelineId: string, collectionId: string): EvalRunRecord[
 export function countRunsOf(pipelineId: string): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM eval_runs WHERE pipeline_id = ?').get(pipelineId) as { n: number }).n;
 }
-export function latestRuns(): EvalRunRecord[] {
-  return all<EvalRunRecord>(db.prepare(`SELECT * FROM eval_runs r WHERE status = '完了' AND run_id = (SELECT MAX(run_id) FROM eval_runs x
-    WHERE x.pipeline_id = r.pipeline_id AND x.collection_id IS r.collection_id AND x.status = '完了')`).all()).map((x) => ({ ...x, collectionId: x.collectionId ?? '' }));
+/** 同じ質問セット・同じ文書の組で評価した、組み合わせごとの最新の完了した実行（BR-32） */
+export function latestRuns(questionSetId: number | null, corpusDigest: string): EvalRunRecord[] {
+  return all<EvalRunRecord>(db.prepare(`SELECT * FROM eval_runs r WHERE status = '完了' AND question_set_id IS ? AND corpus_digest = ? AND run_id = (SELECT MAX(run_id) FROM eval_runs x
+    WHERE x.pipeline_id = r.pipeline_id AND x.collection_id IS r.collection_id AND x.status = '完了' AND x.question_set_id IS r.question_set_id AND x.corpus_digest = r.corpus_digest)`)
+    .all(questionSetId, corpusDigest)).map((x) => ({ ...x, collectionId: x.collectionId ?? '' }));
+}
+export function countRunsOfSet(questionSetId: number): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM eval_runs WHERE question_set_id = ?').get(questionSetId) as { n: number }).n;
+}
+/** B-057 より前の評価の実行を、既定の質問セットで評価したものにする（FR-37） */
+export function attachRunsToSet(questionSetId: number): void {
+  db.prepare('UPDATE eval_runs SET question_set_id = ? WHERE question_set_id IS NULL').run(questionSetId);
+}
+
+// ===== 評価の質問セット（B-057） =====
+const toSet = (r: Row | undefined) => { const x = toCamel<Omit<QuestionSetRecord, 'autoDocs'> & { autoDocs: number }>(r); return x ? { ...x, autoDocs: !!x.autoDocs } as QuestionSetRecord : undefined; };
+const toQuestion = (r: Row) => { const x = toCamel<Omit<QuestionRecord, 'isBasic'> & { isBasic: number }>(r) as Omit<QuestionRecord, 'isBasic'> & { isBasic: number }; return { ...x, isBasic: !!x.isBasic } as QuestionRecord; };
+export function listQuestionSets(): QuestionSetRecord[] {
+  return (db.prepare('SELECT * FROM question_sets ORDER BY question_set_id').all() as Row[]).map((r) => toSet(r) as QuestionSetRecord);
+}
+export function getQuestionSet(id: number): QuestionSetRecord | undefined {
+  return toSet(db.prepare('SELECT * FROM question_sets WHERE question_set_id = ?').get(id) as Row | undefined);
+}
+export function nextVersionOf(name: string): number {
+  return ((db.prepare('SELECT MAX(version) AS m FROM question_sets WHERE name = ?').get(name) as { m: number | null }).m ?? 0) + 1;
+}
+export function questionsOf(id: number): QuestionRecord[] {
+  return (db.prepare('SELECT * FROM questions WHERE question_set_id = ? ORDER BY seq').all(id) as Row[]).map(toQuestion);
+}
+export function countQuestions(id: number): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM questions WHERE question_set_id = ?').get(id) as { n: number }).n;
+}
+type NewQuestion = Omit<QuestionRecord, 'questionSetId' | 'seq'>;
+const insertQ = (id: number, seq: number, q: NewQuestion) => db.prepare(`INSERT INTO questions (question_set_id, seq, question_id, category, is_basic, question, points_json, evidence_json, note, k_check_json)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, seq, q.questionId, q.category, q.isBasic ? 1 : 0, q.question, q.pointsJson, q.evidenceJson, q.note, q.kCheckJson);
+/** 質問セットと質問を 1 つのトランザクションで入れる。版は同じ名前の最大 + 1 */
+export function insertQuestionSet(s: Omit<QuestionSetRecord, 'questionSetId' | 'version' | 'createdAt'>, qs: NewQuestion[]): QuestionSetRecord {
+  return tx(() => {
+    const id = ((db.prepare('SELECT MAX(question_set_id) AS m FROM question_sets').get() as { m: number | null }).m ?? 0) + 1;
+    db.prepare(`INSERT INTO question_sets (question_set_id, name, version, origin, status, source, docs_json, auto_docs, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, s.name, nextVersionOf(s.name), s.origin, s.status, s.source, s.docsJson, s.autoDocs ? 1 : 0, now());
+    qs.forEach((q, i) => insertQ(id, i + 1, q));
+    return getQuestionSet(id) as QuestionSetRecord;
+  });
+}
+export function setQuestionSetStatus(id: number, status: QuestionSetRecord['status']): void {
+  db.prepare('UPDATE question_sets SET status = ? WHERE question_set_id = ?').run(status, id);
+}
+export function deleteQuestionSet(id: number): void {
+  tx(() => {
+    db.prepare('DELETE FROM questions WHERE question_set_id = ?').run(id);
+    db.prepare('DELETE FROM question_sets WHERE question_set_id = ?').run(id);
+  });
+}
+export function addQuestion(id: number, q: NewQuestion): void {
+  tx(() => insertQ(id, ((db.prepare('SELECT MAX(seq) AS m FROM questions WHERE question_set_id = ?').get(id) as { m: number | null }).m ?? 0) + 1, q));
+}
+export function updateQuestion(id: number, questionId: string, q: NewQuestion): void {
+  db.prepare(`UPDATE questions SET question_id = ?, category = ?, is_basic = ?, question = ?, points_json = ?, evidence_json = ?, note = ?, k_check_json = ?
+    WHERE question_set_id = ? AND question_id = ?`).run(q.questionId, q.category, q.isBasic ? 1 : 0, q.question, q.pointsJson, q.evidenceJson, q.note, q.kCheckJson, id, questionId);
+}
+export function setKCheck(id: number, questionId: string, json: string): void {
+  db.prepare('UPDATE questions SET k_check_json = ? WHERE question_set_id = ? AND question_id = ?').run(json, id, questionId);
+}
+export function deleteQuestion(id: number, questionId: string): void {
+  db.prepare('DELETE FROM questions WHERE question_set_id = ? AND question_id = ?').run(id, questionId);
+}
+/** 評価の実行中・待ちの処理があるか（その質問セットを削除しない。BR-31） */
+export function hasActiveEvalJobs(): boolean {
+  return !!db.prepare("SELECT 1 FROM jobs WHERE kind = '評価' AND status IN ('待ち','実行中')").get();
 }
 export function resultsOf(runId: number): EvalResultRecord[] {
   return all<Omit<EvalResultRecord, 'isBasic' | 'correct'> & { isBasic: number; correct: number }>(db.prepare('SELECT * FROM eval_results WHERE run_id = ? ORDER BY question_id').all(runId))

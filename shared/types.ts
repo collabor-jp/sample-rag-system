@@ -2,7 +2,7 @@
 // ===== 保存するデータの 1 件に対応する型（キーは 4.2. の「キー」） =====
 export type DocType = 'txt' | 'docx' | 'xlsx' | 'pptx' | 'pdf';
 export type DocumentStatus = '利用中' | '利用中（要再登録）' | '未登録';
-export type JobKind = '投入' | '作成' | '再計算' | '評価';
+export type JobKind = '投入' | '作成' | '再計算' | '評価' | '質問の作成';
 export type JobStatus = '待ち' | '実行中' | '完了' | '失敗';
 export type LoadMode = 'txt' | 'converted';
 export type SplitMode = 'para' | 'heading' | 'pc' | 'tree' | 'raptor' | 'graph' | 'table' | 'none';
@@ -40,7 +40,9 @@ export type CustomContext = 'chunk' | 'parent';
 export interface CustomPipelineSettings { collectionId: string; filter: CustomFilter; retrieve: CustomRetrieve; rerank: boolean; context: CustomContext }
 export interface CustomPipelineRecord extends CustomPipelineSettings { pipelineId: string; name: string; baseId: string; createdAt: string }
 export interface JobRecord {
-  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null; status: JobStatus;
+  jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; sourceId: number | null;
+  /** 評価に使う質問セット（評価）。questionParamsJson は質問の作成の入力（GenerateInput の JSON） */
+  questionSetId: number | null; questionParamsJson: string | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
 }
 /** 処理のログの 1 行（FR-73）。STACK はスタックトレースの 1 行 */
@@ -48,6 +50,8 @@ export type JobLogLevel = 'INFO' | 'WARN' | 'ERROR' | 'STACK';
 export interface JobLogRecord { jobId: number; seq: number; at: string; level: JobLogLevel; text: string }
 export interface EvalRunRecord {
   runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
+  /** B-057 より前の実行で、既定の質問セットを取り込めなかったときだけ NULL */
+  questionSetId: number | null;
   startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
   mrr: number | null; faithfulness: number | null; avgLatencySec: number | null; avgLlmCalls: number | null; avgTokens: number | null;
 }
@@ -55,6 +59,21 @@ export interface EvalResultRecord {
   runId: number; questionId: string; category: QuestionCategory; isBasic: boolean; correct: boolean; reason: string;
   recall: number | null; reciprocalRank: number | null; faithfulness: number; latencySec: number; llmCalls: number; tokens: number;
   answer: string; sourcesJson: string;
+}
+/** 評価の質問セット（B-057）。名前と版の組で 1 件。確定したものは変えない（BR-31） */
+export type QuestionSetOrigin = 'csv' | 'llm';
+export type QuestionSetStatus = '下書き' | '確定';
+export interface QuestionSetRecord {
+  questionSetId: number; name: string; version: number; origin: QuestionSetOrigin; status: QuestionSetStatus;
+  /** 作り方の説明（CSV の場所／「自動で選んだ文書 n 本から作成」／「〜版 n から」） */
+  source: string; docsJson: string; autoDocs: boolean; createdAt: string;
+}
+export interface Evidence { docId: string; quote: string }
+/** K 未記載の確認（BR-33）。found は全文書の検索で答えがありそうだった箇所 */
+export type KCheck = { state: 'none' } | { state: 'confirmed' } | { state: 'found'; docId: string; text: string };
+export interface QuestionRecord {
+  questionSetId: number; seq: number; questionId: string; category: QuestionCategory; isBasic: boolean; question: string;
+  pointsJson: string; evidenceJson: string; note: string; kCheckJson: string | null;
 }
 export interface XlTableRecord { tableName: string; docId: string; sheetName: string; columnsJson: string; rowCount: number }
 export interface GraphEntityRecord { entityId: number; name: string; type: '文書' | '手続き' | '様式' | '部署' | '業者' | '備品'; description: string; communityId: number | null }
@@ -90,7 +109,7 @@ export interface DocumentSourceView { sourceId: number; kind: SourceKind; label:
 /** documents はすべての読み込み元の文書（sources の documents を並べたもの） */
 export interface DocumentListView { summary: { total: number } & DocumentTally; sources: DocumentSourceView[]; documents: DocumentView[] }
 export interface FsDirView { name: string; path: string; fileCount: number }
-export interface FsFileView { name: string; path: string; docType: DocType }
+export interface FsFileView { name: string; path: string; docType: DocType | 'csv' }
 /** 追加のダイアログでたどる PC のフォルダー（B-056）。parent は BROWSE_ROOT では null */
 export interface FsListView { path: string; parent: string | null; dirs: FsDirView[]; files: FsFileView[] }
 export interface StageCell { value: string; changed: boolean }
@@ -113,13 +132,13 @@ export interface AskResult extends PipelineKey {
 export interface Delta { text: string; tone: 'good' | 'bad' | 'none' }
 export interface KpiView { label: string; value: string; delta: Delta | null; note: string }
 export interface TypeCompareRow { category: QuestionCategory | '全体（根拠の取得率）'; base: string; current: string; currentHigher: boolean; delta: Delta }
-export interface RunView { runId: number; at: string; llmModel: LlmModel; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
+export interface RunView { runId: number; at: string; llmModel: LlmModel; questionSetLabel: string; corpusLabel: string; isCurrentCorpus: boolean; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
 export interface QuestionResultView {
   questionId: string; category: QuestionCategory; question: string; correct: boolean; baseCorrect: boolean | null;
   change: '改善' | '悪化' | '変化なし' | '—'; reason: string;
 }
 export interface EvaluationView extends PipelineKey {
-  name: string; baseKey: PipelineKey | null; baseState: 'なし' | '未評価' | '評価済み';
+  name: string; questionSet: QuestionSetOption | null; baseKey: PipelineKey | null; baseState: 'なし' | '未評価' | '評価済み';
   kpis: KpiView[]; typeCompare: TypeCompareRow[]; runs: RunView[]; questions: QuestionResultView[];
 }
 export interface ComparisonRow extends PipelineKey {
@@ -129,10 +148,34 @@ export interface ComparisonRow extends PipelineKey {
 export interface CompareCell { value: string; best: boolean }
 export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[] }
 export interface ComparisonView {
+  questionSet: QuestionSetOption | null; corpus: { docCount: number; digest: string };
   all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number })[];
   table: CompareTableRow[]; chart: { category: QuestionCategory; values: number[] }[];
 }
 export interface JobView extends JobRecord { progressPct: number }
+export type QuestionCheck = '照合済み' | '要確認' | '対象外' | '答えなし（検索）' | '確かめ済み';
+export interface QuestionSetRowView {
+  questionSetId: number; name: string; version: number; label: string; origin: 'CSV' | 'LLM'; status: QuestionSetStatus; source: string; createdAt: string;
+  questionCount: number; checkCount: number; runCount: number; canNewVersion: boolean; canDelete: boolean; deleteReason: string | null;
+}
+export interface QuestionSetOption { questionSetId: number; label: string; checkCount: number }
+export interface QuestionSetListView {
+  summary: { total: number; fixed: number; draft: number; check: number }; sets: QuestionSetRowView[];
+  /** 評価・比較で選べる質問セット（確定したもの） */
+  options: QuestionSetOption[];
+}
+export interface QuestionView {
+  seq: number; questionId: string; category: QuestionCategory; isBasic: boolean; question: string; points: string[]; evidence: Evidence[]; note: string;
+  check: QuestionCheck; checkReason: string | null; kFound: { docId: string; text: string } | null;
+}
+export interface QuestionSetDetailView extends QuestionSetRowView {
+  docs: string[]; autoDocs: boolean; categories: { category: QuestionCategory; count: number }[]; questions: QuestionView[];
+  canEdit: boolean; canConfirm: boolean; confirmReason: string | null; nextVersion: number;
+}
+/** 根拠の前後（FR-39）。found が false のときは、抜き出し文が文書の今の中身にない */
+export interface ContextView { docId: string; found: boolean; heading: string; before: string; pre: string; match: string; post: string; after: string }
+/** 質問の作成の目安（FR-38） */
+export interface GeneratePlanView { businessDocs: number; documents: { docId: string; name: string }[] }
 export type JobLogView = JobLogRecord;
 export interface CollectionView {
   collectionId: string; kindLabel: string; usedBy: string[]; count: number | null; countNote: string;
@@ -161,7 +204,11 @@ export interface StoreContentView {
 
 // ===== 画面から送る型（〇〇Input） =====
 export interface AskInput { question: string; collectionId?: string }
-export interface EvaluationInput { collectionId?: string }
+export interface EvaluationInput { collectionId?: string; questionSetId?: number }
+export interface QuestionInput { questionId: string; category: QuestionCategory; question: string; points: string[]; evidence: Evidence[]; note: string }
+/** docIds を渡したときは［詳しく設定する］（文書と counts を自分で選ぶ）。渡さないときは total（24／48）を 12 の種類に等分し、文書は自動で選ぶ */
+export interface GenerateInput { name: string; total?: 24 | 48; docIds?: string[]; counts?: Partial<Record<QuestionCategory, number>> }
+export interface CsvImportInput { path: string }
 export interface CustomPipelineInput extends CustomPipelineSettings { name: string; baseId: string }
 export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean }
 

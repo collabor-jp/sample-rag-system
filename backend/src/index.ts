@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { AppError } from './errors.js';
 import { ensureDefaultSource } from './ingest.js';
 import { recoverOnStartup } from './jobs.js';
+import { ensureDefaultQuestionSet } from './questionSets.js';
 import { MSG } from './messages.js';
 import { routes } from './routes.js';
 import { heartbeat } from './vector.js';
@@ -54,6 +55,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 ensureDefaultSource();
+ensureDefaultQuestionSet();
 recoverOnStartup();
 app.listen(CONFIG.port, '127.0.0.1', async () => {
   console.log(`バックエンド：http://127.0.0.1:${CONFIG.port}（AI：${CONFIG.aiProvider}）`);

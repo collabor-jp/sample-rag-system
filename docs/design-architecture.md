@@ -46,7 +46,8 @@ flowchart LR
 | 処理の実行 | `backend/src/jobs.ts` | 処理の受付（待ち）・1 件ずつの実行・進み具合の記録・失敗の記録と取り消し・再起動のときの中断の記録 | 業務ルールの判定 |
 | パイプライン | `backend/src/pipelines/*.ts` | 15 のパイプラインの定義（段階の手法・前提・必要なコレクション）と、検索・回答の処理。`index.ts` に定義の表、手法ごとに 1 ファイル | データベースを直接書き換える（蓄積は `ingest.ts` を通す） |
 | 蓄積 | `backend/src/ingest.ts` | 文書をコレクションに入れる・消す（分割・見出しのパス・施行日・親子・木・表現・表・グラフ） | 業務ルールの判定 |
-| 評価 | `backend/src/eval.ts` | 評価の質問セットの読み込み、48 問の回答・採点・指標の計算 | 検索・回答の中身を変える（パイプラインをそのまま呼ぶ） |
+| 評価 | `backend/src/eval.ts` | 評価に使う質問セットの質問の読み込み、その質問すべての回答・採点・指標の計算 | 検索・回答の中身を変える（パイプラインをそのまま呼ぶ） |
+| 評価の質問セット | `backend/src/questionSets.ts` | CSV の取り込みと検査、既定の質問セット（FR-37）、根拠の照合と要確認（BR-33）、根拠の前後、質問の作成の処理（文書を選ぶ・下書き・K 未記載の確認）、下書きの直し・確定・新しい版・削除（BR-31） | 検索・回答のパイプラインに質問セットを渡す（BR-12） |
 | 文書の変換 | `backend/src/convert/*.ts` | 文書の読み込みと Markdown 変換（txt・docx・xlsx・pptx・pdf）、Excel の表の取り出し | 業務ルールの判定、データベースを直接書き換える |
 | AI の呼び出し | `backend/src/ai.ts` | 埋め込みと LLM の呼び出し（OpenAI／テスト用の `fake`）、トークン数と呼び出し回数の数え上げ、接続の確認 | 回答の指示（プロンプト）の中身を決める（各パイプラインが持つ） |
 | ベクトル | `backend/src/vector.ts` | Chroma の接続（`CHROMA_URL`）、コレクションの作成・追加・削除・検索 | 本文を持つ |
@@ -116,14 +117,24 @@ sequenceDiagram
 
 ### 評価の処理（FR-31）
 
-1. ［このパイプラインを評価する］で、処理「評価」（全体 48）を受け付ける。`eval_runs` に実行を「実行中」で作る（`runId` = 最大値 + 1、そのときの文書の組の指紋 `corpusDigest` を記録する）
-2. `golden_set.csv` を読み、1 問ずつ、そのパイプラインとコレクションで質問の処理（上と同じ）を呼ぶ（回答の LLM 1 回〜）
+1. ［このパイプラインを評価する］で、選んだ評価の質問セット（省くと既定のもの）を確かめる：確定していなければ断り（MSG-E59）、根拠を照らして要確認の質問があれば断る（MSG-E60。BR-33）。処理「評価」（全体は質問セットの問題数。処理の `questionSetId` に記録）を受け付ける。始めるときに `eval_runs` に実行を「実行中」で作る（`runId` = 最大値 + 1、そのときの文書の組の指紋 `corpusDigest` と `questionSetId` を記録する）
+2. 質問セットの質問（`questions`）を読み、1 問ずつ、そのパイプラインとコレクションで質問の処理（上と同じ）を呼ぶ（回答の LLM 1 回〜）
 3. 採点の LLM を 1 回呼び、回答が「回答の要点」（`|` で区切った項目）をすべて満たすかを判定し、正答／誤答と採点の理由を得る。K（未記載）は「情報がありません」と答えたら正答【推測：画面イメージの「LLM が採点する正答率」と質問セットの列から推測】
-4. 忠実性の LLM を 1 回呼び、回答の主張のうち根拠に書かれているものの割合を得る（ここまでで 1 問あたり約 3 回、48 問で約 140 回）
+4. 忠実性の LLM を 1 回呼び、回答の主張のうち根拠に書かれているものの割合を得る（ここまでで 1 問あたり約 3 回、golden_set の 48 問で約 140 回）
 5. 根拠の取得率と根拠の順位を計算する（LLM を使わない）。重なりは、同じ文書のチャンクで、正解の根拠の抜き出し文を空白を除いて含むもの【推測：「正解の根拠」の形 `corpus/文書#抜き出し文` から推測】
-6. 1 問ごとに `eval_results` に記録し、進み具合を +1。48 問が終わったら集計を `eval_runs` に書いて完了にする。途中で失敗したら、その実行を「失敗」にして、集計には使わない（記録は消さない。BR-05）
+6. 1 問ごとに `eval_results` に記録し、進み具合を +1。すべての質問が終わったら集計を `eval_runs` に書いて完了にする。途中で失敗したら、その実行を「失敗」にして、集計には使わない（記録は消さない。BR-05）
 
 - 評価の処理は、評価の質問セットの答えを、検索と回答の処理に渡さない（質問の文だけを渡す。BR-12）
+- 比べる（前提との差・パイプラインの評価・評価項目毎の結果）のは、選んだ質問セットで、今の文書の組（`corpusDigest`）で評価した実行どうし（BR-32）
+
+### 質問の作成の処理（FR-38。B-057）
+
+1. ［作成を受け付ける］で、名前と問題数（24／48。［詳しく設定する］では文書と種類ごとの問題数）を確かめ、処理「質問の作成」（全体は LLM の呼び出しの数：文書を選ぶ 1 ＋ 種類の数 ＋ K 未記載の問題数）を受け付ける。入力は処理の `questionParamsJson` に記録する
+2. 文書を選ぶ（自動のときだけ。LLM 1 回）：既定の読み込み元「corpus」以外の登録した文書の、ID と見出し（8 つまで）の一覧を渡し、質問の種類ごとに 1 問あたり 1〜2 本（I・J・L は 2 本）の文書を選ばせる。一覧にない ID は捨て、足りない分は順に割り当てる
+3. 下書きを作る（質問の種類ごとに LLM 1 回）：その種類に選んだ文書の本文（今のファイルを Markdown 変換したもの。1 本 8,000 字まで）を渡し、質問・回答の要点・正解の根拠（抜き出し文は本文から写す）を JSON で返させる。選んだ文書にない根拠は捨てる。質問 ID は種類の記号＋番号（A1・A2…）
+4. K 未記載の確認（K の質問ごとに LLM 1 回。BR-33）：登録した文書の段落から、質問と 2 文字の重なりが多いものを 5 つ選び、答えが書かれているかを判定させる。答えがありそうなら `kCheckJson` を found にする（要確認）。K の質問を足したとき・文を変えたときも、同じように確かめる
+5. 下書きの質問セット（状態「下書き」、使った文書・自動で選んだか）を 1 つのトランザクションで入れる。途中で失敗したら何も入れない
+- 処理のログには、件数と質問セットの名前だけを書き、質問・回答・根拠の本文は書かない（`docs/security.md`「個人情報」）
 
 ### 更新処理の約束
 
@@ -136,14 +147,14 @@ sequenceDiagram
 
 ### 処理のログ
 
-- 処理（`jobs.ts`）は、受付から終わりまでの記録を `job_logs` に 1 行ずつ書く（FR-73）。書くのは `jobs.ts`（受付・開始・完了・失敗）と、処理の中の段階（`ingest.ts`・`eval.ts`。`JobCtx.log` を通す）
+- 処理（`jobs.ts`）は、受付から終わりまでの記録を `job_logs` に 1 行ずつ書く（FR-73）。書くのは `jobs.ts`（受付・開始・完了・失敗）と、処理の中の段階（`ingest.ts`・`eval.ts`・`questionSets.ts`。`JobCtx.log` を通す）
 - 出す行：受付（API のメソッドとパス）・開始／投入は対象の文書の数、文書ごとの変換、文書 × コレクションごとの分割と保存の件数／作成・再計算は登録した文書の数、文書ごとの分割の件数、埋め込みと保存の件数（登録した文書が 0 件なら、その旨）／評価は質問の番号ごとの応答時間・LLM の呼び出し回数・根拠の件数・正誤／完了は件数（チャンク）・かかった秒数・埋め込みと LLM の呼び出し回数（チャンク 0 件は WARN）／失敗は MSG の文、もとのエラーの種類と文、スタックトレース（先頭 20 行）、取り消したこと
 - 入れないもの：質問・回答・根拠の抜粋・チャンクの本文（AC-66）。API キーは、`.env` のキーの値と `sk-` で始まる文字列を、書く前に伏せ字（`sk-****`）にする（外部の AI のエラーの文は、キーの一部を含むことがあるため。BR-16）
 - バックエンドの標準出力（`console`）は今のまま（番号・種類・件数・時間・エラーの種類だけ）。ログの行は消さない（評価の記録と同じく、失敗の原因を後から確かめるため）
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 943〜983 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1176〜1216 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -224,7 +235,7 @@ sequenceDiagram
 | 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
 | 4 | `POST /api/documents/ingest` | 未登録・利用中（要再登録）の文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
 | 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした「フォルダー名/ファイル名」） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
-| 5a | `GET /api/fs` | 追加のダイアログで PC のフォルダーをたどる（B-056。`BROWSE_ROOT` の下だけ） | `?path=`（省くと `BROWSE_ROOT`） | 200 `FsListView` | 400（MSG-E56） |
+| 5a | `GET /api/fs` | 追加のダイアログで PC のフォルダーをたどる（B-056。`BROWSE_ROOT` の下だけ）。`kind=csv` のときは CSV だけを返す（FR-36） | `?path=&kind=csv`（path を省くと `BROWSE_ROOT`） | 200 `FsListView` | 400（MSG-E56） |
 | 5b | `POST /api/sources` | 読み込み元を追加する（FR-06・FR-07） | `{ "kind": "folder", "path": "/Users/…/01_規程" }`（`folder`／`file`） | 201 `DocumentSourceView` | 400（MSG-E02・E56）・403・422（MSG-E53〜E55） |
 | 5c | `POST /api/sources/:sourceId/ingest` | その読み込み元の下の未登録・利用中（要再登録）の文書の投入を受け付ける（FR-02） | — | 202 `JobAccepted` | 404・422（MSG-E11・E12） |
 | 5d | `DELETE /api/sources/:sourceId` | 読み込み元を解除し、その下の文書のチャンクをすべてのコレクションから消す（FR-08） | — | 200 `{ removedDocs: number }` | 403・404・422（MSG-E07） |
@@ -235,9 +246,21 @@ sequenceDiagram
 | 8c | `PUT /api/settings/keys` | API キーを `.env` に書く（FR-97。値は返さない） | `{ "anthropic": "sk-ant-…" }` か `{ "openai": "sk-…" }`（どちらか・両方） | 200 `SettingsView` | 400（MSG-E02・E52）・403（MSG-E51）・422（MSG-E50） |
 | 8d | `PUT /api/settings/embedding-model` | 埋め込みのモデルを切り替えて `.env` に書く（FR-98） | `{ "embeddingModel": "text-embedding-3-large" }` | 200 `SettingsView` | 400・403・422（MSG-E50） |
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
-| 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果） | `?collectionId=` | 200 `EvaluationView` | 404・422 |
-| 11 | `POST /api/pipelines/:pipelineId/evaluations` | 評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422 |
-| 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの評価項目毎の結果 | `?keys=flat_500:flat_500,parent_child:pc_child`（1〜6 個。省くと既定の選択） | 200 `ComparisonView` | 400（MSG-E25）・404 |
+| 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果。指標と比較は選んだ質問セット・今の文書の組の実行） | `?collectionId=&questionSetId=` | 200 `EvaluationView` | 404・422 |
+| 11 | `POST /api/pipelines/:pipelineId/evaluations` | 選んだ評価の質問セット（省くと既定のもの）で評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422（MSG-E59・E60） |
+| 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの評価項目毎の結果（選んだ質問セット・今の文書の組の実行だけ。BR-32） | `?keys=flat_500:flat_500,parent_child:pc_child&questionSetId=1`（keys は 1〜6 個。省くと既定の選択。質問セットは確定したもの。省くと既定のもの） | 200 `ComparisonView` | 400（MSG-E25）・404 |
+| 12a | `GET /api/question-sets` | 評価の質問セットの一覧・件数・評価で選べるもの（FR-35） | — | 200 `QuestionSetListView` | — |
+| 12b | `POST /api/question-sets/import` | CSV を確定した質問セットとして取り込む（FR-36） | `{ "path": "/Users/…/golden_set.csv" }`（`BROWSE_ROOT` の下の .csv） | 201 `QuestionSetDetailView` | 400（MSG-E02・E56）・403・422（MSG-E61） |
+| 12c | `POST /api/question-sets/generate` | 質問の作成を受け付ける（FR-38） | `GenerateInput` | 202 `JobAccepted` | 400（MSG-E48・E65）・403・404・409（MSG-E66） |
+| 12d | `GET /api/question-sets/:id` | 質問セットの明細（FR-39） | — | 200 `QuestionSetDetailView` | 404 |
+| 12e | `DELETE /api/question-sets/:id` | 評価に使っていない質問セットを削除する | — | 204 | 403・404・422（MSG-E58・E62） |
+| 12f | `POST /api/question-sets/:id/versions` | 確定した質問セットを写して、版を 1 つ上げた下書きを作る（BR-31） | — | 201 `QuestionSetDetailView` | 403・404・422（MSG-E57） |
+| 12g | `POST /api/question-sets/:id/confirm` | 下書きを確定する（要確認がないときだけ。BR-33） | — | 200 `QuestionSetDetailView` | 403・404・422（MSG-E57・E60・E64） |
+| 12h | `POST /api/question-sets/:id/questions` | 下書きに質問を足す（K 未記載は全文書を検索する。LLM 1 回） | `QuestionInput` | 201 `QuestionSetDetailView` | 400（MSG-E64）・403・404・422（MSG-E57・E63） |
+| 12i | `PUT /api/question-sets/:id/questions/:questionId` | 下書きの質問を直す（K 未記載の文を変えたら検索し直す） | `QuestionInput` | 200 `QuestionSetDetailView` | 400（MSG-E64）・403・404・422（MSG-E57・E63） |
+| 12j | `DELETE /api/question-sets/:id/questions/:questionId` | 下書きの質問を消す | — | 200 `QuestionSetDetailView` | 403・404・422（MSG-E57） |
+| 12k | `POST /api/question-sets/:id/questions/:questionId/k-confirm` | K 未記載の要確認を、担当が「書かれていない」と確かめたものにする | — | 200 `QuestionSetDetailView` | 403・404・422（MSG-E57） |
+| 12l | `GET /api/question-sets/:id/questions/:questionId/context` | 正解の根拠（`evidence=0` などの番号）か、K の答えがありそうな箇所（`evidence=k`）の前後を、文書の今の中身から返す | `?evidence=0` | 200 `ContextView` | 404 |
 | 13 | `GET /api/jobs` | 処理の一覧 | `?kind=評価&pipelineId=` | 200 `JobView[]` | 400・404 |
 | 13b | `GET /api/jobs/:jobId/logs` | 処理のログ（FR-73） | `?after=12`（この番号より後の行だけ。省くと最初から） | 200 `JobLogView[]` | 400・404 |
 | 14 | `GET /api/collections` | コレクションの一覧・文書ストアの件数・埋め込みの設定 | — | 200 `CollectionListView` | — |

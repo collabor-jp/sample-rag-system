@@ -14,7 +14,7 @@ export const LLM_MODELS: LlmModel[] = ['claude-haiku-5-5', 'claude-sonnet-5-5', 
 export const DEFAULT_LLM_MODEL: LlmModel = 'claude-haiku-5-5';
 
 export type Task = 'answer' | 'grade' | 'faith' | 'rerank' | 'route_table' | 'sql' | 'route_graph' | 'route_type'
-  | 'represent' | 'summarize' | 'extract' | 'ping';
+  | 'represent' | 'summarize' | 'extract' | 'ping' | 'qplan' | 'qgen' | 'kcheck';
 
 export class Meter {
   calls = 0;
@@ -115,7 +115,7 @@ function describeAnthropicError(e: unknown): string {
 
 // 判定・採点・再ランキングは考える量を減らして速く安くする。回答・要約・抜き出しは medium
 const EFFORT: Record<Task, 'low' | 'medium'> = {
-  answer: 'medium', represent: 'medium', summarize: 'medium', extract: 'medium',
+  answer: 'medium', represent: 'medium', summarize: 'medium', extract: 'medium', qgen: 'medium', qplan: 'low', kcheck: 'low',
   grade: 'low', faith: 'low', rerank: 'low', route_table: 'low', sql: 'low', route_graph: 'low', route_type: 'low', ping: 'low',
 };
 
@@ -265,5 +265,52 @@ function fakeComplete(task: Task, user: string): string {
     }
     case 'ping':
       return 'OK';
+    case 'qplan': return fakePlan(user);
+    case 'qgen': return fakeGenerate(user);
+    case 'kcheck': {
+      // 「私用」を含む K の質問だけ、最初の段落に答えがありそうと判定する（AC-102 を確かめるため）
+      const first = (user.split('\n# 段落\n')[1] ?? '').match(/^\[1\] (\S+)\n([^\n]+)/);
+      return JSON.stringify(/私用/.test(section(user, '質問')) && first ? { found: true, index: 1, text: first[2].slice(0, 60) } : { found: false });
+    }
   }
+}
+
+/** 文書の題名と見出しの一覧から、質問の種類ごとに文書を順に割り当てる（I・J・L は 2 本） */
+function fakePlan(user: string): string {
+  const docs = (section(user, '文書').match(/^- [^：\n]+/gm) ?? []).map((l) => l.slice(2));
+  const counts = section(user, '問題数').split('\n').map((l) => l.match(/^(.+)：(\d+)$/)).filter((m): m is RegExpMatchArray => !!m);
+  let k = 0;
+  const plan: Record<string, string[][]> = {};
+  for (const [, cat, n] of counts) {
+    plan[cat] = Array.from({ length: Number(n) }, () => {
+      const two = /^[IJL]/.test(cat) && docs.length > 1;
+      const pick = two ? [docs[k % docs.length], docs[(k + 1) % docs.length]] : [docs[k % docs.length]];
+      k += pick.length;
+      return pick;
+    });
+  }
+  return JSON.stringify({ plan });
+}
+
+/** 渡した文書の本文の行を、そのまま正解の根拠の抜き出し文にする（照合が通るように） */
+function fakeGenerate(user: string): string {
+  const cat = section(user, '質問の種類');
+  const n = Number(section(user, '問題数')) || 1;
+  const docs = user.split('\n<<<文書 ').slice(1).map((b) => {
+    const id = b.slice(0, b.indexOf('>>>'));
+    const all = b.slice(b.indexOf('\n') + 1).split('\n').map((l) => l.trim());
+    const text = all.filter((l) => l.length >= 12 && !/^[#|>-]/.test(l));
+    // 表しかない文書（Excel など）は、表の行をそのまま使う
+    return { id, lines: text.length ? text : all.filter((l) => /^\|.*\|$/.test(l) && !/^\|[\s|:-]+\|$/.test(l)) };
+  });
+  const questions = Array.from({ length: n }, (_, i) => {
+    if (cat.startsWith('K')) {
+      return { question: i % 2 === 0 ? '借りた備品を、私用に使ってもよいですか。' : '借りた備品を、海外の取引先に貸してもよいですか。', points: ['情報がありません'], evidence: [], note: '' };
+    }
+    const use = /^[IJL]/.test(cat) && docs.length > 1 ? docs : [docs[i % Math.max(1, docs.length)]].filter(Boolean);
+    const ev = use.map((d) => ({ docId: d.id, quote: (d.lines[i % Math.max(1, d.lines.length)] ?? '').slice(0, 40) })).filter((e) => e.quote);
+    const head = ev[0]?.quote.slice(0, 15) ?? '';
+    return { question: `「${head}」について、どう決まっていますか。`, points: ev.length ? [ev[0].quote.slice(0, 8)] : ['（要点）'], evidence: ev, note: '' };
+  });
+  return JSON.stringify({ questions });
 }

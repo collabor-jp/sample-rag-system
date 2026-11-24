@@ -12,7 +12,7 @@ import { StoreScreen } from './screens/StoreScreen';
 import { CollectionScreen } from './screens/CollectionScreen';
 import { SettingsScreen, type ConnInfo } from './screens/SettingsScreen';
 
-const INITIAL_NAV: Nav = { detail: null, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null };
+const INITIAL_NAV: Nav = { detail: null, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null, questionSetId: null, questionSetOpen: null };
 
 /** 処理が完了・失敗したときのフッターの文（MSG-11・22・31・32、失敗は処理のエラー） */
 async function doneMessage(j: JobView): Promise<Message> {
@@ -23,6 +23,7 @@ async function doneMessage(j: JobView): Promise<Message> {
   }
   if (j.kind === '作成') return { kind: 'ok', text: `コレクション「${j.collectionId ?? j.target}」の作成が完了しました。` };
   if (j.kind === '再計算') return { kind: 'ok', text: `コレクション「${j.collectionId ?? j.target}」の再計算が完了しました。` };
+  if (j.kind === '質問の作成') return { kind: 'ok', text: `質問の作成が完了しました。「${j.target}」の下書きを確かめて、［確定する］を押してください。` };
   try {
     const ev = await api.get<EvaluationView>(`/api/pipelines/${encodeURIComponent(j.pipelineId ?? '')}/evaluation${qs({ collectionId: j.collectionId })}`);
     const run = ev.runs[0];

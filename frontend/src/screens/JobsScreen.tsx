@@ -27,7 +27,7 @@ export function JobsScreen({ ctx }: { ctx: Ctx }) {
           <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>処理の一覧（<span data-testid="jobs-count">{jobs.length}</span> 件）</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="jk">種類</label>
             <select id="jk" className="field" style={{ minHeight: 40, minWidth: 140 }} value={jobKind} onChange={(e) => ctx.setNav({ jobKind: e.target.value })} data-testid="job-kind-filter">
-              {[['', 'すべて'], ['投入', '投入'], ['作成', '作成'], ['再計算', '再計算'], ['評価', '評価']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {[['', 'すべて'], ['投入', '投入'], ['作成', '作成'], ['再計算', '再計算'], ['評価', '評価'], ['質問の作成', '質問の作成']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select></div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="jm">パイプライン</label>
             <select id="jm" className="field" style={{ minHeight: 40, minWidth: 220 }} value={jobPipeline} onChange={(e) => ctx.setNav({ jobPipeline: e.target.value })} data-testid="job-pipeline-filter">

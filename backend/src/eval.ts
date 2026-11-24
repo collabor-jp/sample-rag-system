@@ -1,67 +1,29 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import { parse } from 'csv-parse/sync';
 import type { JobLogLevel, QuestionCategory, SourceView } from '../../shared/types.js';
 import { complete, getLlmModel, parseJson } from './ai.js';
-import path from 'node:path';
-import { ROOT } from './config.js';
 import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, JobError } from './errors.js';
 import { ingestedDocs } from './ingest.js';
 import type { Source } from './pipelines/common.js';
 import { type PipelineDef, runAsk } from './pipelines/index.js';
+import { CATEGORIES, parseEvidence } from './questionSets.js';
 
-// 評価の質問セット（data/eval/golden_set.csv）を読むのは、このファイルだけ（BR-12）
-
-export const CATEGORIES: QuestionCategory[] = ['A 手順', 'B 条件・例外', 'C 版・時点', 'D 広さの違い', 'E 言い換え', 'F 表の読み取り',
-  'G 番号・名前', 'H 表の条件検索', 'I 横断のまとめ', 'J 関係', 'K 未記載', 'L 食い違い'];
+// 評価の質問セットの答え（正解の根拠・回答の要点）を読むのは、このファイルと questionSets.ts だけ（BR-12）
+export { CATEGORIES, EVAL_PATH, evalFileName } from './questionSets.js';
 
 export interface Question { id: string; category: QuestionCategory; isBasic: boolean; question: string; evidence: { docId: string; quote: string }[]; points: string[] }
 
-/** 評価の質問セットのパス（環境変数 EVAL_PATH。既定は data/eval/golden_set.csv） */
-export const EVAL_PATH = path.resolve(process.env.EVAL_PATH ?? path.join(ROOT, 'data/eval/golden_set.csv'));
-export const evalFileName = () => `eval/${path.basename(EVAL_PATH)}`;
-
-const HEADER = ['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問', '正解の根拠', '回答の要点', '備考'];
-
-/** 読み込みと検査（形式 → 値の型 → 主キーの重複 → 件数）。問題はまとめて返す */
-export function loadQuestions(): Question[] {
-  let rows: Record<string, string>[];
-  try {
-    rows = parse(fs.readFileSync(EVAL_PATH, 'utf8'), { bom: true, columns: true, skip_empty_lines: true }) as Record<string, string>[];
-  } catch (e) {
-    throw new JobError(`評価の質問セットを読めませんでした（${(e as Error).message}）。`);
-  }
-  const problems: string[] = [];
-  const cols = rows.length ? Object.keys(rows[0]) : [];
-  for (const h of HEADER) if (!cols.includes(h)) problems.push(`列「${h}」がありません`);
-  const seen = new Set<string>();
-  const qs: Question[] = [];
-  rows.forEach((r, i) => {
-    const line = i + 2;
-    const cat = r['質問の種類'] as QuestionCategory;
-    if (!CATEGORIES.includes(cat)) problems.push(`${line} 行目：質問の種類「${r['質問の種類']}」が 12 の種類にありません`);
-    if (!['はい', 'いいえ'].includes(r['基礎の単元で答えられるか'])) problems.push(`${line} 行目：基礎の単元で答えられるかが「はい」「いいえ」ではありません`);
-    if (seen.has(r['質問ID'])) problems.push(`${line} 行目：質問ID「${r['質問ID']}」が重複しています`);
-    seen.add(r['質問ID']);
-    qs.push({
-      id: r['質問ID'], category: cat, isBasic: r['基礎の単元で答えられるか'] === 'はい', question: r['質問'],
-      evidence: (r['正解の根拠'] ?? '').split('|').map((x) => x.trim()).filter(Boolean).map((x) => {
-        const k = x.indexOf('#');
-        return { docId: k >= 0 ? x.slice(0, k).trim() : x, quote: k >= 0 ? x.slice(k + 1).trim() : '' };
-      }),
-      points: (r['回答の要点'] ?? '').split('|').map((x) => x.trim()).filter(Boolean),
-    });
-  });
-  if (qs.length !== 48) problems.push(`質問の数が ${qs.length} 問です（48 問が必要）`);
-  for (const c of CATEGORIES) {
-    const n = qs.filter((q) => q.category === c).length;
-    if (n !== 4) problems.push(`質問の種類「${c}」が ${n} 問です（4 問が必要）`);
-  }
-  if (problems.length) throw new JobError(`評価の質問セットに問題があります：${problems.join('／')}`);
-  return qs;
+/** 評価に使う質問セットの質問（確定したもの。受け付けるときに確かめ済み） */
+export function loadQuestions(questionSetId: number): Question[] {
+  const qs = D.questionsOf(questionSetId);
+  if (!qs.length) throw new JobError('評価の質問セットに質問がありません。');
+  return qs.map((q) => ({
+    id: q.questionId, category: q.category, isBasic: q.isBasic, question: q.question,
+    evidence: JSON.parse(q.evidenceJson) as { docId: string; quote: string }[], points: JSON.parse(q.pointsJson) as string[],
+  }));
 }
+export { parseEvidence };
 
 export function corpusDigest(): string {
   const s = ingestedDocs().map((d) => `${d.docId}:${d.sha256}`).sort().join('\n');
@@ -85,10 +47,10 @@ export function overlap(q: Question, sources: Source[]): { recall: number | null
 }
 
 /** 評価の処理（FR-31）。1 問ごとに回答・採点・忠実性を記録する */
-export async function runEvaluation(jobId: number, p: PipelineDef, collectionId: string, onProgress: (done: number, total: number) => void,
+export async function runEvaluation(jobId: number, p: PipelineDef, collectionId: string, questionSetId: number, onProgress: (done: number, total: number) => void,
   log: (text: string, level?: JobLogLevel) => void): Promise<number> {
-  const qs = loadQuestions();
-  const runId = D.insertRun({ pipelineId: p.id, collectionId, jobId, corpusDigest: corpusDigest(), llmModel: getLlmModel() });
+  const qs = loadQuestions(questionSetId);
+  const runId = D.insertRun({ pipelineId: p.id, collectionId, jobId, corpusDigest: corpusDigest(), llmModel: getLlmModel(), questionSetId });
   // 質問・回答・根拠の本文はログに書かず、質問の番号だけを書く（AC-66）
   log(`評価の質問セット ${qs.length} 問・LLM のモデル ${getLlmModel()}・評価の実行 ${runId}`);
   const res: { correct: boolean; isBasic: boolean; recall: number | null; rr: number | null; faith: number; lat: number; calls: number; tok: number }[] = [];
@@ -166,13 +128,4 @@ export async function runEvaluation(jobId: number, p: PipelineDef, collectionId:
     avgTokens: Math.round(avg(res.map((r) => r.tok))),
   });
   return runId;
-}
-
-/** 画面に出す質問の文（評価の結果の表・データ管理の表示用。答えの列は返さない） */
-export function questionList(): { id: string; category: QuestionCategory; isBasic: boolean; question: string }[] {
-  try {
-    return loadQuestions().map((q) => ({ id: q.id, category: q.category, isBasic: q.isBasic, question: q.question }));
-  } catch {
-    return [];
-  }
 }
