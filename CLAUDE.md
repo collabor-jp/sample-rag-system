@@ -58,7 +58,7 @@ equipment_inventory_rag/
 ├── docs/        # 要件定義・設計・バックログ・質疑の記録 → 内訳は「要件定義書・設計書」
 ├── e2e/         # Playwright のテスト
 ├── frontend/    # React + TypeScript
-├── prototype/   # 企画書・素案メモ・画面イメージ（UI/Main.dc.html）。変えない
+├── prototype/   # 企画書・素案メモ・画面イメージ（UI/Main.dc.html）。変えない（UI/ だけは見た目を変えるときに直す。4 章「画面イメージとキャンバスの同期」）
 └── shared/      # フロントエンドとバックエンドの共通の型
 ```
 
@@ -109,6 +109,14 @@ equipment_inventory_rag/
 - 初版（1→10）を作っている間は、PRD の範囲外のアイデアや後回しにする改善を見つけても作らず、docs/backlog.md の「機能の拡張」に項目として足すだけにする
 - 初版の後（10→100）は、docs/PRD.md や設計のドキュメントをいきなり直さない。変えたいことは、まず docs/backlog.md に項目として起票し、その項目に着手したときにドキュメントを直す
 - 画面の見た目を変えるときは、先に prototype/UI/Main.dc.html と docs/design-features.md を直してから実装する。色・文字・余白の値は prototype/UI/Main.dc.html の `<style>` だけを直す
+
+## 画面イメージとキャンバスの同期
+
+- 画面イメージは、claude.ai のキャンバス（Design の Artifact。URL はスキル canvas-sync に書く）と、`prototype/UI/`（`Main.dc.html`・`canvas.json`）の 2 か所にある。自動では同期しない
+- 正は `prototype/UI/`（Git で差分と履歴を残せるため）。キャンバスは見た目を試す場所とし、試した結果は `prototype/UI/` に取り込んで初めて正になる
+- `prototype/` のうち直してよいのは `UI/` だけで、見た目を変えるときに限る。企画書・素案メモは変えない
+- 写す手順はスキル `/canvas-sync pull`（キャンバス → プロジェクト）・`/canvas-sync push`（プロジェクト → キャンバス）。手順の正本は `.claude/skills/canvas-sync/SKILL.md`
+- `frontend/` だけを直して見た目を変えない（React から `.dc.html` への変換はないため）。キャンバスと `prototype/UI/` の両方を同時に直さない（手でマージすることになるため）
 
 ## 禁止事項
 
