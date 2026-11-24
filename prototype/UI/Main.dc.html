@@ -831,12 +831,12 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-if value="{{isJobs}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 20px">
 <div class="card tblbox">
-<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+<div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
 <h3 style="margin: 0 auto 0 0; font-size: 15px">処理の一覧（{{jobCount}} 件）</h3>
-<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="jk">種類</label>
-<select id="jk" class="field" style="min-height: 40px; min-width: 140px" value="{{jobKind}}" onChange="{{onJobKind}}"><sc-for list="{{jobKindOptions}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
-<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="jm">パイプライン</label>
-<select id="jm" class="field" style="min-height: 40px; min-width: 220px" value="{{jobMethod}}" onChange="{{onJobMethod}}"><sc-for list="{{jobMethodOptions}}" as="o" hint-placeholder-count="10"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
+<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="jk">種類</label>
+<select id="jk" class="field" style="height: 46px; padding-top: 0; padding-bottom: 0; min-width: 140px" value="{{jobKind}}" onChange="{{onJobKind}}"><sc-for list="{{jobKindOptions}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
+<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="jm">パイプライン</label>
+<select id="jm" class="field" style="height: 46px; padding-top: 0; padding-bottom: 0; min-width: 220px" value="{{jobMethod}}" onChange="{{onJobMethod}}"><sc-for list="{{jobMethodOptions}}" as="o" hint-placeholder-count="10"><option value="{{o.v}}">{{o.label}}</option></sc-for></select></div>
 </div>
 <table class="tbl">
 <thead><tr><th>受付日時</th><th>種類</th><th>対象</th><th>状態</th><th>進み具合</th><th>開始</th><th>終了</th><th>エラー</th></tr></thead>
