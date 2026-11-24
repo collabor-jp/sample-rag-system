@@ -282,7 +282,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <td><span class="{{c.readyCls}}">{{c.readyLabel}}</span></td>
 <td class="mono" style="color: #5E554A; white-space: nowrap">{{c.emb}}</td>
 <td class="mono">{{c.at}}</td>
-<td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">中身を見る</button></sc-if><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}">{{c.btnLabel}}</button></td>
+<td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">データ参照</button></sc-if><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}">{{c.btnLabel}}</button></td>
 </tr>
 </sc-for>
 </tbody>

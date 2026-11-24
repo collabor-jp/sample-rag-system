@@ -651,7 +651,7 @@ test('AC-57 4 つのストアと、その下のテーブル・コレクション
   await expect(page.getByTestId('store-name')).toBeInViewport();
   await expect(page.getByTestId('store-table').locator('th').first()).toBeInViewport();
   await expect(page.getByTestId('store-tab-SQLite3')).toBeInViewport();
-  // コレクションの一覧の［中身を見る］から開く
+  // コレクションの一覧の［データ参照］から開く
   await tab(page, 'coll');
   await page.getByTestId('coll-view-md_500').click();
   await expect(page.getByTestId('tab-db')).toHaveClass(/tab-on/);

@@ -8,7 +8,7 @@ export function StoreScreen({ ctx }: { ctx: Ctx }) {
   const [tree, setTree] = useState<StoreTreeView | null>(null);
   const [content, setContent] = useState<StoreContentView | null>(null);
   const sel = ctx.nav.store ?? { store: 'SQLite3', name: 'documents' };
-  // ストアのタブ。開いているもののストアに合わせる（コレクションの［中身を見る］から開いたときも）
+  // ストアのタブ。開いているもののストアに合わせる（コレクションの［データ参照］から開いたときも）
   const [cur, setCur] = useState(sel.store);
   useEffect(() => { setCur(sel.store); }, [sel.store]);
   const pickStore = (store: string) => {

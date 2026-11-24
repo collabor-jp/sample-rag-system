@@ -111,7 +111,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
                     {c.embeddingModel ? `${c.embeddingModel} · ${c.dimensions} 次元` : '—（ベクトルなし）'}</td>
                   <td className="mono">{dt(c.builtAt)}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>中身を見る</button>}
+                    {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>データ参照</button>}
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void rebuild(c.collectionId); }}
                       aria-label={`${c.collectionId} を${made ? '再計算' : '作成'}`} data-testid={`coll-rebuild-${c.collectionId}`}>{made ? '再計算' : '作成'}</button>
                   </td>
