@@ -874,7 +874,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <table class="tbl">
 <thead><tr><sc-for list="{{dbSel.cols}}" as="c" hint-placeholder-count="6"><th class="mono" style="position: sticky; top: 0">{{c}}</th></sc-for></tr></thead>
 <tbody>
-<sc-for list="{{dbSel.data}}" as="r" hint-placeholder-count="5"><tr><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="6"><td class="mono" style="vertical-align: top; max-width: 360px; line-height: 1.6">{{v.v}}</td></sc-for></tr></sc-for>
+<sc-for list="{{dbSel.data}}" as="r" hint-placeholder-count="5"><tr title="{{r.tip}}"><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="6"><td class="mono" style="vertical-align: top; max-width: 360px; line-height: 1.6">{{v.v}}</td></sc-for></tr></sc-for>
 </tbody>
 </table>
 </div>
@@ -2168,17 +2168,19 @@ class Component extends DCLogic {
 
     // ---- db
     var cut = function (t) { return t.length > 200 ? t.slice(0, 200) + '…' : t; };
-    var mk = function (cols, rows) { return { cols: cols, data: rows.map(function (r) { return { cells: r.map(function (v) { return { v: String(v) }; }) }; }) }; };
+    var mk = function (cols, rows, tips) { return { cols: cols, data: rows.map(function (r, i) { return { tip: tips ? tips[i] : '', cells: r.map(function (v) { return { v: String(v) }; }) }; }) }; };
     var tables = {
       sources: function () { return mk(['source_id', 'kind', 'name', 'path', 'added_at'], s.sources.map(function (x, i) { return [i + 1, x.kind === 'folder' ? 'folder' : 'file', x.name, x.path, '2026-10-26 10:00:00']; })); },
       documents: function () { return mk(['doc_id', 'doc_type', 'title', 'sha256', 'status', 'ingested_at'], shownDocs.map(function (d, i) { var x = s.docs[d[0]]; return [d[0], d[1], DOC_NAME[d[0]].replace(/\.[a-z]+$/, ''), hexish(i) + '…', x.status, x.at ? x.at + ':00' : '']; })); },
       nodes: function () {
-        return mk(['node_id', 'index_id', 'doc_id', 'kind', 'text', 'start', 'end', 'heading_path', 'parent_id'], [
+        var rows = [
           ['flat_500-00015', 'flat_500', 'corpus/よくある問い合わせと回答.txt', 'chunk', cut('Q15. ノートPCをなくしてしまいました。A. まず、気づいてから1時間以内に情報システム課に電話してください。'), 3388, 3880, '', ''],
           ['md_500-00412', 'md_500', 'corpus/備品貸出規程（第3版）.docx', 'chunk', cut('[備品貸出規程（第3版） > 第3章 貸出期間 > 第8条（繁忙期の例外）] 1 名古屋物流センターのハンディターミナルとラベルプリンターは、繁忙期（12 月と 3 月）に限り、貸出期間の上限を 3 日とする。'), 5120, 5398, '第3章 貸出期間 > 第8条（繁忙期の例外）', ''],
           ['pc_parent-00120', 'pc_parent', 'corpus/紛失・盗難・破損時の対応要領.docx', 'parent', cut('## 2. すぐにすること ### 2.1 届け出の期限 | 起きたこと | 連絡先 | 期限 | …'), 310, 1488, '2. すぐにすること > 2.1 届け出の期限', ''],
           ['pc_child-00341', 'pc_child', 'corpus/紛失・盗難・破損時の対応要領.docx', 'chunk', cut('[紛失・盗難・破損時の対応要領 > 2. すぐにすること > 2.1 届け出の期限] | 情報機器の紛失・盗難 | 情報システム課（電話） | 気づいてから 1 時間以内 |'), 402, 598, '2. すぐにすること > 2.1 届け出の期限', 'pc_parent-00120']
-        ]);
+        ];
+        // 行のツールチップは、text を 200 字で切らずに出す
+        return mk(['node_id', 'index_id', 'doc_id', 'kind', 'text', 'start', 'end', 'heading_path', 'parent_id'], rows, rows.map(function (r) { return r[4]; }));
       },
       indexes: function () { return mk(['index_id', 'embedding_provider', 'embedding_model', 'dimensions', 'built_at'], VEC_COLLS.filter(function (id) { return self.collMade(id); }).map(function (id) { return [id, 'openai', embOf(id), dimsOf(embOf(id)), s.collAt[id] + ':00']; })); },
       settings: function () { return mk(['key', 'value'], [['active_pipeline', s.active]]); },
@@ -2200,7 +2202,7 @@ class Component extends DCLogic {
     };
     var SIZE = { flat_200: 200, flat_500: 500, flat_1500: 1500, files_500: 500, md_500: 500, pc_child: 200 };
     var chromaRows = function (cid) {
-      var rows = [], n = 0, step = SIZE[cid] - Math.round(SIZE[cid] / 10);
+      var rows = [], tips = [], n = 0, step = SIZE[cid] - Math.round(SIZE[cid] / 10);
       DOCS0.forEach(function (d) {
         if (!s.docs[d[0]].on) return;
         var c = countIn(d, cid);
@@ -2210,12 +2212,14 @@ class Component extends DCLogic {
           if (cid === 'md_500') r.push('');
           if (cid === 'pc_child') r.push('pc_parent-' + ('0000' + (Math.floor(n / 3) + 1)).slice(-5));
           rows.push(r);
+          // 行のツールチップは、同じ ID の nodes の text（チャンクの本文）を切らずに出す
+          tips.push('[' + d[0] + ' のチャンク ' + (i + 1) + ' の本文。nodes の text を切らずに出す（最大 ' + SIZE[cid] + ' 字）]');
         }
       });
       var cols = ['id', 'doc_id', 'doc_type', 'start', 'end'];
       if (cid === 'md_500') cols.push('effective_to');
       if (cid === 'pc_child') cols.push('parent_id');
-      return mk(cols, rows);
+      return mk(cols, rows, tips);
     };
     var fileCorpus = function () { return mk(['文書の ID', '形式', '場所'], shownDocs.map(function (d) { return [d[0], d[1], (DOC_DIR[d[0]] === 'corpus' ? CORPUS_PATH : BASE + '/' + DOC_DIR[d[0]]) + '/' + DOC_NAME[d[0]]]; })); };
     var fileEval = function () { var rows = []; ORDER.forEach(function (ids, t) { ids.slice().sort().forEach(function (id) { rows.push([id, TYPE_NAMES[t], BASIC.indexOf(id) >= 0 ? 'はい' : 'いいえ', QTEXT[id]]); }); }); return mk(['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問'], rows); };

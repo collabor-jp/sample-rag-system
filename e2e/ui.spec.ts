@@ -668,6 +668,43 @@ test('AC-57 4 つのストアと、その下のテーブル・コレクション
   await expect(page.getByTestId('store-table')).not.toContainText('DO-NOT-LEAK');
 });
 
+test('AC-114 Chroma のコレクションと nodes の表の行のツールチップに、チャンクの本文を切らずに出す', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'db');
+  // SQLite3 › nodes：ツールチップは本文の全文で、表の text の欄（200 字で切る）はその先頭
+  await page.getByTestId('store-item-SQLite3/nodes').click();
+  await expect(page.getByTestId('store-name')).toHaveText('nodes');
+  const cols = await page.getByTestId('store-table').locator('th').allInnerTexts();
+  const ti = cols.indexOf('text');
+  const rows = page.getByTestId('store-row');
+  const n = await rows.count();
+  expect(n).toBeGreaterThan(0);
+  let longCut = 0;
+  for (let i = 0; i < n; i++) {
+    const tip = (await rows.nth(i).getAttribute('title')) ?? '';
+    const cell = await rows.nth(i).locator('td').nth(ti).innerText();
+    expect(tip.length).toBeGreaterThan(0);
+    // innerText は改行・空白をまとめるので、空白をそろえて比べる
+    const sp = (t: string) => t.replace(/\s+/g, ' ').trim();
+    expect(sp(tip).startsWith(sp(cell.replace(/…$/, '')))).toBe(true);
+    if (cell.endsWith('…') && tip.length > 200) longCut++;
+  }
+  expect(longCut).toBeGreaterThan(0);
+  // Chroma › flat_200：どの行にも本文のツールチップが付く（ID ＝ node_id で nodes から引く）
+  await page.getByTestId('store-tab-Chroma').click();
+  await page.getByTestId('store-item-Chroma/flat_200').click();
+  await expect(page.getByTestId('store-name')).toHaveText('flat_200');
+  const crow = page.getByTestId('store-row');
+  const cn = await crow.count();
+  expect(cn).toBeGreaterThan(0);
+  for (let i = 0; i < cn; i++) expect(((await crow.nth(i).getAttribute('title')) ?? '').length).toBeGreaterThan(0);
+  // 他の表の行には出さない
+  await page.getByTestId('store-tab-SQLite3').click();
+  await page.getByTestId('store-item-SQLite3/documents').click();
+  await expect(page.getByTestId('store-name')).toHaveText('documents');
+  expect(await page.getByTestId('store-row').first().getAttribute('title')).toBeNull();
+});
+
 test('タブの説明はタブにマウスを載せたときのツールチップに出し、各画面にタブ名と同じ見出しと説明を出さない', async ({ page }) => {
   await page.goto('/');
   const tabs: [string, string, string][] = [

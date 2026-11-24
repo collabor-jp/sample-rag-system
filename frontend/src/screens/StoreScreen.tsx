@@ -68,7 +68,7 @@ export function StoreScreen({ ctx }: { ctx: Ctx }) {
                 <table className="tbl" data-testid="store-table">
                   <thead><tr>{content.columns.map((c) => <th key={c} className="mono" style={{ position: 'sticky', top: 0 }}>{c}</th>)}</tr></thead>
                   <tbody>
-                    {content.data.map((r, i) => <tr key={i} data-testid="store-row">{r.map((v, j) => <td key={j} className="mono" style={{ verticalAlign: 'top', maxWidth: 360, lineHeight: 1.6 }}>{v}</td>)}</tr>)}
+                    {content.data.map((r, i) => <tr key={i} data-testid="store-row" title={content.rowTexts?.[i] || undefined}>{r.map((v, j) => <td key={j} className="mono" style={{ verticalAlign: 'top', maxWidth: 360, lineHeight: 1.6 }}>{v}</td>)}</tr>)}
                   </tbody>
                 </table>
               </div>
