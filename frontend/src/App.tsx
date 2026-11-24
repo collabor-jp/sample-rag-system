@@ -5,12 +5,13 @@ import { Footer, Header, MismatchBanner, type ConnState, type Message, type Tab 
 import type { Ctx, Nav } from './ctx';
 import { DataScreen } from './screens/DataScreen';
 import { PipelineScreen } from './screens/PipelineScreen';
+import { CustomPipelineScreen } from './screens/CustomPipelineScreen';
 import { CompareScreen } from './screens/CompareScreen';
 import { JobsScreen } from './screens/JobsScreen';
 import { StoreScreen } from './screens/StoreScreen';
 import { CollectionScreen } from './screens/CollectionScreen';
 
-const INITIAL_NAV: Nav = { detail: null, selections: {}, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null };
+const INITIAL_NAV: Nav = { detail: null, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null };
 
 /** 処理が完了・失敗したときのフッターの文（MSG-11・22・31・32、失敗は処理のエラー） */
 async function doneMessage(j: JobView): Promise<Message> {
@@ -92,7 +93,7 @@ export default function App() {
   const setNav = useCallback((patch: Partial<Nav>) => setNavState((n) => ({ ...n, ...patch })), []);
   const goto = useCallback((t: Tab, patch?: Partial<Nav>) => { if (patch) setNav(patch); setTab(t); }, [setNav]);
 
-  const onTab = (t: Tab) => { if (t === 'method') setNav({ view: null }); setTab(t); };
+  const onTab = (t: Tab) => { if (t === 'method' || t === 'custom') setNav({ view: null, detail: null }); setTab(t); };
 
   const onCheck = async () => {
     setEmbConn('確認中…'); setLlmConn('確認中…');
@@ -124,9 +125,10 @@ export default function App() {
       <MismatchBanner status={status} />
       <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         {/* データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール） */}
-        <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' || (tab === 'method' && !nav.view) ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>
+        <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' || ((tab === 'method' || tab === 'custom') && !nav.view) ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>
           {tab === 'data' && <DataScreen ctx={ctx} />}
           {tab === 'method' && <PipelineScreen ctx={ctx} />}
+          {tab === 'custom' && <CustomPipelineScreen ctx={ctx} />}
           {tab === 'compare' && <CompareScreen ctx={ctx} />}
           {tab === 'jobs' && <JobsScreen ctx={ctx} />}
           {tab === 'db' && <StoreScreen ctx={ctx} />}

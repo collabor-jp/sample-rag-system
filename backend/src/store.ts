@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
-  ActivePipelineInput, AskInput, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
+  AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
   CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, Delta, DocumentListView, DocumentView, EvalResultRecord,
   EvalRunRecord, EvaluationView, JobAccepted, JobKind, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
   PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, StatusView, StoreContentView,
@@ -17,8 +17,8 @@ import { deleteDocument, hasVectors, inUseDocs, membersOf, primaryOf, scanCorpus
 import { enqueue, hasActiveJobs } from './jobs.js';
 import { MSG } from './messages.js';
 import {
-  baseKeyOf, compatReason, compOf, defaultCollection, displayName, neededFor, type PipelineDef, pipelineOf, PIPELINES, runAsk,
-  selectableCollections,
+  baseKeyOf, choice, compatReason, customDef, customReason, defaultCollection, displayName, genComp, neededFor, type PipelineDef, pipelineOf,
+  PIPELINES, runAsk, SAMPLE_SETTINGS, selectableCollections, settingsOf,
 } from './pipelines/index.js';
 import * as V from './vector.js';
 
@@ -33,8 +33,8 @@ const isMismatch = (c: CollectionRecord) => hasVectors(c) && !!c.builtAt && (c.e
 const collReady = (c: CollectionRecord | undefined): '準備済み' | '未作成' | 'モデル不一致' => (!c || !c.builtAt ? '未作成' : isMismatch(c) ? 'モデル不一致' : '準備済み');
 const mismatchMsg = (c: CollectionRecord) => MSG.E12(c.collectionId, c.embeddingModel ?? '', CONFIG.embeddingModel);
 
-function readinessOf(p: PipelineDef, collectionId: string): { readiness: Readiness; reason: string | null } {
-  const needed = neededFor(p, collectionId).map((id) => ({ id, c: D.getCollection(id) }));
+function readinessOf(p: PipelineDef): { readiness: Readiness; reason: string | null } {
+  const needed = neededFor(p).map((id) => ({ id, c: D.getCollection(id) }));
   const bad = needed.find((n) => n.c && isMismatch(n.c));
   if (bad?.c) return { readiness: 'モデル不一致', reason: mismatchMsg(bad.c) };
   const missing = needed.filter((n) => collReady(n.c) === '未作成');
@@ -57,26 +57,18 @@ function resolveKey(pipelineId: string, collectionId?: string): { p: PipelineDef
   return { p, cid };
 }
 
-// ===== 使用中のパイプラインと LLM のモデル =====
-function activeKey(): PipelineKey {
-  const [pipelineId, collectionId] = (D.getSetting('active_pipeline') ?? 'flat_500@flat_500').split('@');
-  // 初めて起動したときは flat_500【推測：docs/PRD.md 未決事項】
-  return pipelineOf(pipelineId) ? { pipelineId, collectionId: collectionId ?? '' } : { pipelineId: 'flat_500', collectionId: 'flat_500' };
-}
+// ===== LLM のモデル =====
 const sameKey = (a: PipelineKey, b: PipelineKey) => a.pipelineId === b.pipelineId && a.collectionId === b.collectionId;
 
 const toJobView = (j: JobRecord): JobView => ({ ...j, progressPct: Math.round((j.done / Math.max(1, j.total)) * 100) });
 
 export function statusView(): StatusView {
-  const a = activeKey();
-  const p = pipelineOf(a.pipelineId) as PipelineDef;
   const running = D.jobsWithStatus('実行中')[0];
   const mismatches: MismatchView[] = D.listCollections().filter(isMismatch).map((c) => ({
     collectionId: c.collectionId, recordedModel: c.embeddingModel ?? '', recordedDimensions: c.dimensions ?? 0, message: mismatchMsg(c),
   }));
   return {
     llmModel: getLlmModel(), llmModels: LLM_MODELS,
-    activePipeline: { ...a, name: displayName(p, a.collectionId) },
     embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: EMBEDDING_DIMS,
     mismatches, runningJob: running ? toJobView(running) : null, hasPendingJobs: hasActiveJobs(),
   };
@@ -88,15 +80,6 @@ export function setLlmModel(model: unknown): StatusView {
   return statusView();
 }
 
-export function setActive(input: Partial<ActivePipelineInput>): StatusView {
-  if (typeof input.pipelineId !== 'string') throw badRequest(MSG.E02, ['pipelineId']);
-  const { p, cid } = resolveKey(input.pipelineId, typeof input.collectionId === 'string' ? input.collectionId : undefined);
-  if (sameKey(activeKey(), { pipelineId: p.id, collectionId: cid })) throw ruleViolation(MSG.E26);
-  const r = readinessOf(p, cid);
-  if (r.reason) throw ruleViolation(r.reason);
-  D.setSetting('active_pipeline', `${p.id}@${cid}`);
-  return statusView();
-}
 
 export const connectionCheck = (): Promise<ConnectionCheckResult> => checkConnection();
 
@@ -153,45 +136,153 @@ export function parseKeys(raw: unknown): PipelineKey[] {
   });
 }
 
-function pipelineRow(p: PipelineDef, cid: string): PipelineRowView {
-  const comp = compOf(p, cid);
-  const bk = baseKeyOf(p, cid);
-  const bcomp = bk ? compOf(pipelineOf(bk.pipelineId) as PipelineDef, bk.collectionId) : null;
-  const cell = (k: keyof typeof comp) => ({ value: comp[k], changed: !!bcomp && bcomp[k] !== comp[k] });
-  const r = readinessOf(p, cid);
+const cidOf = (p: PipelineDef) => (p.id === 'router' ? '' : defaultCollection(p));
+
+function pipelineRow(p: PipelineDef): PipelineRowView {
+  const cid = cidOf(p);
+  const comp = p.comp;
+  const b = p.base ? pipelineOf(p.base) : undefined;
+  const cell = (k: keyof typeof comp) => ({ value: comp[k], changed: !!b && b.comp[k] !== comp[k] });
+  const r = readinessOf(p);
   const run = latestRun({ pipelineId: p.id, collectionId: cid });
   return {
-    pipelineId: p.id, collectionId: cid, no: p.no, name: p.name, isActive: sameKey(activeKey(), { pipelineId: p.id, collectionId: cid }),
-    canSelectCollection: !!p.select,
-    collectionOptions: p.select ? selectableCollections().map((c) => {
-      const reason = compatReason(p, c) || (c.builtAt ? '' : '未作成');
-      return { collectionId: c.collectionId, label: reason ? `${c.collectionId}（${reason}）` : c.collectionId, disabled: !!reason, reason: reason || null };
-    }) : [],
+    pipelineId: p.id, collectionId: cid, no: p.no, name: p.name, isCustom: !!p.custom,
+    // コレクションの色は、独自のパイプラインで複製元から変えたときだけ付ける（SC-07）
+    collectionChanged: !!p.custom && !!b && defaultCollection(b) !== cid,
     load: cell('load'), split: cell('split'), index: cell('index'), route: cell('route'),
     filter: cell('filter'), retrieve: cell('retrieve'), rerank: cell('rerank'), context: cell('context'),
     baseId: p.base, readiness: r.readiness, accuracy: run?.accuracy ?? null,
   };
 }
 
-export function pipelineRows(selections: unknown): PipelineRowView[] {
-  const sel = new Map(parseKeys(selections).map((k) => [k.pipelineId, k.collectionId]));
-  return PIPELINES.map((p) => {
-    const { cid } = sel.has(p.id) ? resolveKey(p.id, sel.get(p.id)) : { cid: p.id === 'router' ? '' : defaultCollection(p) };
-    return pipelineRow(p, cid);
-  });
+/** 既定のパイプラインの一覧（FR-11） */
+export function pipelineRows(): PipelineRowView[] {
+  return PIPELINES.map(pipelineRow);
 }
 
-export function pipelineDetail(pipelineId: string, collectionId?: string): PipelineDetailView {
-  const { p, cid } = resolveKey(pipelineId, collectionId);
-  const row = pipelineRow(p, cid);
-  const chain: string[] = [];
-  for (let b = p.base ? pipelineOf(p.base) : undefined; b; b = b.base ? pipelineOf(b.base) : undefined) chain.unshift(b.id);
-  const needed: NeededCollectionView[] = p.id === 'router' ? [] : neededFor(p, cid).map((id) => {
+/** 独自のパイプラインの一覧（FR-15。作った順） */
+export function customRows(): PipelineRowView[] {
+  return D.listCustomPipelines().map((c) => pipelineRow(customDef(c)));
+}
+
+export function pipelineDetail(pipelineId: string): PipelineDetailView {
+  const p = pipelineOf(pipelineId);
+  if (!p) throw notFound();
+  const row = pipelineRow(p);
+  const needed: NeededCollectionView[] = p.id === 'router' ? [] : neededFor(p).map((id) => {
     const c = D.getCollection(id);
     return { collectionId: id, kindLabel: c ? KIND_LABEL[c.kind] : '', readiness: collReady(c) };
   });
-  const r = readinessOf(p, cid);
-  return { ...row, description: p.desc, ancestors: chain.slice(0, -1), neededCollections: needed, canUse: !row.isActive && !r.reason, blockedReason: row.isActive ? null : r.reason };
+  const evaluated = D.countRunsOf(p.id) > 0;
+  return { ...row, description: p.desc, neededCollections: needed, blockedReason: readinessOf(p).reason, evaluated, canDelete: !!p.custom && !evaluated };
+}
+
+// ===== 独自のパイプライン（B-041。判定はすべてここで行う：BR-13・BR-27） =====
+const FILTERS = ['none', 'date'] as const;
+const RETRIEVES = ['vec', 'hybrid'] as const;
+const CONTEXTS = ['chunk', 'parent'] as const;
+const FILTER_LABEL: Record<string, string> = { none: 'なし', date: '今の版に絞る' };
+const RETRIEVE_LABEL: Record<string, string> = { vec: 'ベクトル', hybrid: 'ベクトル＋キーワード（RRF）' };
+const RERANK_LABEL: Record<string, string> = { no: 'なし', yes: 'LLM で採点し直し（20 件→5 件）' };
+const CONTEXT_LABEL: Record<string, string> = { chunk: 'チャンク 5 件', parent: '親の節を最大 4 件' };
+
+/** 複製元にできるパイプライン（初版〜B-06 と独自のパイプライン） */
+function copyableBases(): PipelineDef[] {
+  return [...Object.keys(SAMPLE_SETTINGS).map((id) => pipelineOf(id) as PipelineDef), ...D.listCustomPipelines().map(customDef)];
+}
+function baseOrThrow(baseId: unknown): { base: PipelineDef; bs: CustomPipelineSettings } {
+  if (typeof baseId !== 'string' || !baseId) throw badRequest(MSG.E02, ['baseId']);
+  const base = pipelineOf(baseId);
+  if (!base) throw notFound();
+  const bs = settingsOf(base);
+  if (!bs) throw badRequest(MSG.E02, ['複製元は、既定のパイプラインの初版〜B-06 か独自のパイプライン']);
+  return { base, bs };
+}
+/** 送られた段階の設定を確かめる（形の誤りは 400） */
+function settingsFrom(input: Record<string, unknown>, fallback: CustomPipelineSettings): CustomPipelineSettings {
+  const pick = <T extends string>(k: string, list: readonly T[]): T => {
+    const v = input[k];
+    if (v === undefined || v === '') return fallback[k as keyof CustomPipelineSettings] as T;
+    if (typeof v !== 'string' || !list.includes(v as T)) throw badRequest(MSG.E02, [`${k} は ${list.join('・')} のどれか`]);
+    return v as T;
+  };
+  const rr = input.rerank;
+  const rerank = rr === undefined || rr === '' ? fallback.rerank : rr === true || rr === 'true' ? true : rr === false || rr === 'false' ? false : null;
+  if (rerank === null) throw badRequest(MSG.E02, ['rerank は true か false']);
+  const cid = input.collectionId;
+  if (cid !== undefined && cid !== '' && typeof cid !== 'string') throw badRequest(MSG.E02, ['collectionId']);
+  return { collectionId: (cid as string) || fallback.collectionId, filter: pick('filter', FILTERS), retrieve: pick('retrieve', RETRIEVES), rerank, context: pick('context', CONTEXTS) };
+}
+/** コレクションが成り立たない理由（未作成を含む） */
+function collReason(cid: string, set: CustomPipelineSettings): string {
+  const c = D.getCollection(cid);
+  if (!c) return '対象外';
+  return customReason(c, set) || (collReady(c) === '準備済み' ? '' : collReady(c) === '未作成' ? '未作成' : 'モデル不一致');
+}
+function nameError(name: unknown): string | null {
+  const n = typeof name === 'string' ? name.trim() : '';
+  if (!n) return MSG.E48;
+  if (n.length > 60) return MSG.E02;
+  const used = [...PIPELINES.map((p) => p.name), ...D.listCustomPipelines().map((c) => c.name)];
+  return used.includes(n) ? MSG.E46(n) : null;
+}
+
+/** 作るカードの出来上がりと選択肢（FR-16。GET /api/custom-pipelines/preview） */
+export function customPreview(q: Record<string, unknown>): CustomPipelinePreview {
+  const { base, bs } = baseOrThrow(q.baseId);
+  const set = settingsFrom(q, bs);
+  if (!D.getCollection(set.collectionId)) throw notFound();
+  const comp = genComp(base, bs, set);
+  const cell = (v: string, b: string) => ({ value: v, changed: v !== b });
+  const opt = (k: keyof CustomPipelineSettings, value: string, label: string, v: CustomPipelineSettings[keyof CustomPipelineSettings]): ChoiceOption =>
+    choice(value, label, customReason(D.getCollection(set.collectionId) as CollectionRecord, { ...set, [k]: v }));
+  const why = collReason(set.collectionId, set);
+  const nameErr = nameError(q.name);
+  return {
+    baseId: base.id, settings: set,
+    bases: copyableBases().map((b) => ({ pipelineId: b.id, label: `${b.no} ${b.name}（${b.id}）` })),
+    cells: {
+      load: cell(comp.load, base.comp.load), split: cell(comp.split, base.comp.split), index: cell(comp.index, base.comp.index),
+      collection: cell(set.collectionId, bs.collectionId), route: cell(comp.route, base.comp.route), filter: cell(comp.filter, base.comp.filter),
+      retrieve: cell(comp.retrieve, base.comp.retrieve), rerank: cell(comp.rerank, base.comp.rerank), context: cell(comp.context, base.comp.context),
+    },
+    options: {
+      collectionId: selectableCollections().map((c) => choice(c.collectionId, c.collectionId, collReason(c.collectionId, set))),
+      filter: FILTERS.map((f) => opt('filter', f, FILTER_LABEL[f], f)),
+      retrieve: RETRIEVES.map((f) => opt('retrieve', f, RETRIEVE_LABEL[f], f)),
+      rerank: (['no', 'yes'] as const).map((f) => opt('rerank', f, RERANK_LABEL[f], f === 'yes')),
+      context: CONTEXTS.map((f) => opt('context', f, CONTEXT_LABEL[f], f)),
+    },
+    error: nameErr ?? (why ? MSG.E24(set.collectionId, why) : null),
+  };
+}
+
+/** 独自のパイプラインを保存する（FR-16。POST /api/custom-pipelines） */
+export function createCustom(input: Partial<CustomPipelineInput> & Record<string, unknown>): PipelineDetailView {
+  const { bs } = baseOrThrow(input.baseId);
+  if (typeof input.name !== 'string') throw badRequest(MSG.E02, ['name']);
+  for (const k of ['collectionId', 'filter', 'retrieve', 'rerank', 'context']) if (input[k] === undefined) throw badRequest(MSG.E02, [k]);
+  const set = settingsFrom(input, bs);
+  if (!D.getCollection(set.collectionId)) throw notFound();
+  const nameErr = nameError(input.name);
+  if (nameErr === MSG.E48 || nameErr === MSG.E02) throw badRequest(MSG.E02, ['name は 1〜60 字']);
+  if (nameErr) throw ruleViolation(nameErr);
+  const why = collReason(set.collectionId, set);
+  if (why) throw ruleViolation(MSG.E24(set.collectionId, why));
+  const rec = D.insertCustomPipeline({ name: input.name.trim(), baseId: input.baseId as string, ...set });
+  return pipelineDetail(rec.pipelineId);
+}
+
+/** 未評価の独自のパイプラインを削除する（FR-17・BR-27。DELETE /api/custom-pipelines/:id） */
+export function deleteCustom(pipelineId: string): void {
+  const c = D.getCustomPipeline(pipelineId);
+  if (!c) throw notFound();
+  if (D.countRunsOf(pipelineId) > 0) throw ruleViolation(MSG.E45);
+  const busy = [...D.jobsWithStatus('待ち'), ...D.jobsWithStatus('実行中')].some((j) => j.pipelineId === pipelineId);
+  if (busy) throw ruleViolation(MSG.E47);
+  // 複製元になっているものは消さない（複製したものの前提と文言が、複製元の定義から求まるため）
+  if (D.listCustomPipelines().some((x) => x.baseId === pipelineId)) throw ruleViolation(MSG.E49);
+  D.deleteCustomPipeline(pipelineId);
 }
 
 function validateQuestion(q: unknown): string {
@@ -199,16 +290,16 @@ function validateQuestion(q: unknown): string {
   if (q.trim().length > 1000) throw badRequest(MSG.E03);
   return q.trim();
 }
-function ensureRunnable(p: PipelineDef, cid: string): void {
+function ensureRunnable(p: PipelineDef): void {
   if (!inUseDocs().length) throw notReady(MSG.E05);
-  const r = readinessOf(p, cid);
+  const r = readinessOf(p);
   if (r.reason) throw ruleViolation(r.reason);
 }
 
 export async function ask(pipelineId: string, input: Partial<AskInput>): Promise<AskResult> {
   const question = validateQuestion(input.question);
   const { p, cid } = resolveKey(pipelineId, input.collectionId);
-  ensureRunnable(p, cid);
+  ensureRunnable(p);
   const out = await runAsk(p, cid, question, today());
   return {
     pipelineId: p.id, collectionId: cid, answer: out.answer, isNoInfo: out.isNoInfo, route: out.route,
@@ -219,8 +310,8 @@ export async function ask(pipelineId: string, input: Partial<AskInput>): Promise
 // ===== 評価 =====
 export function startEvaluation(pipelineId: string, input: { collectionId?: string }): JobAccepted {
   const { p, cid } = resolveKey(pipelineId, input.collectionId);
-  ensureRunnable(p, cid);
-  return { jobId: enqueue('評価', cid && cid !== defaultCollection(p) ? `${p.id}（${cid}）` : p.id, p.id, cid || null, 48).jobId };
+  ensureRunnable(p);
+  return { jobId: enqueue('評価', p.id, p.id, cid || null, 48).jobId };
 }
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v.toFixed(1)}%`);
@@ -246,7 +337,7 @@ export function evaluationView(pipelineId: string, collectionId?: string): Evalu
   const { p, cid } = resolveKey(pipelineId, collectionId);
   const runs = D.runsOf(p.id, cid);
   const cur = runs[0];
-  const bk = baseKeyOf(p, cid);
+  const bk = baseKeyOf(p);
   const base = bk ? latestRun(bk) : undefined;
   const baseState: EvaluationView['baseState'] = !bk ? 'なし' : base ? '評価済み' : '未評価';
   const hasCmp = !!cur && !!base;
@@ -293,7 +384,7 @@ export function evaluationView(pipelineId: string, collectionId?: string): Evalu
       };
     });
   return {
-    pipelineId: p.id, collectionId: cid, name: displayName(p, cid), baseKey: bk, baseState, kpis, typeCompare,
+    pipelineId: p.id, collectionId: cid, name: displayName(p), baseKey: bk, baseState, kpis, typeCompare,
     runs: runs.map((r) => ({ runId: r.runId, at: (r.finishedAt ?? r.startedAt).slice(0, 16), llmModel: r.llmModel, accuracy: r.accuracy ?? 0,
       basicAccuracy: r.basicAccuracy ?? 0, recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0 })),
     questions,
@@ -301,16 +392,16 @@ export function evaluationView(pipelineId: string, collectionId?: string): Evalu
 }
 
 // ===== 比較 =====
-const order = (k: PipelineKey) => PIPELINES.findIndex((p) => p.id === k.pipelineId);
+/** 既定のパイプライン（表の並び）、独自のパイプライン（作った順）の順 */
+const order = (k: PipelineKey) => { const i = PIPELINES.findIndex((p) => p.id === k.pipelineId); return i >= 0 ? i : PIPELINES.length + D.listCustomPipelines().findIndex((c) => c.pipelineId === k.pipelineId); };
 
 export function comparisonView(keysRaw: unknown): ComparisonView {
   const latest = D.latestRuns().filter((r) => pipelineOf(r.pipelineId))
     .sort((a, b) => order(a) - order(b) || a.collectionId.localeCompare(b.collectionId));
-  const active = activeKey();
   const all = latest.map((r) => {
     const p = pipelineOf(r.pipelineId) as PipelineDef;
     return {
-      pipelineId: r.pipelineId, collectionId: r.collectionId, no: p.no, name: displayName(p, r.collectionId), isActive: sameKey(active, r),
+      pipelineId: r.pipelineId, collectionId: r.collectionId, no: p.no, name: displayName(p),
       accuracy: r.accuracy ?? 0, basicAccuracy: r.basicAccuracy ?? 0, recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0,
       avgLatencySec: r.avgLatencySec ?? 0, avgLlmCalls: r.avgLlmCalls ?? 0, avgTokens: r.avgTokens ?? 0, llmModel: r.llmModel,
     };
@@ -318,14 +409,8 @@ export function comparisonView(keysRaw: unknown): ComparisonView {
   let keys = parseKeys(keysRaw);
   if (typeof keysRaw === 'string' && keysRaw.trim() && (keys.length < 1 || keys.length > 6)) throw badRequest(MSG.E25);
   if (keys.length > 6) throw badRequest(MSG.E25);
-  if (!keys.length) {
-    const act = latest.find((r) => sameKey(r, active));
-    const p = pipelineOf(active.pipelineId) as PipelineDef;
-    const bk = baseKeyOf(p, active.collectionId);
-    const b = bk ? latest.find((r) => sameKey(r, bk)) : undefined;
-    keys = [b, act].filter((x): x is EvalRunRecord => !!x).map((x) => ({ pipelineId: x.pipelineId, collectionId: x.collectionId }));
-    if (!keys.length && latest[0]) keys = [{ pipelineId: latest[0].pipelineId, collectionId: latest[0].collectionId }];
-  }
+  // 省いたときは、評価したもののうち表の並びで先頭のもの（使用中のパイプラインはなくした。B-041）
+  if (!keys.length && latest[0]) keys = [{ pipelineId: latest[0].pipelineId, collectionId: latest[0].collectionId }];
   const runs = keys.map((k) => {
     const r = latest.find((x) => sameKey(x, k));
     if (!r) throw notFound();
@@ -355,7 +440,7 @@ export function comparisonView(keysRaw: unknown): ComparisonView {
   add('平均のトークン数', (r) => r.avgTokens ?? 0, (x) => Math.round(x).toLocaleString('en-US'), false);
   return {
     all,
-    selected: runs.map((r, i) => ({ pipelineId: r.pipelineId, collectionId: r.collectionId, name: displayName(pipelineOf(r.pipelineId) as PipelineDef, r.collectionId), colorIndex: i })),
+    selected: runs.map((r, i) => ({ pipelineId: r.pipelineId, collectionId: r.collectionId, name: displayName(pipelineOf(r.pipelineId) as PipelineDef), colorIndex: i })),
     table,
     chart: CATEGORIES.map((c) => ({ category: c, values: stats.map((s) => s.get(c)?.acc ?? 0) })),
   };
@@ -371,7 +456,7 @@ export function jobsView(kind: unknown, pipelineId: unknown): JobView[] {
     const p = pipelineOf(pipelineId);
     if (!p) throw notFound();
     pid = p.id;
-    rel = new Set(neededFor(p, defaultCollection(p)));
+    rel = new Set(neededFor(p));
   }
   return D.listJobs()
     .filter((j) => !kind || j.kind === kind)
@@ -401,7 +486,8 @@ function countOf(c: CollectionRecord): number {
 }
 
 export function collectionsView(): CollectionListView {
-  const used = (id: string) => PIPELINES.filter((p) => neededFor(p, defaultCollection(p)).includes(id) && p.id !== 'router').map((p) => p.id);
+  const all = [...PIPELINES, ...D.listCustomPipelines().map(customDef)];
+  const used = (id: string) => all.filter((p) => neededFor(p).includes(id) && p.id !== 'router').map((p) => p.id);
   const collections: CollectionView[] = orderedCollections().map((c) => {
     const ready = collReady(c);
     return {

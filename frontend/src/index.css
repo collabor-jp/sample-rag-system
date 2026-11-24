@@ -77,6 +77,11 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .tbl-freeze .fz2{left:64px;box-shadow:inset -1px 0 0 #DDD6CA}
 .tbl-freeze td.fz1,.tbl-freeze td.fz2{background:#FFFDF9}
 .tbl-freeze .row-on td.fz1,.tbl-freeze .row-on td.fz2{background:#EEF3F1}
+.tbl-freeze .fr1,.tbl-freeze .fr2{position:sticky;z-index:1;box-sizing:border-box}
+.tbl-freeze .fr1{right:0;width:72px;min-width:72px;max-width:72px;padding-left:8px;padding-right:10px}
+.tbl-freeze .fr2{right:72px;width:1%;white-space:nowrap;padding-left:10px;padding-right:8px;box-shadow:inset 1px 0 0 #DDD6CA}
+.tbl-freeze td.fr1,.tbl-freeze td.fr2{background:#FFFDF9}
+.tbl-freeze .stick-l{position:sticky;left:0;box-sizing:border-box;width:calc(min(100vw, 1360px) - 50px)}
 .dbbtn{font:inherit;font-size:13px;width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#2B2620;cursor:pointer;text-align:left}
 .dbbtn:hover{background:#F1EDE5}
 .dbbtn-on{background:#E3ECEA;color:#2F5B57;font-weight:500}

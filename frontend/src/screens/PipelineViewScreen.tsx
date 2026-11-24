@@ -14,19 +14,18 @@ const PRESETS = [
 ];
 const MAX_QUESTION = 1000;
 
-/** SC-02 パイプラインの評価・質問（Main.dc.html 311〜456 行） */
-export function PipelineViewScreen({ ctx, detail: dm, onChanged }: { ctx: Ctx; detail: PipelineDetailView; onChanged: () => void }) {
+/** SC-02 パイプラインの評価・質問（Main.dc.html 404〜547 行） */
+export function PipelineViewScreen({ ctx, detail: dm, backLabel, onChanged }: { ctx: Ctx; detail: PipelineDetailView; backLabel: string; onChanged: () => void }) {
   const view = ctx.nav.view ?? 'eval';
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-testid="pipeline-view">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#5E554A' }}>
-        <button type="button" className="btn-link" onClick={() => ctx.setNav({ view: null })} data-testid="breadcrumb-pipelines">パイプライン</button>
+        <button type="button" className="btn-link" onClick={() => ctx.setNav({ view: null })} data-testid="breadcrumb-pipelines">{backLabel}</button>
         <span aria-hidden="true">›</span><span>{dm.name}</span><span aria-hidden="true">›</span><span>{view === 'ask' ? '質問する' : '評価'}</span>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', alignItems: 'center' }}>
         <h2 style={{ margin: 0, fontSize: 20 }} data-testid="view-title">{dm.name}</h2>
         <span className="badge b-mute mono">{dm.no} · {dm.pipelineId}</span>
-        {dm.isActive && <Pill cls="b-info">使用中</Pill>}
         <span style={{ fontSize: 13, color: '#5E554A' }}>前提 <strong className="mono">{dm.baseId ?? '—'}</strong></span>
       </div>
       <Segment label="パイプラインの画面" items={[['eval', '評価'], ['ask', '質問する']]} value={view} onChange={(v) => ctx.setNav({ view: v })} testId="view-seg" />

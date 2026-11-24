@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ComparisonView } from '../../../shared/types';
 import { api, qs } from '../api';
-import { Pill, Segment } from '../components/ui';
+import { Segment } from '../components/ui';
 import type { Ctx } from '../ctx';
 import { dec2, num, pct, sec, times } from '../format';
 
@@ -44,8 +44,8 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
     if (i >= 0) { if (cur.length <= 1) return; cur.splice(i, 1); } else { if (cur.length >= MAX_SELECT) return; cur.push(k); }
     ctx.setNav({ compareKeys: cur });
   };
-  const openRow = (pipelineId: string, collectionId: string) =>
-    ctx.goto('method', { detail: pipelineId, selections: { ...ctx.nav.selections, [pipelineId]: collectionId }, view: 'eval' });
+  // 独自のパイプラインは「独自のパイプライン」のタブで開く
+  const openRow = (pipelineId: string, no: string) => ctx.goto(no === '独自' ? 'custom' : 'method', { detail: pipelineId, view: 'eval' });
 
   const all = cv?.all ?? [];
   const maxAcc = all.length ? Math.max(...all.map((r) => r.accuracy)) : 0;
@@ -67,9 +67,9 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
               <thead><tr><th>番号</th><th>パイプライン</th><th>LLM</th><th className="num">正答率</th><th className="num">基礎 12 問</th><th className="num">根拠の取得率</th><th className="num">MRR</th><th className="num">忠実性</th><th className="num">応答時間</th><th className="num">LLM 呼び出し</th><th className="num">トークン数</th></tr></thead>
               <tbody>
                 {all.map((r) => (
-                  <tr key={keyOf(r)} className={r.isActive ? 'row-on' : ''} data-testid="compare-all-row" data-key={keyOf(r)}>
+                  <tr key={keyOf(r)} data-testid="compare-all-row" data-key={keyOf(r)}>
                     <td className="mono">{r.no}</td>
-                    <td><button type="button" className="btn-link" style={{ padding: 0, minHeight: 0, textAlign: 'left' }} onClick={() => openRow(r.pipelineId, r.collectionId)}>{r.name}</button>{r.isActive && <> <Pill cls="b-info">使用中</Pill></>}</td>
+                    <td><button type="button" className="btn-link" style={{ padding: 0, minHeight: 0, textAlign: 'left' }} onClick={() => openRow(r.pipelineId, r.no)}>{r.name}</button></td>
                     <td className="mono">{r.llmModel}</td>
                     <td className={`num${r.accuracy >= 60 ? ' cell-hi' : r.accuracy >= 40 ? ' cell-mid' : ''}`} data-testid="compare-accuracy">{pct(r.accuracy)}</td>
                     <td className="num">{pct(r.basicAccuracy)}</td><td className="num">{pct(r.recall)}</td><td className="num">{dec2(r.mrr)}</td><td className="num">{dec2(r.faithfulness)}</td>
@@ -89,9 +89,9 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
                 <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: cols }}>
                   {all.map((r) => (
                     <div key={keyOf(r)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', padding: '0 6px' }}>
-                      {(r.isActive || r.accuracy === maxAcc) && <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#2B2620', marginBottom: 4 }}>{pct(r.accuracy)}</span>}
-                      <div title={`${r.no} ${r.name}：正答率 ${pct(r.accuracy)}`} data-testid="ev-bar" data-active={r.isActive ? '1' : '0'}
-                        style={{ width: '100%', maxWidth: 36, height: `${r.accuracy}%`, background: r.isActive ? '#2F5B57' : '#9DB8B3', borderRadius: '4px 4px 0 0' }} />
+                      {r.accuracy === maxAcc && <span className="num" style={{ fontSize: 11, fontWeight: 700, color: '#2B2620', marginBottom: 4 }}>{pct(r.accuracy)}</span>}
+                      <div title={`${r.no} ${r.name}：正答率 ${pct(r.accuracy)}`} data-testid="ev-bar"
+                        style={{ width: '100%', maxWidth: 36, height: `${r.accuracy}%`, background: '#2F5B57', borderRadius: '4px 4px 0 0' }} />
                     </div>
                   ))}
                 </div>
@@ -100,12 +100,12 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
               <div style={{ display: 'grid', gridTemplateColumns: cols, paddingTop: 6 }}>
                 {all.map((r) => (
                   <div key={keyOf(r)} style={{ textAlign: 'center', fontSize: 11, lineHeight: 1.35, color: '#433B32', padding: '0 2px', overflowWrap: 'anywhere' }}>
-                    <strong className="mono">{r.no}</strong><br /><span style={{ color: '#5E554A' }}>{r.name}</span>{r.isActive && <><br /><span className="badge b-info" style={{ marginTop: 4 }}>使用中</span></>}
+                    <strong className="mono">{r.no}</strong><br /><span style={{ color: '#5E554A' }}>{r.name}</span>
                   </div>
                 ))}
               </div>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>濃い色の棒が使用中のパイプラインです。数値は、いちばん高いものと使用中のものに付けています。棒にポインターを合わせると値が出ます。</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>数値は、いちばん高いものに付けています。棒にポインターを合わせると値が出ます。</p>
           </div>
         )}
       </div>

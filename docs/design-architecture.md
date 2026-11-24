@@ -134,7 +134,7 @@ sequenceDiagram
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 699〜739 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 794〜834 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -165,6 +165,26 @@ sequenceDiagram
 - B-12 の振り分け：LLM で質問を「表の条件検索／横断のまとめ／関係／それ以外」に判定し、routed_sql・raptor・graphrag・parent_child に渡す。判定の LLM の呼び出しも回数に数える
 - 採らなかった案：段階の手法を自由に組み合わせる（企画書 7.）。前提の手法を引き継いで 1 つずつ足す定義の表にする
 
+### 独自のパイプライン（B-041）
+
+- 既定のパイプラインのうち、初版〜B-06（flat_500〜parent_child）は、段階の手法を次の設定で表せる。独自のパイプラインは、この設定を複製元から写し、選び直して保存する（`custom_pipelines`。`docs/design-data-model.md`）。B-07〜B-12 は索引の構造が別物か、他のパイプラインを束ねるものなので、複製元にできない（B-042）
+
+| 既定のパイプライン | コレクション | 絞り込み（filter） | 候補の取得（retrieve） | 採点し直し（rerank） | 渡す文脈（context） |
+|---|---|---|---|---|---|
+| flat_500・flat_200・flat_1500 | 同じ名前 | none | vec | なし | chunk |
+| flat_files | files_500 | none | vec | なし | chunk |
+| flat_md | md_500 | none | vec | なし | chunk |
+| md_filter | md_500 | date | vec | なし | chunk |
+| hybrid | md_500 | date | hybrid | なし | chunk |
+| hybrid_rerank | md_500 | date | hybrid | あり | chunk |
+| parent_child | pc_child | date | hybrid | あり | parent |
+
+- 答え方（`pipelines/composed.ts`）：`date` は質問の時点（B-03）で有効な版だけに絞る（ベクトルは `where`、キーワードは `validAt`）。`vec` は採点し直すなら上位 20 件、しないなら 5 件。`hybrid` はベクトル 20 件とキーワード 20 件を RRF で統合して 20 件（B-04）。採点し直すときは B-05 の `rerank` で採点し直す。`chunk` は上位 5 件、`parent` は親の節を重複なく最大 4 件（B-06）。この組み立てで、上の表の設定はそれぞれの既定のパイプラインと同じ根拠を返す（AC-81）
+- 選べる組み合わせ（BR-13）：コレクションは、段落優先・見出しで節・親子のベクトルのコレクションで、作成済みのもの。`date` は施行日のメタデータ、`hybrid` はキーワード検索用（FTS5）、`parent` は親子の分割が要る
+- 表の文言：複製元の文言を引き継ぎ、選び直した段階だけ作り直す（読み込み・分割はコレクションを変えたとき、索引はコレクション・絞り込み・候補の取得を変えたとき、候補の取得はコレクション・候補の取得・採点し直しを変えたとき、渡す文脈は渡す文脈を変えたとき）。そのため、採点し直しだけを足すと〔候補の取得〕（上位 20 件になる）と〔採点し直し〕の 2 つに色が付く（AC-78）。文言は画面イメージのスクリプトの `genComp` と同じ
+- 前提のパイプラインは複製元。前提との比較（BR-11）は、複製元を複製元のコレクションで評価した最新の結果と比べる
+- ID は `custom_` ＋ 2 桁の連番（既存の最大値 + 1。BR-21）。番号は「独自」
+
 - B-035：auto_merging・multi_rep・raptor（routed_sql の文書の側も）は、B-032 のハイブリッドの候補 20 件を、B-05 と同じ部品（`rerank`）で LLM が採点し直してから絞る（auto_merging は統合の前に上位 10 件、multi_rep は親を 4 件、raptor は 8 件）。ハイブリッドは単独では正答率を下げたので、再ランキングと積み重ねて使う（2026-11-09 の評価。`docs/backlog.md`）
 
 ## 3.5. API 設計
@@ -190,15 +210,14 @@ sequenceDiagram
 
 | # | メソッドとパス | 用途 | リクエスト | 成功時の応答 | 主なエラー |
 |---|---|---|---|---|---|
-| 1 | `GET /api/status` | ヘッダー・帯（使用中のパイプライン・埋め込みの設定・モデル不一致・実行中の処理） | — | 200 `StatusView` | — |
+| 1 | `GET /api/status` | ヘッダー・帯（埋め込みの設定・LLM のモデル・モデル不一致・実行中の処理） | — | 200 `StatusView` | — |
 | 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる | — | 200 `ConnectionCheckResult` | 500（MSG-E41・E42） |
 | 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
 | 4 | `POST /api/documents/ingest` | 未利用・更新ありの文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
 | 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした `corpus/ファイル名`） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
-| 6 | `GET /api/pipelines` | パイプラインの一覧 | `?selections=md_filter:md_1500,...`（選んだコレクション） | 200 `PipelineRowView[]` | 404・422（MSG-E24） |
-| 7 | `GET /api/pipelines/:pipelineId` | 明細 | `?collectionId=` | 200 `PipelineDetailView` | 404・422（MSG-E24） |
+| 6 | `GET /api/pipelines` | 既定のパイプラインの一覧 | — | 200 `PipelineRowView[]` | — |
+| 7 | `GET /api/pipelines/:pipelineId` | 明細（既定のパイプラインと独自のパイプライン） | — | 200 `PipelineDetailView` | 404 |
 | 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5" }` | 200 `StatusView`（`llmModel` を含む） | 400 |
-| 8 | `PUT /api/settings/active-pipeline` | 使用中のパイプラインを切り替える | `ActivePipelineInput` | 200 `StatusView` | 400・404・422（MSG-E12・E21・E22・E24・E26） |
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
 | 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果） | `?collectionId=` | 200 `EvaluationView` | 404・422 |
 | 11 | `POST /api/pipelines/:pipelineId/evaluations` | 評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422 |
@@ -211,8 +230,14 @@ sequenceDiagram
 | 18 | `GET /api/collections/chunk-counts` | 文書 × コレクションのチャンク数 | — | 200 `ChunkCountView` | — |
 | 19 | `GET /api/stores` | データ管理のツリー | — | 200 `StoreTreeView` | — |
 | 20 | `GET /api/stores/:store/:name` | テーブル・コレクションの中身（先頭 100 行） | — | 200 `StoreContentView` | 404 |
+| 21 | `GET /api/custom-pipelines` | 独自のパイプラインの一覧（作った順） | — | 200 `PipelineRowView[]` | — |
+| 22 | `GET /api/custom-pipelines/preview` | 作るカードの出来上がり・選択肢と選べない理由・保存できない理由 | `?baseId=&name=&collectionId=&filter=&retrieve=&rerank=&context=`（`baseId` だけなら複製元の手法） | 200 `CustomPipelinePreview` | 400・404 |
+| 23 | `POST /api/custom-pipelines` | 独自のパイプラインを保存する | `CustomPipelineInput` | 201 `PipelineDetailView` | 400（MSG-E02）・404・422（MSG-E24・E46） |
+| 24 | `DELETE /api/custom-pipelines/:pipelineId` | 未評価の独自のパイプラインを削除する | — | 204 | 404・422（MSG-E45・E47・E49） |
 
-- データ管理の API は取得だけを置く（BR-16）。評価の記録を消す API は置かない（BR-05）
+- データ管理の API は取得だけを置く（BR-16）。評価の記録を消す API は置かない（BR-05）。独自のパイプラインの定義を変える API は置かない（BR-27）
+- 質問・評価（9〜11）の `collectionId` は、パイプラインの決まったコレクションだけを受け付ける（省いてよい）。違うものは 422（MSG-E24。FR-13）
+- 使用中のパイプラインを切り替える API（`PUT /api/settings/active-pipeline`）はなくした（B-041）
 
 ### リクエストと応答の例
 
@@ -263,12 +288,13 @@ POST /api/collections
 400 { "error": "入力の形が正しくありません。", "details": ["大きさは 200・500・1,000・1,500 字のどれかを選んでください。"] }
 ```
 
-使用中のパイプラインの切り替え（成功・エラー）
+独自のパイプラインの保存（成功・エラー）
 
 ```json
-PUT /api/settings/active-pipeline
-{ "pipelineId": "md_filter", "collectionId": "md_1500" }
-200 { "activePipeline": { "pipelineId": "md_filter", "collectionId": "md_1500", "name": "メタデータで絞り込み（md_1500）" }, "...": "StatusView の残り" }
+POST /api/custom-pipelines
+{ "name": "絞り込み＋再ランキング", "baseId": "md_filter", "collectionId": "md_500", "filter": "date", "retrieve": "vec", "rerank": true, "context": "chunk" }
+201 { "pipelineId": "custom_01", "no": "独自", "name": "絞り込み＋再ランキング", "baseId": "md_filter", "...": "PipelineDetailView の残り" }
 
-422 { "error": "コレクション「flat_500」は、このパイプラインでは使えません（txt だけ・見出しで分割していない）。" }
+422 { "error": "コレクション「files_500」は、このパイプラインでは使えません（施行日のメタデータがない）。" }
+422 { "error": "「メタデータで絞り込み」はすでにあります。別の名前にしてください。" }
 ```

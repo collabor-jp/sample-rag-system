@@ -1,11 +1,12 @@
 import type { LlmModel, StatusView } from '../../../shared/types';
 import { Pill, useTooltip } from './ui';
 
-export type Tab = 'data' | 'method' | 'compare' | 'jobs' | 'db' | 'coll';
+export type Tab = 'data' | 'method' | 'custom' | 'compare' | 'jobs' | 'db' | 'coll';
 /** タブと、マウスを載せたときのツールチップに出す説明（Main.dc.html のスクリプトの tabs） */
 export const TABS: [Tab, string, string][] = [
   ['data', 'データ', 'data/corpus/ の文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。'],
-  ['method', 'パイプライン', 'パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。蓄積フェーズは、選んだコレクションで決まります。'],
+  ['method', '既定のパイプライン', 'パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。ここに並ぶのは RAG の手法の見本で、変えられません。'],
+  ['custom', '独自のパイプライン', '既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります。パイプラインごとに質問・評価できます。保存した定義は変えられず、評価したものは削除できません。'],
   ['compare', 'パイプラインの比較', 'パイプラインごとの最新の評価を並べ、選んだパイプラインどうしを質問の種類ごとに比べます。'],
   ['jobs', '処理ステータス', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。'],
   ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
@@ -22,7 +23,6 @@ export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn, o
   const tt = useTooltip();
   const run = status?.runningJob;
   const runLabel = run ? `処理中: ${run.kind} ${run.target} ${run.done}/${run.total}` : '';
-  const activeName = status?.activePipeline.name ?? '—';
   return (
     <header style={{ flex: 'none', background: '#FFFDF9', borderBottom: '1px solid #DDD6CA' }}>
       {open && (
@@ -38,7 +38,6 @@ export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn, o
             </span>
           )}
           <dl style={{ margin: 0, display: 'flex', flexWrap: 'wrap', gap: '8px 20px', fontSize: 13 }}>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>使用中のパイプライン</dt><dd style={{ margin: 0, fontWeight: 500 }} data-testid="header-active">{activeName}</dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込み</dt><dd style={{ margin: 0, fontWeight: 500 }} className="mono">{status ? `${status.embeddingProvider === 'openai' ? 'OpenAI' : status.embeddingProvider} / ${status.embeddingModel}` : '—'}</dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <dt style={{ color: '#5E554A' }}><label htmlFor="llm-model">LLM</label></dt>
@@ -66,7 +65,6 @@ export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn, o
         {!open && (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#5E554A' }}>
             {run && <span className="badge b-info" data-testid="running-job">{runLabel}</span>}
-            <span>使用中のパイプライン <strong style={{ color: '#2B2620' }}>{activeName}</strong></span>
           </div>
         )}
         <button type="button" className="btn-link" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, color: '#5E554A' }}

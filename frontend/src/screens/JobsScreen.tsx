@@ -11,7 +11,9 @@ export function JobsScreen({ ctx }: { ctx: Ctx }) {
   const [pipelines, setPipelines] = useState<PipelineRowView[]>([]);
   const { jobKind, jobPipeline } = ctx.nav;
 
-  useEffect(() => { api.get<PipelineRowView[]>('/api/pipelines').then(setPipelines).catch(ctx.err); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    Promise.all([api.get<PipelineRowView[]>('/api/pipelines'), api.get<PipelineRowView[]>('/api/custom-pipelines')]).then(([a, b]) => setPipelines([...a, ...b])).catch(ctx.err);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     api.get<JobView[]>(`/api/jobs${qs({ kind: jobKind, pipelineId: jobPipeline })}`).then(setJobs).catch(ctx.err);
   }, [jobKind, jobPipeline, ctx.tick]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,9 +1,8 @@
 import type { Tab } from './components/Header';
 
 export interface Nav {
-  /** SC-01・SC-02：開いている明細と、選んだコレクション */
+  /** SC-01・SC-07・SC-02：開いている明細 */
   detail: string | null;
-  selections: Record<string, string>;
   view: null | 'eval' | 'ask';
   /** SC-04 の絞り込み */
   jobKind: string;

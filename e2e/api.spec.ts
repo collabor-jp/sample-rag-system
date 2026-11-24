@@ -50,7 +50,7 @@ test('準備：文書を投入する（コレクションはまだ作らない�
   expect(d.summary.inUse).toBe(30);
 });
 
-test('AC-10 必要なコレクションが未作成のパイプラインでは、質問・評価・使用中への切り替えが 422 と MSG-E22 で断られる', async () => {
+test('AC-10 必要なコレクションが未作成のパイプラインでは、質問・評価が 422 と MSG-E22 で断られる', async () => {
   const msg = 'コレクション「am_leaf」がまだ作成されていません。コレクションのタブで作成してください。';
   let r = await ask('auto_merging', '棚卸しの流れは？');
   expect(r.status()).toBe(422);
@@ -58,9 +58,9 @@ test('AC-10 必要なコレクションが未作成のパイプラインでは�
   r = await api.post('/api/pipelines/auto_merging/evaluations', { data: {} });
   expect(r.status()).toBe(422);
   expect(await errorOf(r)).toBe(msg);
-  r = await api.put('/api/settings/active-pipeline', { data: { pipelineId: 'auto_merging', collectionId: 'am_leaf' } });
-  expect(r.status()).toBe(422);
-  expect(await errorOf(r)).toBe(msg);
+  // 使用中のパイプラインを切り替える API はなくした（B-041）
+  r = await api.put('/api/settings/active-pipeline', { data: { pipelineId: 'flat_500', collectionId: 'flat_500' } });
+  expect(r.status()).toBe(404);
 });
 
 test('AC-50（前半）振り分け先の準備ができていないとき、router の準備は「コレクション未作成」', async () => {
@@ -300,16 +300,6 @@ test('AC-50（後半）router は回答に振り分け先のパイプライン�
   expect(b.route).toContain('parent_child');
 });
 
-test('AC-13 md_filter の選択肢で flat_500 は理由付きで選べず、API で指定しても 422 と MSG-E24', async () => {
-  const rows = (await (await api.get('/api/pipelines')).json()) as PipelineRowView[];
-  const opt = rows.find((x) => x.pipelineId === 'md_filter')?.collectionOptions.find((o) => o.collectionId === 'flat_500');
-  expect(opt?.disabled).toBe(true);
-  expect(opt?.label).toBe('flat_500（txt だけ・見出しで分割していない）');
-  const r = await ask('md_filter', '貸出期間は？', 'flat_500');
-  expect(r.status()).toBe(422);
-  expect(await errorOf(r)).toBe('コレクション「flat_500」は、このパイプラインでは使えません（txt だけ・見出しで分割していない）。');
-});
-
 test('AC-14 md_500 と同じ設定では「「md_500」はすでにあります。」で断られる', async () => {
   const r = await api.post('/api/collections', { data: { load: 'converted', split: 'heading', size: 500, meta: true, fts: true } });
   expect(r.status()).toBe(422);
@@ -528,24 +518,6 @@ test('AC-17 評価の実行中に質問すると回答が返り、文書の削�
   await waitIdle(api);
 });
 
-test('AC-11 md_filter を md_1000 で評価すると、flat_md を md_1000 で使った結果と比べ、未評価なら「前提が未評価」', async () => {
-  const r = await api.post('/api/collections', { data: { load: 'converted', split: 'heading', size: 1000, meta: true, fts: true } });
-  expect(r.status(), await r.text()).toBe(202);
-  await waitIdle(api);
-  await evaluate('md_filter', 'md_1000');
-  const v = (await (await api.get('/api/pipelines/md_filter/evaluation?collectionId=md_1000')).json()) as EvaluationView;
-  expect(v.baseKey).toEqual({ pipelineId: 'flat_md', collectionId: 'md_1000' });
-  expect(v.baseState).toBe('未評価');
-  expect(v.kpis.slice(1).every((k) => k.note === '前提が未評価' && k.delta === null)).toBe(true);
-  await evaluate('flat_md', 'md_1000');
-  const v2 = (await (await api.get('/api/pipelines/md_filter/evaluation?collectionId=md_1000')).json()) as EvaluationView;
-  expect(v2.baseState).toBe('評価済み');
-  expect(v2.kpis[1].delta?.text).toMatch(/^前提との差 /);
-  // 既定のコレクション（md_500）の flat_md の結果とは比べない
-  const flatMdDefault = (await (await api.get('/api/pipelines/flat_md/evaluation')).json()) as EvaluationView;
-  expect(flatMdDefault.collectionId).toBe('md_500');
-});
-
 test('AC-63 チャンク約 2,000 件・評価の実行 50 回のデータで、一覧の表示と処理の受付がそれぞれ 1 秒以内', async () => {
   // 評価の実行を 50 回分に増やす（大量のデータはテストの中で作る。docs/implementation.md 5.5）
   const add = spawnSync(process.execPath, ['-e', `
@@ -614,7 +586,7 @@ test('AC-66 投入・質問・評価を行っても、ログに質問の文・�
 });
 
 test.describe('別の構成で起動するもの', () => {
-  test('AC-02 モデル不一致のコレクションは、質問・評価・切り替え・投入が 422 と MSG-E12 で断られる／AC-53 再計算で解消する', async () => {
+  test('AC-02 モデル不一致のコレクションは、質問・評価・投入が 422 と MSG-E12 で断られる／AC-53 再計算で解消する', async () => {
     const s = await new Stack('mismatch-api', 3201, 8201).start({ EMBEDDING_MODEL: 'text-embedding-3-large' });
     try {
       expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
@@ -624,7 +596,6 @@ test.describe('別の構成で起動するもの', () => {
       await s.restartBackend();
       expect((await s.api.post('/api/collections/flat_200/rebuild')).status()).toBe(202);
       await waitIdle(s.api);
-      expect((await s.api.put('/api/settings/active-pipeline', { data: { pipelineId: 'flat_200', collectionId: 'flat_200' } })).status()).toBe(200);
       const msg = 'コレクション「flat_500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
       const st = (await (await s.api.get('/api/status')).json()) as StatusView;
       expect(st.mismatches.map((m) => m.message)).toEqual([msg]);
@@ -636,7 +607,6 @@ test.describe('別の構成で起動するもの', () => {
       for (const r of [
         await s.api.post('/api/pipelines/flat_500/ask', { data: { question: '貸出期間は？' } }),
         await s.api.post('/api/pipelines/flat_500/evaluations', { data: {} }),
-        await s.api.put('/api/settings/active-pipeline', { data: { pipelineId: 'flat_500', collectionId: 'flat_500' } }),
         await s.api.post('/api/documents/ingest'),
       ]) {
         expect(r.status()).toBe(422);

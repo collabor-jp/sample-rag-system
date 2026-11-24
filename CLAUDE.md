@@ -73,7 +73,7 @@ equipment_inventory_rag/
 | 要件定義（目的・スコープ・用語・業務ルール・受け入れ条件） | docs/PRD.md |
 | 画面と機能の仕様（画面の項目・動き・メッセージ） | docs/design-features.md |
 | 画面レイアウト（見た目の正） | prototype/UI/Main.dc.html（`docs/画面イメージ/` と読み替える。docs/質疑の記録.md Q2） |
-| デザイントークン（色・文字・余白の値） | prototype/UI/Main.dc.html の `<style>`（13〜80 行）と各要素の `style` |
+| デザイントークン（色・文字・余白の値） | prototype/UI/Main.dc.html の `<style>`（13〜85 行）と各要素の `style` |
 | アーキテクチャ設計（全体構成・処理の流れ・パイプラインの定義・API） | docs/design-architecture.md |
 | データモデル設計（テーブル・列・型・取り込みと書き出しの規則） | docs/design-data-model.md |
 | 技術スタックと実装方針 | docs/implementation.md |

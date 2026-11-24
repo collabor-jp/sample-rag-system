@@ -10,19 +10,23 @@ const param = (req: Request, k: string) => String(req.params[k] ?? '');
 routes.get('/status', (_req, res) => { res.json(S.statusView()); });
 routes.post('/connection-check', async (_req, res) => { res.json(await S.connectionCheck()); });
 routes.put('/settings/llm-model', (req, res) => { res.json(S.setLlmModel(body(req).llmModel)); });
-routes.put('/settings/active-pipeline', (req, res) => { res.json(S.setActive(body(req))); });
 
 routes.get('/documents', (_req, res) => { res.json(S.documentsView()); });
 routes.post('/documents/ingest', (_req, res) => { res.status(202).json(S.startIngest()); });
 routes.delete('/documents/:docId', async (req, res) => { res.json(await S.removeDocument(param(req, 'docId'))); });
 
-routes.get('/pipelines', (req, res) => { res.json(S.pipelineRows(req.query.selections)); });
-routes.get('/pipelines/:pipelineId', (req, res) => { res.json(S.pipelineDetail(param(req, 'pipelineId'), str(req.query.collectionId))); });
+routes.get('/pipelines', (_req, res) => { res.json(S.pipelineRows()); });
+routes.get('/pipelines/:pipelineId', (req, res) => { res.json(S.pipelineDetail(param(req, 'pipelineId'))); });
 routes.post('/pipelines/:pipelineId/ask', async (req, res) => { res.json(await S.ask(param(req, 'pipelineId'), body(req))); });
 routes.get('/pipelines/:pipelineId/evaluation', (req, res) => { res.json(S.evaluationView(param(req, 'pipelineId'), str(req.query.collectionId))); });
 routes.post('/pipelines/:pipelineId/evaluations', (req, res) => {
   res.status(202).json(S.startEvaluation(param(req, 'pipelineId'), { collectionId: str(body(req).collectionId) }));
 });
+
+routes.get('/custom-pipelines', (_req, res) => { res.json(S.customRows()); });
+routes.get('/custom-pipelines/preview', (req, res) => { res.json(S.customPreview(req.query as Record<string, unknown>)); });
+routes.post('/custom-pipelines', (req, res) => { res.status(201).json(S.createCustom(body(req))); });
+routes.delete('/custom-pipelines/:pipelineId', (req, res) => { S.deleteCustom(param(req, 'pipelineId')); res.status(204).end(); });
 
 routes.get('/comparison', (req, res) => { res.json(S.comparisonView(req.query.keys)); });
 routes.get('/jobs', (req, res) => { res.json(S.jobsView(req.query.kind, req.query.pipelineId)); });

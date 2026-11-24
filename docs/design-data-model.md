@@ -8,6 +8,7 @@ erDiagram
   collections ||--o{ nodes : "コレクションに入る"
   nodes ||--o{ nodes : "親と子（parent_id）"
   collections ||--o{ eval_runs : "評価に使ったコレクション"
+  collections ||--o{ custom_pipelines : "独自のパイプラインのコレクション"
   jobs ||--o| eval_runs : "評価の処理"
   eval_runs ||--|{ eval_results : "質問ごとの結果"
   documents ||--o{ xl_tables : "Excel の表"
@@ -15,7 +16,7 @@ erDiagram
   graph_communities ||--o{ graph_entities : "コミュニティ"
 ```
 
-- パイプラインは定数（`backend/src/pipelines/index.ts`。`docs/design-architecture.md`「パイプラインの定義」）で、テーブルには持たない。`eval_runs.pipeline_id` と `settings` の値は、その定数にある ID だけを書く（BR-24。業務ロジックで確かめる）
+- 既定のパイプラインは定数（`backend/src/pipelines/index.ts`。`docs/design-architecture.md`「パイプラインの定義」）で、テーブルには持たない。独自のパイプライン（B-041）は `custom_pipelines` に持つ。`eval_runs.pipeline_id` と `custom_pipelines.base_id` は、定数か `custom_pipelines` にある ID だけを書く（BR-24。業務ロジックで確かめる）
 - 評価の質問セットは `data/eval/golden_set.csv` を評価のたびに読む（テーブルに写さない。BR-06・BR-12）
 - Chroma（`data/vectordb/`）のコレクションは、`collections` のベクトルを持つ行と同じ名前で作り、各ベクトルの ID は `nodes.node_id` と同じにする。本文は持たない
 
@@ -25,7 +26,8 @@ erDiagram
 | collections | `CollectionRecord` | マスタ | 追加・更新（作成・再計算）。行は削除しない | 既定の 21 行 ＋ 追加したもの |
 | nodes | `NodeRecord` | トランザクション | 追加・削除（投入・削除・作成・再計算） | 約 2,000（チャンク）＋ 親・木・要約【推測：企画書 6. のデモの値】 |
 | nodes_backup | `NodeRecord` ＋ `jobId` | トランザクション | 追加・削除（処理の取り消し用。処理が完了したら消す） | 0 |
-| settings | `SettingRecord` | マスタ | 更新 | 1（`active_pipeline`） |
+| settings | `SettingRecord` | マスタ | 更新 | 1（`llm_model`） |
+| custom_pipelines | `CustomPipelineRecord` | マスタ | 追加・削除（未評価のものだけ。BR-27）。更新しない | 0 から |
 | jobs | `JobRecord` | トランザクション | 追加・更新 | 0 から |
 | eval_runs | `EvalRunRecord` | トランザクション | 追加・更新（集計を書き込む）。削除しない | 0 から |
 | eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 48 |
@@ -100,8 +102,26 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 
 | 列名 | キー | 型 | 必須 | 制約 | 例 |
 |---|---|---|---|---|---|
-| キー | `key` | 文字列 | 必須 | 主キー。`active_pipeline`（使用中のパイプライン）と `llm_model`（LLM のモデル。FR-95） | active_pipeline |
-| 値 | `value` | 文字列 | 必須 | `パイプラインの ID@コレクション`（パイプラインの定数とコレクションにある値。BR-24） | hybrid_rerank@md_500 |
+| キー | `key` | 文字列 | 必須 | 主キー。`llm_model`（LLM のモデル。FR-95） | llm_model |
+| 値 | `value` | 文字列 | 必須 | Claude のモデルの ID | claude-haiku-5-5 |
+
+- B-041 より前のデータベースに残る `active_pipeline`（使用中のパイプライン）の行は、読まない（使用中のパイプラインはなくした）。消さずに残す
+
+### 独自のパイプライン（custom_pipelines）
+
+| 列名 | キー | 型 | 必須 | 制約 | 例 |
+|---|---|---|---|---|---|
+| パイプラインの ID | `pipelineId` | 文字列 | 必須 | 主キー。`custom_` ＋ 2 桁以上の連番（既存の最大値 + 1。BR-21） | custom_01 |
+| 名前 | `name` | 文字列 | 必須 | 1〜60 字。既定のパイプラインと独自のパイプラインの名前と重ならない | 絞り込み＋再ランキング |
+| 複製元 | `baseId` | 文字列 | 必須 | 初版〜B-06 か `custom_pipelines` の ID（前提のパイプラインになる） | md_filter |
+| コレクション | `collectionId` | 文字列 | 必須 | `collections` にある、段落優先・見出しで節・親子のベクトルのコレクション（BR-13） | md_500 |
+| 絞り込み | `filter` | 文字列 | 必須 | `none`／`date`（今の版に絞る） | date |
+| 候補の取得 | `retrieve` | 文字列 | 必須 | `vec`／`hybrid`（ベクトル＋キーワードを RRF で統合） | vec |
+| 採点し直し | `rerank` | 真偽 | 必須 | 0／1 | 1 |
+| 渡す文脈 | `context` | 文字列 | 必須 | `chunk`（チャンク 5 件）／`parent`（親の節を最大 4 件） | chunk |
+| 作成日時 | `createdAt` | 日時 | 必須 | | 2026-11-24 13:05:00 |
+
+- 保存した後に変えない（変える API はない。BR-27）。評価したもの・評価が実行中か待ちのもの・複製元になっているものは削除できない
 
 ### 処理（jobs）
 
@@ -240,6 +260,18 @@ CREATE TABLE IF NOT EXISTS settings (
   value  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS custom_pipelines (
+  pipeline_id    TEXT PRIMARY KEY CHECK (pipeline_id GLOB 'custom_[0-9][0-9]*'),
+  name           TEXT NOT NULL UNIQUE CHECK (length(name) BETWEEN 1 AND 60),
+  base_id        TEXT NOT NULL,
+  collection_id  TEXT NOT NULL REFERENCES collections(collection_id),
+  filter         TEXT NOT NULL CHECK (filter IN ('none','date')),
+  retrieve       TEXT NOT NULL CHECK (retrieve IN ('vec','hybrid')),
+  rerank         INTEGER NOT NULL CHECK (rerank IN (0,1)),
+  context        TEXT NOT NULL CHECK (context IN ('chunk','parent')),
+  created_at     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS jobs (
   job_id         INTEGER PRIMARY KEY,
   kind           TEXT NOT NULL CHECK (kind IN ('投入','作成','再計算','評価')),
@@ -368,7 +400,13 @@ export interface NodeRecord {
   effectiveFrom: string | null; effectiveTo: string | null; repKind: 'summary' | 'question' | 'table' | null;
 }
 export type LlmModel = 'claude-haiku-5-5' | 'claude-sonnet-5-5' | 'claude-opus-5-5';
-export interface SettingRecord { key: 'active_pipeline' | 'llm_model'; value: string }
+export interface SettingRecord { key: 'llm_model'; value: string }
+export type CustomFilter = 'none' | 'date';
+export type CustomRetrieve = 'vec' | 'hybrid';
+export type CustomContext = 'chunk' | 'parent';
+/** 独自のパイプラインの段階の設定（B-041。docs/design-architecture.md「独自のパイプライン」） */
+export interface CustomPipelineSettings { collectionId: string; filter: CustomFilter; retrieve: CustomRetrieve; rerank: boolean; context: CustomContext }
+export interface CustomPipelineRecord extends CustomPipelineSettings { pipelineId: string; name: string; baseId: string; createdAt: string }
 export interface JobRecord {
   jobId: number; kind: JobKind; target: string; pipelineId: string | null; collectionId: string | null; status: JobStatus;
   done: number; total: number; message: string; createdAt: string; startedAt: string | null; finishedAt: string | null;
@@ -390,26 +428,26 @@ export interface GraphCommunityRecord { communityId: number; level: number; summ
 
 // ===== 画面に返す型（名称と計算で求める値を足したもの。〇〇View） =====
 export interface PipelineKey { pipelineId: string; collectionId: string }
-export interface ActivePipelineView extends PipelineKey { name: string }
 export interface MismatchView { collectionId: string; recordedModel: string; recordedDimensions: number; message: string }
 export interface StatusView {
-  activePipeline: ActivePipelineView; embeddingProvider: string; embeddingModel: string; embeddingDimensions: number;
+  llmModel: LlmModel; llmModels: LlmModel[];
+  embeddingProvider: string; embeddingModel: string; embeddingDimensions: number;
   mismatches: MismatchView[]; runningJob: JobView | null; hasPendingJobs: boolean;
 }
 export interface ConnectionCheckResult { embedding: 'OK' | '失敗'; llm: 'OK' | '失敗'; error: string | null }
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
 export interface DocumentListView { summary: { total: number; inUse: number; updated: number; unused: number }; documents: DocumentView[] }
 export interface StageCell { value: string; changed: boolean }
-export interface CollectionOption { collectionId: string; label: string; disabled: boolean; reason: string | null }
+export interface ChoiceOption { value: string; label: string; disabled: boolean; reason: string | null }
 export interface PipelineRowView extends PipelineKey {
-  no: string; name: string; isActive: boolean; canSelectCollection: boolean; collectionOptions: CollectionOption[];
+  no: string; name: string; isCustom: boolean; collectionChanged: boolean;
   load: StageCell; split: StageCell; index: StageCell; route: StageCell;
   filter: StageCell; retrieve: StageCell; rerank: StageCell; context: StageCell;
   baseId: string | null; readiness: Readiness; accuracy: number | null;
 }
 export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' | 'モデル不一致' }
 export interface PipelineDetailView extends PipelineRowView {
-  description: string; ancestors: string[]; neededCollections: NeededCollectionView[]; canUse: boolean; blockedReason: string | null;
+  description: string; neededCollections: NeededCollectionView[]; blockedReason: string | null; evaluated: boolean; canDelete: boolean;
 }
 export interface SourceView { rank: number; docId: string | null; docName: string; headingPath: string; excerpt: string; score: number }
 export interface AskResult extends PipelineKey {
@@ -419,7 +457,7 @@ export interface AskResult extends PipelineKey {
 export interface Delta { text: string; tone: 'good' | 'bad' | 'none' }
 export interface KpiView { label: string; value: string; delta: Delta | null; note: string }
 export interface TypeCompareRow { category: QuestionCategory | '全体（根拠の取得率）'; base: string; current: string; currentHigher: boolean; delta: Delta }
-export interface RunView { runId: number; at: string; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
+export interface RunView { runId: number; at: string; llmModel: LlmModel; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
 export interface QuestionResultView {
   questionId: string; category: QuestionCategory; question: string; correct: boolean; baseCorrect: boolean | null;
   change: '改善' | '悪化' | '変化なし' | '—'; reason: string;
@@ -429,8 +467,8 @@ export interface EvaluationView extends PipelineKey {
   kpis: KpiView[]; typeCompare: TypeCompareRow[]; runs: RunView[]; questions: QuestionResultView[];
 }
 export interface ComparisonRow extends PipelineKey {
-  no: string; name: string; isActive: boolean; accuracy: number; basicAccuracy: number; recall: number; mrr: number;
-  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number;
+  no: string; name: string; accuracy: number; basicAccuracy: number; recall: number; mrr: number;
+  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel;
 }
 export interface CompareCell { value: string; best: boolean }
 export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[] }
@@ -449,6 +487,13 @@ export interface CollectionListView {
   nodeKinds: { kind: NodeKind; count: number }[];
 }
 export interface CollectionPreview { name: string; ftsName: string | null; error: string | null }
+export interface CustomPipelinePreview {
+  baseId: string; settings: CustomPipelineSettings; bases: { pipelineId: string; label: string }[];
+  cells: { load: StageCell; split: StageCell; index: StageCell; collection: StageCell; route: StageCell; filter: StageCell; retrieve: StageCell; rerank: StageCell; context: StageCell };
+  options: { collectionId: ChoiceOption[]; filter: ChoiceOption[]; retrieve: ChoiceOption[]; rerank: ChoiceOption[]; context: ChoiceOption[] };
+  /** 保存できない理由（名前が空・重なり・選んだ組み合わせが成り立たない）。保存できるときは null */
+  error: string | null;
+}
 export interface ChunkCountView { columns: string[]; totals: number[]; rows: { docId: string; name: string; docType: DocType; counts: (number | null)[] }[] }
 export interface StoreItemView { store: string; kind: string; name: string; rows: number | null; disabled: boolean }
 export interface StoreTreeView { stores: { store: string; path: string; groups: { label: string; items: StoreItemView[] }[] }[] }
@@ -460,12 +505,13 @@ export interface StoreContentView {
 // ===== 画面から送る型（〇〇Input） =====
 export interface AskInput { question: string; collectionId?: string }
 export interface EvaluationInput { collectionId?: string }
-export interface ActivePipelineInput { pipelineId: string; collectionId: string }
+export interface CustomPipelineInput extends CustomPipelineSettings { name: string; baseId: string }
 export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean }
 
 // ===== 共通（処理の受付・エラーの本文 ApiErrorBody など） =====
 export interface JobAccepted { jobId: number; collectionId?: string }
 export interface ApiErrorBody { error: string; details?: string[] }
+export interface LlmModelInput { llmModel: LlmModel }
 ```
 
 ## 4.4. 取り込みと書き出しの規則

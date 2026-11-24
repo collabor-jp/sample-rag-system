@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import type {
-  CollectionRecord, DocumentRecord, EvalResultRecord, EvalRunRecord, JobRecord, JobStatus, NodeRecord, XlTableRecord,
+  CollectionRecord, CustomPipelineRecord, DocumentRecord, EvalResultRecord, EvalRunRecord, JobRecord, JobStatus, NodeRecord, XlTableRecord,
 } from '../../shared/types.js';
 import { CONFIG } from './config.js';
 import { now } from './dates.js';
@@ -64,6 +64,17 @@ CREATE INDEX IF NOT EXISTS nodes_by_parent ON nodes(parent_id);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY CHECK (key IN ('active_pipeline','llm_model')),
   value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS custom_pipelines (
+  pipeline_id TEXT PRIMARY KEY CHECK (pipeline_id GLOB 'custom_[0-9][0-9]*'),
+  name TEXT NOT NULL UNIQUE CHECK (length(name) BETWEEN 1 AND 60),
+  base_id TEXT NOT NULL,
+  collection_id TEXT NOT NULL REFERENCES collections(collection_id),
+  filter TEXT NOT NULL CHECK (filter IN ('none','date')),
+  retrieve TEXT NOT NULL CHECK (retrieve IN ('vec','hybrid')),
+  rerank INTEGER NOT NULL CHECK (rerank IN (0,1)),
+  context TEXT NOT NULL CHECK (context IN ('chunk','parent')),
+  created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS jobs (
   job_id INTEGER PRIMARY KEY,
@@ -251,12 +262,37 @@ function toCollection(r: Row | undefined): CollectionRecord | undefined {
 export const tx = <T>(fn: () => T): T => db.transaction(fn)();
 
 // ===== 設定 =====
-export function getSetting(key: 'active_pipeline' | 'llm_model'): string | undefined {
+export function getSetting(key: 'llm_model'): string | undefined {
   const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
   return r?.value;
 }
-export function setSetting(key: 'active_pipeline' | 'llm_model', value: string): void {
+export function setSetting(key: 'llm_model', value: string): void {
   db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
+}
+
+// ===== 独自のパイプライン（B-041。定義は保存した後に変えない：BR-27） =====
+const toCustom = (r: Row | undefined): CustomPipelineRecord | undefined => {
+  const c = toCamel<Omit<CustomPipelineRecord, 'rerank'> & { rerank: number }>(r);
+  return c ? { ...c, rerank: !!c.rerank } : undefined;
+};
+export function listCustomPipelines(): CustomPipelineRecord[] {
+  return (db.prepare('SELECT * FROM custom_pipelines ORDER BY created_at, pipeline_id').all() as Row[]).map((r) => toCustom(r) as CustomPipelineRecord);
+}
+export function getCustomPipeline(pipelineId: string): CustomPipelineRecord | undefined {
+  return toCustom(db.prepare('SELECT * FROM custom_pipelines WHERE pipeline_id = ?').get(pipelineId) as Row | undefined);
+}
+/** ID は custom_ ＋ 2 桁の連番（既存の最大値 + 1。BR-21） */
+export function insertCustomPipeline(c: Omit<CustomPipelineRecord, 'pipelineId' | 'createdAt'>): CustomPipelineRecord {
+  return tx(() => {
+    const max = (db.prepare("SELECT MAX(CAST(substr(pipeline_id, 8) AS INTEGER)) AS m FROM custom_pipelines").get() as { m: number | null }).m ?? 0;
+    const pipelineId = `custom_${String(max + 1).padStart(2, '0')}`;
+    db.prepare(`INSERT INTO custom_pipelines (pipeline_id, name, base_id, collection_id, filter, retrieve, rerank, context, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(pipelineId, c.name, c.baseId, c.collectionId, c.filter, c.retrieve, c.rerank ? 1 : 0, c.context, now());
+    return getCustomPipeline(pipelineId) as CustomPipelineRecord;
+  });
+}
+export function deleteCustomPipeline(pipelineId: string): void {
+  db.prepare('DELETE FROM custom_pipelines WHERE pipeline_id = ?').run(pipelineId);
 }
 
 // ===== 文書 =====
@@ -456,6 +492,10 @@ export function insertResult(r: EvalResultRecord): void {
 export function runsOf(pipelineId: string, collectionId: string): EvalRunRecord[] {
   return all<EvalRunRecord>(db.prepare("SELECT * FROM eval_runs WHERE pipeline_id = ? AND collection_id IS ? AND status = '完了' ORDER BY run_id DESC")
     .all(pipelineId, collectionId || null)).map((x) => ({ ...x, collectionId: x.collectionId ?? '' }));
+}
+/** そのパイプラインの評価の実行の件数（状態を問わない。BR-27 で削除を断るため） */
+export function countRunsOf(pipelineId: string): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM eval_runs WHERE pipeline_id = ?').get(pipelineId) as { n: number }).n;
 }
 export function latestRuns(): EvalRunRecord[] {
   return all<EvalRunRecord>(db.prepare(`SELECT * FROM eval_runs r WHERE status = '完了' AND run_id = (SELECT MAX(run_id) FROM eval_runs x
