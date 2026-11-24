@@ -40,16 +40,16 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
   const cards: [string, number | undefined][] = [['文書', s?.total], ['使用中', s?.inUse], ['更新あり', s?.updated], ['未利用', s?.unused]];
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button type="button" className="btn btn-primary" style={{ minHeight: 44 }} onClick={() => { void ingest(); }} disabled={busy} data-testid="ingest-button">未利用の文書を投入する</button>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
-        {cards.map(([l, v]) => (
-          <div key={l} className="card" style={{ padding: '8px 16px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }} data-testid="summary-card" data-label={l}>
-            <span className="lbl" style={{ fontSize: 13 }}>{l}</span>
-            <span className="num" style={{ fontSize: 18, fontWeight: 700 }} data-testid={`summary-${l}`}>{v ?? '—'}</span>
-          </div>
-        ))}
+      <div style={{ display: 'flex', alignItems: 'stretch', gap: 12 }}>
+        <div style={{ flex: '1 1 auto', minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
+          {cards.map(([l, v]) => (
+            <div key={l} className="card" style={{ padding: '8px 16px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }} data-testid="summary-card" data-label={l}>
+              <span className="lbl" style={{ fontSize: 13 }}>{l}</span>
+              <span className="num" style={{ fontSize: 18, fontWeight: 700 }} data-testid={`summary-${l}`}>{v ?? '—'}</span>
+            </div>
+          ))}
+        </div>
+        <button type="button" className="btn btn-primary" style={{ flex: '0 0 auto', minHeight: 44, whiteSpace: 'nowrap' }} onClick={() => { void ingest(); }} disabled={busy} data-testid="ingest-button">文書の登録</button>
       </div>
       <div className="card tblbox">
         <table className="tbl">

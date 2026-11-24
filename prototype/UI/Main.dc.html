@@ -140,16 +140,16 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <section style="display: flex; flex-direction: column; gap: 16px">
 <sc-if value="{{dataDocs}}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 16px">
-<button class="btn btn-primary" style="min-height: 44px" onClick="{{ingestPending}}">未利用の文書を投入する</button>
-</div>
-<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+<div style="display: flex; align-items: stretch; gap: 12px">
+<div style="flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
 <sc-for list="{{docSummary}}" as="s" hint-placeholder-count="4">
 <div class="card" style="padding: 8px 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
 <span class="lbl" style="font-size: 13px">{{s.label}}</span>
 <span class="num" style="font-size: 18px; font-weight: 700">{{s.value}}</span>
 </div>
 </sc-for>
+</div>
+<button class="btn btn-primary" style="flex: 0 0 auto; min-height: 44px; white-space: nowrap" onClick="{{ingestPending}}">文書の登録</button>
 </div>
 <div class="card tblbox">
 <table class="tbl">
