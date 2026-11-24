@@ -271,14 +271,13 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <p style="margin: 0; font-size: 12px; color: #5E554A">「埋め込みのモデル」は、そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません。［再計算］は、同じモデルで中身を作り直します。</p>
 <div class="card tblbox">
 <table class="tbl">
-<thead><tr><th>コレクション・保存先</th><th>種類</th><th>既定のパイプライン</th><th>独自のパイプライン</th><th class="num">保存件数</th><th>準備</th><th>埋め込みのモデル</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<thead><tr><th>コレクション・保存先</th><th>種類</th><th>パイプライン</th><th class="num">保存件数</th><th>準備</th><th>埋め込みのモデル</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
 <sc-for list="{{collRows}}" as="c" hint-placeholder-count="10">
 <tr class="{{c.rowCls}}">
 <td class="mono"><strong>{{c.id}}</strong></td>
 <td style="color: #5E554A">{{c.kind}}</td>
-<td class="mono" style="color: #5E554A; white-space: normal; max-width: 220px">{{c.builtinUsers}}</td>
-<td class="mono" style="color: #5E554A; white-space: normal; max-width: 180px">{{c.customUsers}}</td>
+<td class="mono" style="color: #5E554A; white-space: normal; max-width: 320px">{{c.users}}</td>
 <td class="num" style="font-weight: 700">{{c.count}}</td>
 <td><span class="{{c.readyCls}}">{{c.readyLabel}}</span></td>
 <td class="mono" style="color: #5E554A; white-space: nowrap">{{c.emb}}</td>
@@ -298,63 +297,11 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </section>
 </sc-if>
 
-<!-- ============ パイプラインの一覧 ============ -->
+<!-- ============ パイプライン（既定と独自を 1 つの表で） ============ -->
 <sc-if value="{{isMethodList}}" hint-placeholder-val="{{ false }}">
 <section style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end">
-<span style="margin-right: auto; font-size: 12px; color: #5E554A">RAG の手法の見本です。変えられません。手法を選び直して使うときは、独自のパイプラインのタブで作ります。</span>
-<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #5E554A"><span class="comp comp-chg" style="min-width: 0; padding: 3px 8px">色付き</span>＝前提のパイプラインから変えたところ</span>
-</div>
-<div class="card tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto">
-<table class="tbl tbl-freeze">
-<thead>
-<tr><th rowspan="2" class="fz1" style="vertical-align: bottom">番号</th><th rowspan="2" class="fz2" style="vertical-align: bottom">パイプライン名</th><th colspan="4" style="text-align: center; border-left: 1px solid #DDD6CA; color: #2B2620">蓄積フェーズ<span style="font-weight: 400; color: #5E554A">（文書を登録するとき）</span></th><th colspan="5" style="text-align: center; border-left: 1px solid #DDD6CA; border-right: 1px solid #DDD6CA; color: #2B2620">推論フェーズ<span style="font-weight: 400; color: #5E554A">（質問から回答を生成するとき）</span></th><th rowspan="2" class="fr2" style="vertical-align: bottom">ステータス</th><th rowspan="2" class="num fr1" style="vertical-align: bottom">正答率</th></tr>
-<tr><th style="border-left: 1px solid #DDD6CA">読み込み</th><th>分割</th><th>索引</th><th>コレクション</th><th style="border-left: 1px solid #DDD6CA">振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style="border-right: 1px solid #DDD6CA">渡す文脈</th></tr>
-</thead>
-<tbody>
-<sc-for list="{{methodRows}}" as="m" hint-placeholder-count="10">
-<tr class="{{m.rowCls}}">
-<td class="mono fz1" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
-<td class="fz2" style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
-<div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #5E554A">{{m.id}}</span></div></td>
-<sc-for list="{{m.compStore}}" as="c" hint-placeholder-count="3"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
-<td style="vertical-align: top; padding: 8px 6px; min-width: 110px"><span class="{{m.collCls}}"><span class="mono">{{m.coll}}</span></span></td>
-<sc-for list="{{m.compInfer}}" as="c" hint-placeholder-count="5"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
-<td class="fr2" style="vertical-align: top"><span class="{{m.readyCls}}">{{m.readyLabel}}</span></td>
-<td class="num fr1" style="vertical-align: top">{{m.acc}}</td>
-</tr>
-<sc-if value="{{m.expanded}}" hint-placeholder-val="{{ false }}">
-<tr class="row-detail"><td colspan="13" style="padding: 0; background: #F4F7F5; border-bottom: 2px solid #C5D6D2">
-<div class="stick-l" style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px">
-<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start">
-<div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
-<p style="margin: 0; font-size: 14px; color: #433B32; line-height: 1.6; max-width: 820px">{{dm.desc}}<sc-if value="{{dm.hasBase}}" hint-placeholder-val="{{ true }}"> <span class="badge b-info" style="margin-left: 4px; vertical-align: 1px">前提 <span class="mono" style="font-weight: 700">{{dm.baseId}}</span></span></sc-if></p>
-</div>
-<div style="flex: none; display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
-<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end">
-<sc-if value="{{dm.impl}}" hint-placeholder-val="{{ true }}"><button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button><button class="btn btn-sm" onClick="{{openAskView}}">質問する</button></sc-if>
-</div>
-<sc-if value="{{dm.blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #7E2A12; max-width: 420px; line-height: 1.5; text-align: right">{{dm.reason}}</span></sc-if>
-</div>
-</div>
-<sc-if value="{{dm.notImpl}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 14px 18px; font-size: 13px; color: #5E554A; line-height: 1.7">バックログの項目で、まだ実装していません。実装したら必要なコレクションを作成し、評価セットで前提のパイプラインと比べます。</div>
-</sc-if>
-</div>
-</td></tr>
-</sc-if>
-</sc-for>
-</tbody>
-</table>
-</div>
-</section>
-</sc-if>
-
-<!-- ============ 独自のパイプライン ============ -->
-<sc-if value="{{isCustomList}}" hint-placeholder-val="{{ false }}">
-<section style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center">
-<span style="margin-right: auto; font-size: 12px; color: #5E554A; max-width: 760px; line-height: 1.6">既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直して作ります。パイプラインごとに質問・評価できます。</span>
+<span style="margin-right: auto; font-size: 12px; color: #5E554A; max-width: 760px; line-height: 1.6">既定のパイプラインは RAG の手法の見本で、変えられません。手法を選び直すときは、既定か独自のパイプラインを複製して独自のパイプラインを作ります。</span>
 <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #5E554A"><span class="comp comp-chg" style="min-width: 0; padding: 3px 8px">色付き</span>＝前提のパイプラインから変えたところ</span>
 <button class="btn btn-primary btn-sm" onClick="{{openBuild}}" disabled="{{bld.on}}">独自のパイプラインを作る</button>
 </div>
@@ -392,10 +339,6 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </div>
 </sc-if>
-<sc-if value="{{noCustoms}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 20px; font-size: 14px; color: #5E554A; line-height: 1.7">まだ独自のパイプラインはありません。［独自のパイプラインを作る］で、既定のパイプラインを複製して作ります。</div>
-</sc-if>
-<sc-if value="{{hasCustoms}}" hint-placeholder-val="{{ true }}">
 <div class="card tblbox" style="flex: 1 1 0; min-height: 0; overflow: auto">
 <table class="tbl tbl-freeze">
 <thead>
@@ -403,6 +346,43 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <tr><th style="border-left: 1px solid #DDD6CA">読み込み</th><th>分割</th><th>索引</th><th>コレクション</th><th style="border-left: 1px solid #DDD6CA">振り分け</th><th>絞り込み</th><th>候補の取得</th><th>採点し直し</th><th style="border-right: 1px solid #DDD6CA">渡す文脈</th></tr>
 </thead>
 <tbody>
+<tr class="row-group"><td colspan="13" style="padding: 0; background: #F1EDE5; border-bottom: 1px solid #DDD6CA"><div class="stick-l" style="padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline"><strong style="font-size: 13px; color: #2B2620">既定のパイプライン</strong><span style="font-size: 12px; color: #5E554A">RAG の手法の見本（変えられません）</span></div></td></tr>
+<sc-for list="{{methodRows}}" as="m" hint-placeholder-count="10">
+<tr class="{{m.rowCls}}">
+<td class="mono fz1" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
+<td class="fz2" style="vertical-align: top; min-width: 190px"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font-size: 14px; display: inline-flex; align-items: center; gap: 6px" onClick="{{m.toggle}}" aria-expanded="{{m.expandedStr}}" aria-label="{{m.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{m.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{m.name}}</button>
+<div style="padding-left: 18px; margin-top: 2px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start"><span class="mono" style="color: #5E554A">{{m.id}}</span></div></td>
+<sc-for list="{{m.compStore}}" as="c" hint-placeholder-count="3"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
+<td style="vertical-align: top; padding: 8px 6px; min-width: 110px"><span class="{{m.collCls}}"><span class="mono">{{m.coll}}</span></span></td>
+<sc-for list="{{m.compInfer}}" as="c" hint-placeholder-count="5"><td style="vertical-align: top; padding: 8px 6px"><span class="{{c.cls}}">{{c.v}}</span></td></sc-for>
+<td class="fr2" style="vertical-align: top"><span class="{{m.readyCls}}">{{m.readyLabel}}</span></td>
+<td class="num fr1" style="vertical-align: top">{{m.acc}}</td>
+</tr>
+<sc-if value="{{m.expanded}}" hint-placeholder-val="{{ false }}">
+<tr class="row-detail"><td colspan="13" style="padding: 0; background: #F4F7F5; border-bottom: 2px solid #C5D6D2">
+<div class="stick-l" style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start">
+<div style="flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 14px; color: #433B32; line-height: 1.6; max-width: 820px">{{dm.desc}}<sc-if value="{{dm.hasBase}}" hint-placeholder-val="{{ true }}"> <span class="badge b-info" style="margin-left: 4px; vertical-align: 1px">前提 <span class="mono" style="font-weight: 700">{{dm.baseId}}</span></span></sc-if></p>
+</div>
+<div style="flex: none; display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end">
+<sc-if value="{{dm.impl}}" hint-placeholder-val="{{ true }}"><button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button><button class="btn btn-sm" onClick="{{openAskView}}">質問する</button></sc-if>
+</div>
+<sc-if value="{{dm.blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #7E2A12; max-width: 420px; line-height: 1.5; text-align: right">{{dm.reason}}</span></sc-if>
+</div>
+</div>
+<sc-if value="{{dm.notImpl}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 14px 18px; font-size: 13px; color: #5E554A; line-height: 1.7">バックログの項目で、まだ実装していません。実装したら必要なコレクションを作成し、評価セットで前提のパイプラインと比べます。</div>
+</sc-if>
+</div>
+</td></tr>
+</sc-if>
+</sc-for>
+<tr class="row-group"><td colspan="13" style="padding: 0; background: #F1EDE5; border-bottom: 1px solid #DDD6CA"><div class="stick-l" style="padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline"><strong style="font-size: 13px; color: #2B2620">独自のパイプライン</strong><span style="font-size: 12px; color: #5E554A">既定か独自のパイプラインを複製し、手法を選び直したもの（保存した定義は変えられず、評価したものは削除できません）</span></div></td></tr>
+<sc-if value="{{noCustoms}}" hint-placeholder-val="{{ false }}">
+<tr><td colspan="13" style="padding: 0"><div class="stick-l" style="padding: 14px 20px; font-size: 13px; color: #5E554A">まだ独自のパイプラインはありません。［独自のパイプラインを作る］で、既定のパイプラインを複製して作ります。</div></td></tr>
+</sc-if>
 <sc-for list="{{customRows}}" as="m" hint-placeholder-count="2">
 <tr class="{{m.rowCls}}">
 <td class="mono fz1" style="vertical-align: top; white-space: nowrap"><strong>{{m.no}}</strong></td>
@@ -439,7 +419,6 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </tbody>
 </table>
 </div>
-</sc-if>
 </section>
 </sc-if>
 
@@ -1871,13 +1850,12 @@ class Component extends DCLogic {
     var openM = function (key) { return function () {
       var parts = String(key).split('@'), pk = Object.assign({}, self.state.pick);
       if (parts[1]) pk[parts[0]] = parts[1];
-      self.setState({ tab: M(parts[0]) && M(parts[0]).custom ? 'custom' : 'method', detail: parts[0], pick: pk, view: false, sub: 'eval', result: null, unknown: false, question: '' }); }; };
+      self.setState({ tab: 'method', detail: parts[0], pick: pk, view: false, sub: 'eval', result: null, unknown: false, question: '' }); }; };
     var effOf = function (m) { var c = s.pick[m.id]; return c && c !== m.colls[0] ? M(m.id + '@' + c) : m; };
     // タブの説明は、マウスを載せたときのツールチップ（title）で出す。タブの中には見出しと説明を出さない
     var tabs = [
       ['data', 'データ', 'data/corpus/ の文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。'],
-      ['method', '既定のパイプライン','パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。ここに並ぶのは RAG の手法の見本で、変えられません。'],
-      ['custom', '独自のパイプライン', '既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります。パイプラインごとに質問・評価できます。保存した定義は変えられず、評価したものは削除できません。'],
+      ['method', 'パイプライン','パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。上段の既定のパイプラインは RAG の手法の見本で、変えられません。下段の独自のパイプラインは、既定か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直して作ったものです。'],
       ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
       ['compare', 'パイプラインの評価', '評価セット（質問と想定回答）を作って管理し、選んだ評価セットで評価したパイプラインの最新の結果を並べて、選んだパイプラインどうしを質問の種類ごとに比べます。'],
       ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
@@ -2175,7 +2153,7 @@ class Component extends DCLogic {
       var id = c.id, made = self.collMade(id), vec = /Chroma/.test(c.kind), users = usedBy(id);
       var rec = vec ? embOf(id) : '';
       var anyImpl = users.some(function (u) { return !!M(u).st; });
-      return { id: id, kind: c.kind, builtinUsers: users.filter(function (u) { return !M(u).custom; }).join('、') || '—', customUsers: users.filter(function (u) { return !!M(u).custom; }).join('、') || '—', count: made ? collCount[id].toLocaleString() + (id === 'pc_parent' ? '（親の節）' : '') : '—',
+      return { id: id, kind: c.kind, users: users.join('、') || '—', count: made ? collCount[id].toLocaleString() + (id === 'pc_parent' ? '（親の節）' : '') : '—',
         readyLabel: made ? '準備済み' : anyImpl ? '未作成' : '未作成（パイプラインが未実装）',
         readyCls: made ? 'badge b-ok' : 'badge b-mute', rowCls: made ? '' : 'row-mute',
         emb: rec ? rec + ' · ' + dimsOf(rec) + ' 次元' : '—（ベクトルなし）',
@@ -2296,9 +2274,9 @@ class Component extends DCLogic {
     var res = s.result;
     return Object.assign({
       tabs: tabs,
-      isData: s.tab === 'data', isMethodList: s.tab === 'method' && !(s.view && dMethod && dMethod.st), isMethodView: (s.tab === 'method' || s.tab === 'custom') && !!(s.view && dMethod && dMethod.st),
-      isCustomList: s.tab === 'custom' && !(s.view && dMethod && dMethod.st), customRows: customRows, hasCustoms: customRows.length > 0, noCustoms: customRows.length === 0,
-      viewBack: s.tab === 'custom' ? '独自のパイプライン' : '既定のパイプライン',
+      isData: s.tab === 'data', isMethodList: s.tab === 'method' && !(s.view && dMethod && dMethod.st), isMethodView: s.tab === 'method' && !!(s.view && dMethod && dMethod.st),
+      customRows: customRows, hasCustoms: customRows.length > 0, noCustoms: customRows.length === 0,
+      viewBack: 'パイプライン',
       openBuild: function () { var bs = SAMPLE_SET.parent_child; self.setState({ build: { base: 'parent_child', name: '', coll: bs.coll, filter: bs.filter, retrieve: bs.retrieve, rerank: bs.rerank, context: bs.context }, detail: '' }); },
       viewLabel: s.sub === 'ask' ? '質問する' : '評価',
       openEvalView: function () { self.setState({ view: true, sub: 'eval' }); },
@@ -2306,7 +2284,7 @@ class Component extends DCLogic {
       closeView: function () { self.setState({ view: false }); },
       isCompare: s.tab === 'compare', isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
       // データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）。パイプラインの一覧は見出しと番号・パイプライン名の列を固定する（.tbl-freeze）
-      mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' || ((s.tab === 'method' || s.tab === 'custom') && !(s.view && dMethod && dMethod.st)) ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
+      mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' || (s.tab === 'method' && !(s.view && dMethod && dMethod.st)) ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
       runningJob: !!runningJob, runningLabel: runningJob ? '処理中: ' + runningJob.kind + ' ' + runningJob.target + ' ' + runningJob.done + '/' + runningJob.total : '',
       docSummary: docSummary, docRows: docRows, collOptions: collOptions, docColl: s.docColl,
       srcRows: srcRows, hasSources: srcRows.length > 0, noSources: srcRows.length === 0,
@@ -2361,7 +2339,7 @@ class Component extends DCLogic {
             var n = METHODS.filter(function (x) { return x.custom; }).length + 1, id = 'custom_' + pad(n);
             while (M(id)) { n++; id = 'custom_' + pad(n); }
             METHODS.push(makeCustom(id, name, base.id, set));
-            self.setState({ build: null, detail: id, tab: 'custom', status: '独自のパイプライン「' + name + '」を保存しました。' });
+            self.setState({ build: null, detail: id, tab: 'method', status: '独自のパイプライン「' + name + '」を保存しました。' });
           } };
       })(),
       cancelDelete: function () { self.setState({ deleteTarget: '' }); },

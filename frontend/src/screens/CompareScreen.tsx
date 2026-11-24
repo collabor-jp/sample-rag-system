@@ -61,8 +61,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
     if (i >= 0) { if (cur.length <= 1) return; cur.splice(i, 1); } else { if (cur.length >= MAX_SELECT) return; cur.push(k); }
     ctx.setNav({ compareKeys: cur });
   };
-  // 独自のパイプラインは「独自のパイプライン」のタブで開く
-  const openRow = (pipelineId: string, no: string) => ctx.goto(no === '独自' ? 'custom' : 'method', { detail: pipelineId, view: 'eval' });
+  const openRow = (pipelineId: string) => ctx.goto('method', { detail: pipelineId, view: 'eval' });
 
   const all = selOk ? cv?.all ?? [] : [];
   const maxAcc = all.length ? Math.max(...all.map((r) => r.accuracy)) : 0;
@@ -100,7 +99,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
                 {all.map((r) => (
                   <tr key={keyOf(r)} data-testid="compare-all-row" data-key={keyOf(r)}>
                     <td className="mono">{r.no}</td>
-                    <td><button type="button" className="btn-link" style={{ padding: 0, minHeight: 0, textAlign: 'left' }} onClick={() => openRow(r.pipelineId, r.no)}>{r.name}</button></td>
+                    <td><button type="button" className="btn-link" style={{ padding: 0, minHeight: 0, textAlign: 'left' }} onClick={() => openRow(r.pipelineId)}>{r.name}</button></td>
                     <td className="mono" style={{ color: '#5E554A', whiteSpace: 'nowrap' }} data-testid="compare-embedding">{r.embeddingModel ?? '—'}</td>
                     <td className="mono">{r.llmModel}</td>
                     <td className={`num${r.accuracy >= 60 ? ' cell-hi' : r.accuracy >= 40 ? ' cell-mid' : ''}`} data-testid="compare-accuracy">{pct(r.accuracy)}</td>

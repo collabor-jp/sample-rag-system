@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { ChoiceOption, CustomPipelinePreview, CustomPipelineSettings, PipelineDetailView, PipelineRowView, StageCell } from '../../../shared/types';
+import type { ChoiceOption, CustomPipelinePreview, CustomPipelineSettings, PipelineDetailView, StageCell } from '../../../shared/types';
 import { api, qs } from '../api';
-import { ConfirmDialog } from '../components/ConfirmDialog';
-import { PipelineTable } from '../components/PipelineTable';
 import type { Ctx } from '../ctx';
-import { useDetail } from './PipelineScreen';
-import { PipelineViewScreen } from './PipelineViewScreen';
 
 interface Build { baseId: string; name: string; settings: CustomPipelineSettings | null }
 
@@ -24,8 +20,8 @@ const Cell = ({ c }: { c: StageCell }) => (
   <td style={{ verticalAlign: 'top', padding: '8px 6px' }}><span className={c.changed ? 'comp comp-chg' : 'comp'} data-changed={c.changed ? '1' : '0'}>{c.value}</span></td>
 );
 
-/** 作るカード（Main.dc.html 318〜351 行）。出来上がりと選べるかどうかは、バックエンドが返す（BR-13） */
-function BuildCard({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (dm: PipelineDetailView) => void; onCancel: () => void }) {
+/** SC-07 独自のパイプラインを作るカード（Main.dc.html 308〜341 行）。出来上がりと選べるかどうかは、バックエンドが返す（BR-13） */
+export function BuildCard({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (dm: PipelineDetailView) => void; onCancel: () => void }) {
   const [b, setB] = useState<Build>({ baseId: 'parent_child', name: '', settings: null });
   const [pv, setPv] = useState<CustomPipelinePreview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,51 +99,5 @@ function BuildCard({ ctx, onSaved, onCancel }: { ctx: Ctx; onSaved: (dm: Pipelin
         <button type="button" className="btn btn-primary btn-sm" onClick={() => { void save(); }} disabled={busy || !pv || !!pv.error} data-testid="build-save">保存する</button>
       </div>
     </div>
-  );
-}
-
-/** SC-07 独自のパイプライン（Main.dc.html 311〜401 行） */
-export function CustomPipelineScreen({ ctx }: { ctx: Ctx }) {
-  const { detail, view } = ctx.nav;
-  const [rows, setRows] = useState<PipelineRowView[] | null>(null);
-  const [building, setBuilding] = useState(false);
-  const [deleting, setDeleting] = useState<PipelineDetailView | null>(null);
-  const [busy, setBusy] = useState(false);
-  const { dm, reload } = useDetail(ctx);
-
-  const loadRows = async () => { try { setRows(await api.get<PipelineRowView[]>('/api/custom-pipelines')); } catch (e) { ctx.err(e); } };
-  useEffect(() => { void loadRows(); }, [ctx.tick]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (view && detail && dm) return <PipelineViewScreen ctx={ctx} detail={dm} backLabel="独自のパイプライン" onChanged={() => { void reload(); }} />;
-
-  const remove = async () => {
-    if (!deleting) return;
-    setBusy(true);
-    try {
-      await api.del(`/api/custom-pipelines/${encodeURIComponent(deleting.pipelineId)}`);
-      ctx.ok(`独自のパイプライン「${deleting.name}」を削除しました。`);
-      ctx.setNav({ detail: null });
-      await loadRows();
-    } catch (e) { ctx.err(e); } finally { setBusy(false); setDeleting(null); }
-  };
-
-  return (
-    <section style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 24px', alignItems: 'center' }}>
-        <span style={{ marginRight: 'auto', fontSize: 12, color: '#5E554A', maxWidth: 760, lineHeight: 1.6 }}>既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直して作ります。パイプラインごとに質問・評価できます。</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#5E554A' }}><span className="comp comp-chg" style={{ minWidth: 0, padding: '3px 8px' }}>色付き</span>＝前提のパイプラインから変えたところ</span>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => { setBuilding(true); ctx.setNav({ detail: null }); }} disabled={building} data-testid="open-build">独自のパイプラインを作る</button>
-      </div>
-      {building && <BuildCard ctx={ctx} onCancel={() => setBuilding(false)}
-        onSaved={(d) => { setBuilding(false); ctx.setNav({ detail: d.pipelineId, view: null }); void loadRows(); }} />}
-      {rows && rows.length === 0 && <div className="card" style={{ padding: 20, fontSize: 14, color: '#5E554A', lineHeight: 1.7 }} data-testid="custom-empty">まだ独自のパイプラインはありません。［独自のパイプラインを作る］で、既定のパイプラインを複製して作ります。</div>}
-      {rows && rows.length > 0 && (
-        <PipelineTable rows={rows} detail={detail} dm={dm} testId="custom-table-box" showNeeded
-          onToggle={(id) => ctx.setNav({ detail: detail === id ? null : id, view: null })}
-          onEval={() => ctx.setNav({ view: 'eval' })} onAsk={() => ctx.setNav({ view: 'ask' })} onDelete={() => setDeleting(dm)} />
-      )}
-      {deleting && <ConfirmDialog title="独自のパイプラインを削除しますか" body={`「${deleting.name}」を一覧から削除します。まだ評価していないので、評価の記録は消えません。`}
-        okLabel="削除する" busy={busy} onOk={() => { void remove(); }} onCancel={() => setDeleting(null)} />}
-    </section>
   );
 }

@@ -155,7 +155,7 @@ test('AC-52 コレクションを追加すると名前が「md_1500（＋md_1500
   await page.getByTestId('coll-create').click();
   await expect(footer(page)).toHaveText('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
   await expect(footer(page)).toHaveText('コレクション「md_1500」の作成が完了しました。', { timeout: 120_000 });
-  await tab(page, 'custom');
+  await tab(page, 'method');
   await page.getByTestId('open-build').click();
   await page.getByTestId('bd-base').selectOption('md_filter');
   await expect(page.getByTestId('bd-coll').locator('option[value="md_1500"]')).toBeEnabled();
@@ -226,7 +226,7 @@ test('パイプラインの表を下・右にスクロールしても、見出�
   expect(Math.abs(head.y - b.y)).toBeLessThan(3);
   expect(Math.abs(no.x - b.x)).toBeLessThan(3);
   expect(head.x).toBeLessThan(b.x + 80);
-  // いちばん下の行の名前の列も左に残る
+  // 既定のパイプラインの段のいちばん下の行の名前の列も左に残る
   const last = page.getByTestId('pipeline-toggle-router');
   const lb = (await last.boundingBox())!;
   expect(lb.x).toBeLessThan(b.x + 120);
@@ -273,16 +273,21 @@ async function createApi(name: string, baseId: string, set: Record<string, unkno
   return (await r.json()) as PipelineDetailView;
 }
 
-test('AC-83 独自のパイプラインが 1 つもないときは「まだ独自のパイプラインはありません」と出る', async ({ page }) => {
+test('AC-83 パイプラインのタブの 1 つの表に、既定のパイプラインの段・独自のパイプラインの段の順に出て、独自のパイプラインが 1 つもないときは「まだ独自のパイプラインはありません」と出る', async ({ page }) => {
   expect(await customs()).toEqual([]);
   await page.goto('/');
-  await tab(page, 'custom');
-  await expect(page.getByTestId('custom-empty')).toContainText('まだ独自のパイプラインはありません');
+  await tab(page, 'method');
+  await expect(page.getByTestId('tab-method')).toHaveText('パイプライン');
+  const box = page.getByTestId('pipeline-table-box');
+  await expect(box.locator('[data-testid^="pipeline-group-"]')).toHaveText([/^既定のパイプライン/, /^独自のパイプライン/]);
+  await expect(box.locator('[data-testid^="pipeline-row-"]')).toHaveCount(15);
+  await expect(box.getByTestId('custom-empty')).toContainText('まだ独自のパイプラインはありません');
+  await expect(page.getByTestId('open-build')).toBeVisible();
 });
 
 test('AC-78 md_filter を複製して〔採点し直し〕を足すと行が足され、前提が md_filter、〔候補の取得〕〔採点し直し〕だけに色が付き MSG-24 が出る', async ({ page }) => {
   await page.goto('/');
-  await tab(page, 'custom');
+  await tab(page, 'method');
   await page.getByTestId('open-build').click();
   await page.getByTestId('bd-base').selectOption('md_filter');
   await expect(page.getByTestId('bd-filter')).toHaveValue('date');
@@ -302,18 +307,17 @@ test('AC-78 md_filter を複製して〔採点し直し〕を足すと行が足�
   await expect(page.getByTestId('build-preview').locator('[data-changed="1"]')).toHaveText(['ベクトル 上位 20 件', 'LLM で採点し直し']);
   await page.getByTestId('build-save').click();
   await expect(footer(page)).toHaveText('独自のパイプライン「絞り込み＋再ランキング」を保存しました。');
-  const rows = page.getByTestId('custom-table-box').locator('[data-testid^="pipeline-row-"]');
-  await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText('独自');
-  await expect(rows.first().locator('.comp-chg')).toHaveText(['ベクトル 上位 20 件', 'LLM で採点し直し']);
+  // 同じ表の、既定のパイプラインの 15 行の後（独自のパイプラインの段）に足される
+  const rows = page.getByTestId('pipeline-table-box').locator('[data-testid^="pipeline-row-"]');
+  await expect(rows).toHaveCount(16);
+  await expect(rows.last()).toContainText('独自');
+  await expect(rows.last().locator('.comp-chg')).toHaveText(['ベクトル 上位 20 件', 'LLM で採点し直し']);
+  await expect(page.getByTestId('custom-empty')).toHaveCount(0);
   const detail = page.getByTestId('pipeline-detail');
   await expect(detail.getByTestId('base-pill')).toHaveText('前提 md_filter');
   await expect(detail).toContainText('「メタデータで絞り込み」を複製し、採点し直しを選び直した独自のパイプライン。');
   await expect(detail.getByTestId('needed-collections')).toContainText('md_500');
   await expect(detail.getByTestId('delete-pipeline')).toBeVisible();
-  // 既定のパイプラインのタブには出ない
-  await tab(page, 'method');
-  await expect(page.locator('[data-testid^="pipeline-row-"]')).toHaveCount(15);
 });
 
 test('AC-13 独自のパイプラインで「ベクトル＋キーワード」を選ぶと、FTS5 のないコレクションは理由付きで選べず、API でも 422 と MSG-E24／AC-30 既定のパイプラインに既定以外のコレクションを指定すると 422', async () => {
@@ -342,12 +346,12 @@ test('AC-79 独自のパイプラインを評価すると、前提（md_filter�
   expect(v.kpis[1].delta?.text).toMatch(/^前提との差 /);
   const cmp = (await (await api.get('/api/comparison')).json()) as ComparisonView;
   expect(cmp.all.at(-1)).toMatchObject({ pipelineId: c.pipelineId, no: '独自', name: '絞り込み＋再ランキング' });
-  // 比較のタブから開くと、独自のパイプラインのタブの評価の画面になる
+  // 比較のタブから開くと、パイプラインのタブの評価の画面になる
   await page.goto('/');
   await tab(page, 'compare');
   await page.getByTestId('compare-all-row').last().locator('button').first().click();
-  await expect(page.getByTestId('tab-custom')).toHaveClass(/tab-on/);
-  await expect(page.getByTestId('breadcrumb-pipelines')).toHaveText('独自のパイプライン');
+  await expect(page.getByTestId('tab-method')).toHaveClass(/tab-on/);
+  await expect(page.getByTestId('breadcrumb-pipelines')).toHaveText('パイプライン');
 });
 
 test('AC-11 md_filter を複製してコレクションを md_1500 にすると、前提は md_filter（md_500）。前提が未評価なら「前提が未評価」', async () => {
@@ -380,7 +384,7 @@ test('AC-80 評価した独自のパイプラインは削除できず（MSG-E45�
   expect(await errorOf(r)).toBe('ほかの独自のパイプラインの複製元になっているので、削除できません。');
   const tmp = await createApi('消してよいもの', 'md_filter', SETTINGS.md_filter);
   await page.goto('/');
-  await tab(page, 'custom');
+  await tab(page, 'method');
   await page.getByTestId(`pipeline-toggle-${evaluated.pipelineId}`).click();
   await expect(page.getByTestId('pipeline-detail').getByTestId('delete-pipeline')).toHaveCount(0);
   await expect(page.getByTestId('pipeline-detail').getByTestId('evaluated-note')).toHaveText('評価したので削除できません。');
@@ -668,8 +672,7 @@ test('タブの説明はタブにマウスを載せたときのツールチッ�
   await page.goto('/');
   const tabs: [string, string, string][] = [
     ['data', 'データ', '文書とコレクションは、すべてのパイプラインで共有します'],
-    ['method', '既定のパイプライン', 'ここに並ぶのは RAG の手法の見本で、変えられません'],
-    ['custom', '独自のパイプライン', 'コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります'],
+    ['method', 'パイプライン', '上段の既定のパイプラインは RAG の手法の見本で、変えられません'],
     ['compare', 'パイプラインの評価', '選んだパイプラインどうしを質問の種類ごとに比べます'],
     ['jobs', '処理', 'すべてのパイプラインを通して 1 件ずつ順に実行します'],
     ['db', 'データ管理（開発者向け）', '読み取りだけで参照します'],
@@ -761,15 +764,15 @@ test('AC-71 設定のタブで claude-sonnet-5-5 を選ぶと MSG-23 が出て�
   }
 });
 
-test('AC-88 埋め込みのモデルを変えても確認ダイアログは出ず、作成済みのコレクションは変わらない／AC-51 コレクションのモデルと、既定・独自のパイプラインの列が出る', async ({ page }) => {
+test('AC-88 埋め込みのモデルを変えても確認ダイアログは出ず、作成済みのコレクションは変わらない／AC-51 コレクションのモデルと、使うパイプラインの列が出る', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'coll');
   await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-small · 1536 次元');
   await expect(page.getByTestId('coll-row-md_500_fts').getByTestId('coll-recorded')).toHaveText('—（ベクトルなし）');
-  // 使うパイプラインは、既定と独自の 2 列に分かれる（B-063）
-  await expect(page.locator('thead').first()).toContainText('既定のパイプライン');
-  await expect(page.locator('thead').first()).toContainText('独自のパイプライン');
-  await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-used-builtin')).toContainText('flat_500');
+  // 使うパイプラインは、既定と独自を分けずに「パイプライン」の 1 列に出す
+  await expect(page.locator('thead').first().locator('th', { hasText: /^パイプライン$/ })).toHaveCount(1);
+  await expect(page.locator('thead').first()).not.toContainText('既定のパイプライン');
+  await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-used')).toContainText('flat_500');
   // 追加するときの既定の埋め込みのモデルは、「一覧｜チャンク数」のセグメントと同じ 1 行の右に出る（「一覧」のときだけ）
   const segBox = (await page.getByTestId('coll-seg').boundingBox())!;
   const embBox = (await page.getByTestId('coll-embedding').boundingBox())!;

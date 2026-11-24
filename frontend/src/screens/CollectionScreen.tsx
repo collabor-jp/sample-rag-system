@@ -96,7 +96,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
       <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>「埋め込みのモデル」は、そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません。［再計算］は、同じモデルで中身を作り直します。</p>
       <div className="card tblbox">
         <table className="tbl">
-          <thead><tr><th>コレクション</th><th>種類</th><th>既定のパイプライン</th><th>独自のパイプライン</th><th className="num">保存件数</th><th>準備</th><th>埋め込みのモデル</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
+          <thead><tr><th>コレクション</th><th>種類</th><th>パイプライン</th><th className="num">保存件数</th><th>準備</th><th>埋め込みのモデル</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
           <tbody>
             {(list?.collections ?? []).map((c) => {
               const made = c.builtAt !== null;
@@ -104,8 +104,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
                 <tr key={c.collectionId} className={made ? '' : 'row-mute'} data-testid={`coll-row-${c.collectionId}`} data-ready={c.readiness}>
                   <td className="mono"><strong>{c.collectionId}</strong></td>
                   <td style={{ color: '#5E554A' }}>{c.kindLabel}</td>
-                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 220 }} data-testid="coll-used-builtin">{c.usedByBuiltin.join('、') || '—'}</td>
-                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 180 }} data-testid="coll-used-custom">{c.usedByCustom.join('、') || '—'}</td>
+                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 320 }} data-testid="coll-used">{[...c.usedByBuiltin, ...c.usedByCustom].join('、') || '—'}</td>
                   <td className="num" style={{ fontWeight: 700 }} data-testid="coll-count">{c.count === null ? '—' : `${c.count.toLocaleString('ja-JP')}${c.countNote}`}</td>
                   <td><Pill cls={readyCls(c.readiness)}>{c.readiness}</Pill></td>
                   <td className="mono" style={{ color: '#5E554A', whiteSpace: 'nowrap' }} data-testid="coll-recorded">

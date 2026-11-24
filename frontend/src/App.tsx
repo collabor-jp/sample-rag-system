@@ -5,7 +5,6 @@ import { Footer, Header, type Message, type Tab } from './components/Header';
 import type { Ctx, Nav } from './ctx';
 import { DataScreen } from './screens/DataScreen';
 import { PipelineScreen } from './screens/PipelineScreen';
-import { CustomPipelineScreen } from './screens/CustomPipelineScreen';
 import { CompareScreen } from './screens/CompareScreen';
 import { JobsScreen } from './screens/JobsScreen';
 import { StoreScreen } from './screens/StoreScreen';
@@ -95,7 +94,7 @@ export default function App() {
   const setNav = useCallback((patch: Partial<Nav>) => setNavState((n) => ({ ...n, ...patch })), []);
   const goto = useCallback((t: Tab, patch?: Partial<Nav>) => { if (patch) setNav(patch); setTab(t); }, [setNav]);
 
-  const onTab = (t: Tab) => { if (t === 'method' || t === 'custom') setNav({ view: null, detail: null }); setTab(t); };
+  const onTab = (t: Tab) => { if (t === 'method') setNav({ view: null, detail: null }); setTab(t); };
 
   const setOne = (t: ConnectionTarget, info: ConnInfo) => setConn((c) => ({ ...c, [t]: info }));
   const onCheck = async (t: ConnectionTarget) => {
@@ -121,10 +120,9 @@ export default function App() {
         embConn={conn.embedding.state} llmConn={conn.llm.state} />
       <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         {/* データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール） */}
-        <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' || ((tab === 'method' || tab === 'custom') && !nav.view) ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>
+        <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' || (tab === 'method' && !nav.view) ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>
           {tab === 'data' && <DataScreen ctx={ctx} />}
           {tab === 'method' && <PipelineScreen ctx={ctx} />}
-          {tab === 'custom' && <CustomPipelineScreen ctx={ctx} />}
           {tab === 'compare' && <CompareScreen ctx={ctx} />}
           {tab === 'jobs' && <JobsScreen ctx={ctx} />}
           {tab === 'db' && <StoreScreen ctx={ctx} />}
