@@ -1,5 +1,5 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import type { AskResult, CollectionListView, ComparisonView, CustomPipelinePreview, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView, StatusView } from '../shared/types';
+import type { AskResult, CollectionListView, ComparisonView, CustomPipelinePreview, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView, StatusView, StoreContentView } from '../shared/types';
 import { portOf, TEST_SYSTEM } from '../shared/ports';
 import { buildAll, documents, job, sleep, Stack, waitIdle } from './helpers';
 
@@ -677,17 +677,20 @@ test('AC-57 4 つのストアと、その下のテーブル・コレクション
   expect(heads[0]).toBe('id');
   expect(heads.some((h) => /embedding|vector/i.test(h))).toBe(false);
   expect(await page.getByTestId('store-row').count()).toBeLessThanOrEqual(100);
-  await expect(page.getByText('text-embedding-3-small').first()).toBeVisible();
+  // メタデータは［詳細情報］を押すと出る（B-066）
+  await page.getByTestId('store-meta-toggle').click();
+  await expect(page.getByTestId('store-meta')).toContainText('text-embedding-3-small');
   // .env は伏せ字
   await page.getByTestId('store-tab-環境変数').click();
   await page.getByTestId('store-item-環境変数/.env').click();
   await expect(page.getByTestId('store-table')).not.toContainText('DO-NOT-LEAK');
 });
 
-test('AC-114 Chroma のコレクションと nodes の表の行のツールチップに、チャンクの本文を切らずに出す', async ({ page }) => {
+test('AC-114 Chroma のコレクションと nodes の表で、行を押すとすぐ下にチャンクの本文を切らずに開き、もう一度押すと閉じる', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'db');
-  // SQLite3 › nodes：ツールチップは本文の全文で、表の text の欄（200 字で切る）はその先頭
+  const sp = (t: string) => t.replace(/\s+/g, ' ').trim();
+  // SQLite3 › nodes：開いた本文は全文で、表の text の欄（200 字で切る）はその先頭
   await page.getByTestId('store-item-SQLite3/nodes').click();
   await expect(page.getByTestId('store-name')).toHaveText('nodes');
   const cols = await page.getByTestId('store-table').locator('th').allInnerTexts();
@@ -695,30 +698,82 @@ test('AC-114 Chroma のコレクションと nodes の表の行のツールチ�
   const rows = page.getByTestId('store-row');
   const n = await rows.count();
   expect(n).toBeGreaterThan(0);
-  let longCut = 0;
-  for (let i = 0; i < n; i++) {
-    const tip = (await rows.nth(i).getAttribute('title')) ?? '';
-    const cell = await rows.nth(i).locator('td').nth(ti).innerText();
-    expect(tip.length).toBeGreaterThan(0);
-    // innerText は改行・空白をまとめるので、空白をそろえて比べる
-    const sp = (t: string) => t.replace(/\s+/g, ' ').trim();
-    expect(sp(tip).startsWith(sp(cell.replace(/…$/, '')))).toBe(true);
-    if (cell.endsWith('…') && tip.length > 200) longCut++;
-  }
-  expect(longCut).toBeGreaterThan(0);
-  // Chroma › flat_200：どの行にも本文のツールチップが付く（ID ＝ node_id で nodes から引く）
+  // 200 字で切られている行を探して開く
+  let cutAt = -1;
+  for (let i = 0; i < n && cutAt < 0; i++) if ((await rows.nth(i).locator('td').nth(ti).innerText()).endsWith('…')) cutAt = i;
+  expect(cutAt).toBeGreaterThanOrEqual(0);
+  for (let i = 0; i < n; i++) expect(await rows.nth(i).getAttribute('title')).toBeNull();
+  const row = rows.nth(cutAt);
+  const cell = await row.locator('td').nth(ti).innerText();
+  await expect(page.getByTestId('store-row-text')).toHaveCount(0);
+  await row.locator('td').nth(ti).click();
+  await expect(row).toHaveAttribute('data-open', 'true');
+  await expect(page.getByTestId('store-row-text')).toHaveCount(1);
+  const body = await page.getByTestId('store-row-body').innerText();
+  expect(body.length).toBeGreaterThan(200);
+  expect(sp(body).startsWith(sp(cell.replace(/…$/, '')))).toBe(true);
+  // 開いた本文は、押した行のすぐ下の行に出る
+  expect(await row.evaluate((e) => (e.nextElementSibling as HTMLElement | null)?.querySelector('[data-testid="store-row-body"]') !== null)).toBe(true);
+  // いくつでも開ける。もう一度押すと閉じる（キーボードのボタンでも開け閉めできる）
+  const other = cutAt === 0 ? 1 : 0;
+  await rows.nth(other).getByTestId('store-row-toggle').click();
+  await expect(page.getByTestId('store-row-text')).toHaveCount(2);
+  await row.click();
+  await expect(row).toHaveAttribute('data-open', 'false');
+  await expect(page.getByTestId('store-row-text')).toHaveCount(1);
+  await rows.nth(other).getByTestId('store-row-toggle').press('Enter');
+  await expect(page.getByTestId('store-row-text')).toHaveCount(0);
+  // Chroma › flat_200：行を開くと、その行の ID と同じ node_id の本文が出る
   await page.getByTestId('store-tab-Chroma').click();
   await page.getByTestId('store-item-Chroma/flat_200').click();
   await expect(page.getByTestId('store-name')).toHaveText('flat_200');
   const crow = page.getByTestId('store-row');
-  const cn = await crow.count();
-  expect(cn).toBeGreaterThan(0);
-  for (let i = 0; i < cn; i++) expect(((await crow.nth(i).getAttribute('title')) ?? '').length).toBeGreaterThan(0);
-  // 他の表の行には出さない
+  expect(await crow.count()).toBeGreaterThan(0);
+  expect(await crow.first().getAttribute('title')).toBeNull();
+  const flat = (await (await api.get('/api/stores/Chroma/flat_200')).json()) as StoreContentView;
+  await crow.first().click();
+  const cbody = await page.getByTestId('store-row-body').innerText();
+  expect(cbody.length).toBeGreaterThan(0);
+  expect(sp(cbody)).toBe(sp(flat.rowTexts?.[0] ?? ''));
+  // 他の表の行は押しても開かない
   await page.getByTestId('store-tab-SQLite3').click();
   await page.getByTestId('store-item-SQLite3/documents').click();
   await expect(page.getByTestId('store-name')).toHaveText('documents');
-  expect(await page.getByTestId('store-row').first().getAttribute('title')).toBeNull();
+  await page.getByTestId('store-row').first().click();
+  await expect(page.getByTestId('store-row-text')).toHaveCount(0);
+  await expect(page.getByTestId('store-row').first()).not.toHaveAttribute('data-open', /.*/);
+  expect(await page.getByTestId('store-row-toggle').count()).toBe(0);
+});
+
+test('AC-115 Chroma のコレクションは説明を出さず、メタデータは［詳細情報］を押したときだけ出る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'db');
+  await page.getByTestId('store-tab-Chroma').click();
+  await page.getByTestId('store-item-Chroma/flat_200').click();
+  await expect(page.getByTestId('store-name')).toHaveText('flat_200');
+  await expect(page.getByTestId('store-desc')).toHaveCount(0);
+  await expect(page.getByText('ID（= nodes.node_id）')).toHaveCount(0);
+  // ［詳細情報］は題名と件数の行の右端にあり、初めはメタデータを出さない
+  const toggle = page.getByTestId('store-meta-toggle');
+  await expect(toggle).toHaveText('詳細情報');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const nameBox = (await page.getByTestId('store-name').boundingBox())!;
+  const tBox = (await toggle.boundingBox())!;
+  expect(Math.abs(tBox.y + tBox.height / 2 - (nameBox.y + nameBox.height / 2))).toBeLessThan(nameBox.height);
+  expect(tBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
+  await expect(page.getByTestId('store-meta')).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  for (const k of ['embedding_provider', 'embedding_model', 'dimensions', 'hnsw:space']) await expect(page.getByTestId('store-meta')).toContainText(k);
+  await expect(page.getByTestId('store-meta')).toContainText('text-embedding-3-small');
+  await toggle.click();
+  await expect(page.getByTestId('store-meta')).toHaveCount(0);
+  // メタデータのない SQLite3 の表は、［詳細情報］を出さず、説明を出す
+  await page.getByTestId('store-tab-SQLite3').click();
+  await page.getByTestId('store-item-SQLite3/documents').click();
+  await expect(page.getByTestId('store-name')).toHaveText('documents');
+  await expect(page.getByTestId('store-meta-toggle')).toHaveCount(0);
+  await expect(page.getByTestId('store-desc')).toBeVisible();
 });
 
 test('タブの説明はタブにマウスを載せたときのツールチップに出し、各画面にタブ名と同じ見出しと説明を出さない', async ({ page }) => {

@@ -814,7 +814,7 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
     if (!item || !D.tableExists(name)) throw notFound();
     const head = D.tableHead(name, 100);
     const desc = SQLITE_DESC[name]?.[1] ?? (name.startsWith('xl_') ? `Excel の表（${D.listXlTables().find((t) => t.tableName === name)?.sheetName ?? ''}）。列 c1… の見出しは xl_tables にある。` : 'キーワード検索用の表（FTS5・trigram、B-04）。');
-    // nodes の行のツールチップには、本文（text）を切らずに出す（FR-82）
+    // nodes の行を開いたときに、本文（text）を切らずに出す（FR-82）
     const textCol = name === 'nodes' ? head.columns.indexOf('text') : -1;
     return { ...base, kind: item.kind, rows: D.tableCount(name), description: desc, columns: head.columns, data: head.rows.map((r) => r.map(cut)),
       ...(textCol >= 0 ? { rowTexts: head.rows.map((r) => String(r[textCol] ?? '')) } : {}) };
@@ -824,11 +824,12 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
     if (!c || !hasVectors(c) || !c.builtAt) throw notFound();
     const res = await V.headVectors(name, 100);
     const keys = Array.from(new Set(res.metadatas.flatMap((m) => Object.keys(m ?? {}))));
-    // 行のツールチップに出すチャンクの本文は、Chroma の ID（= nodes.node_id）で nodes から引く（FR-82）
+    // 行を開いたときに出すチャンクの本文は、Chroma の ID（= nodes.node_id）で nodes から引く（FR-82）
     const texts = new Map(D.nodesByIds(res.ids).map((n) => [n.nodeId, n.text]));
     return {
       ...base, kind: 'コレクション', rows: D.countNodes(name),
-      description: 'ID（= nodes.node_id）・メタデータ。ベクトルは表示しない。本文は nodes に。',
+      // 説明は出さない（メタデータは画面の［詳細情報］で出す。FR-82・B-066）
+      description: '',
       meta: [{ key: 'embedding_provider', value: c.embeddingProvider ?? '' }, { key: 'embedding_model', value: c.embeddingModel ?? '' },
         { key: 'dimensions', value: String(c.dimensions ?? '') }, { key: 'hnsw:space', value: 'cosine' }],
       columns: ['id', ...keys], data: res.ids.map((id, i) => [id, ...keys.map((k) => cut((res.metadatas[i] ?? {})[k]))]),

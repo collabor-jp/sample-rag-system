@@ -18,7 +18,7 @@ disable-model-invocation: true
 ## 始める前に
 
 1. `git status` で `prototype/UI/Main.dc.html` に未コミットの変更がないか確かめる。あれば、どう扱うか利用者に確かめる
-2. Artifact の read（`url` にキャンバス、`paths: ["project/Main.dc.html"]`）でキャンバスの今の版を取る。保存先は結果に出る（スクラッチパッドの `artifact-files/<id>/project/Main.dc.html`）
+2. Artifact の read（`url` にキャンバス、`paths: ["project/canvas.json", "project/Main.dc.html"]`）でキャンバスの今の版を取る。保存先は結果に出る（スクラッチパッドの `artifact-files/<id>/project/Main.dc.html`）。`canvas.json` は写さないが、一緒に読む（`Main.dc.html` だけを読むと、キャンバスの配置だけが変わった版のときに「最新の版を見ていない」として push を断られるため）
 3. 取ったファイルと `git show HEAD:prototype/UI/Main.dc.html` を比べる
    - 同じ：キャンバスは、前に写したときから変わっていない
    - 違う：キャンバスで誰かが直している

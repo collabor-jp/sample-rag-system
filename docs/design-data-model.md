@@ -641,7 +641,7 @@ export interface StoreTreeView { stores: { store: string; path: string; groups: 
 export interface StoreContentView {
   store: string; kind: string; name: string; rows: number; description: string;
   meta: { key: string; value: string }[]; columns: string[]; data: string[][];
-  /** 行ごとのチャンクの本文（切らない）。Chroma のコレクションと nodes だけ。行のツールチップに出す（FR-82） */
+  /** 行ごとのチャンクの本文（切らない）。Chroma のコレクションと nodes だけ。行を押したときに、すぐ下に開いて出す（FR-82） */
   rowTexts?: string[];
 }
 

@@ -863,10 +863,11 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column">
 <div style="flex: none; padding: 16px 20px 10px; display: flex; flex-direction: column; gap: 6px">
 <div style="font-size: 12px; color: #5E554A">{{dbSel.store}} › {{dbSel.kind}}</div>
-<div style="display: flex; gap: 10px; align-items: baseline"><h3 style="margin: 0; font-size: 16px" class="mono">{{dbSel.name}}</h3><span style="font-size: 12px; color: #5E554A">{{dbSel.rows}} 件</span></div>
-<p style="margin: 0; font-size: 13px; color: #433B32; line-height: 1.6">{{dbSel.desc}}</p>
-<sc-if value="{{dbSel.hasMeta}}" hint-placeholder-val="{{ false }}">
-<dl style="margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12px">
+<div style="display: flex; gap: 10px; align-items: baseline"><h3 style="margin: 0; font-size: 16px" class="mono">{{dbSel.name}}</h3><span style="font-size: 12px; color: #5E554A">{{dbSel.rows}} 件</span>
+<sc-if value="{{dbSel.hasMeta}}" hint-placeholder-val="{{ false }}"><button class="btn-link" style="margin-left: auto; padding: 0; min-height: 0; font-size: 12px; display: inline-flex; align-items: center; gap: 6px" onClick="{{dbSel.toggleMeta}}" aria-expanded="{{dbSel.metaOpenStr}}"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{dbSel.metaIcon}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>詳細情報</button></sc-if></div>
+<sc-if value="{{dbSel.hasDesc}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 13px; color: #433B32; line-height: 1.6">{{dbSel.desc}}</p></sc-if>
+<sc-if value="{{dbSel.metaOpen}}" hint-placeholder-val="{{ false }}">
+<dl style="margin: 0; align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; font-size: 11px">
 <sc-for list="{{dbSel.meta}}" as="x" hint-placeholder-count="4"><div style="display: flex; gap: 6px"><dt class="mono" style="color: #5E554A">{{x.k}}</dt><dd class="mono" style="margin: 0; font-weight: 500">{{x.v}}</dd></div></sc-for>
 </dl>
 </sc-if>
@@ -875,7 +876,17 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <table class="tbl">
 <thead><tr><sc-for list="{{dbSel.cols}}" as="c" hint-placeholder-count="6"><th class="mono" style="position: sticky; top: 0">{{c}}</th></sc-for></tr></thead>
 <tbody>
-<sc-for list="{{dbSel.data}}" as="r" hint-placeholder-count="5"><tr title="{{r.tip}}"><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="6"><td class="mono" style="vertical-align: top; max-width: 360px; line-height: 1.6">{{v.v}}</td></sc-for></tr></sc-for>
+<sc-for list="{{dbSel.data}}" as="r" hint-placeholder-count="5">
+<tr class="{{r.rowCls}}" style="{{r.rowStyle}}" onClick="{{r.toggle}}" aria-expanded="{{r.expandedStr}}"><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="6"><td class="mono" style="vertical-align: top; max-width: 360px; line-height: 1.6"><sc-if value="{{v.first}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="margin-right: 6px; vertical-align: -1px"><path d="{{r.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>{{v.v}}</td></sc-for></tr>
+<sc-if value="{{r.expanded}}" hint-placeholder-val="{{ false }}">
+<tr class="row-detail"><td colspan="{{dbSel.colCount}}" style="padding: 0; background: #F4F7F5; border-bottom: 2px solid #C5D6D2">
+<div style="padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; font-size: 12px; color: #5E554A"><strong style="font-size: 13px; color: #2B2620">チャンクの本文</strong><span>nodes の text を切らずに出します</span><span style="margin-left: auto">{{r.textLen}} 字</span></div>
+<p style="margin: 0; font-size: 13px; color: #2B2620; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere">{{r.text}}</p>
+</div>
+</td></tr>
+</sc-if>
+</sc-for>
 </tbody>
 </table>
 </div>
@@ -1542,7 +1553,7 @@ class Component extends DCLogic {
       question: '', result: null, unknown: false, onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {},
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
-      conn: { emb: 'unchecked', llm: 'unchecked' }, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
+      conn: { emb: 'unchecked', llm: 'unchecked' }, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '', openDbRow: {}, dbMetaOpen: false,
       qsets: QSETS0(), qsSel: 'corpus_golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', qRun: null, docVer: 0
     };
   }
@@ -2180,7 +2191,7 @@ class Component extends DCLogic {
           ['pc_parent-00120', 'pc_parent', 'corpus/紛失・盗難・破損時の対応要領.docx', 'parent', cut('## 2. すぐにすること ### 2.1 届け出の期限 | 起きたこと | 連絡先 | 期限 | …'), 310, 1488, '2. すぐにすること > 2.1 届け出の期限', ''],
           ['pc_child-00341', 'pc_child', 'corpus/紛失・盗難・破損時の対応要領.docx', 'chunk', cut('[紛失・盗難・破損時の対応要領 > 2. すぐにすること > 2.1 届け出の期限] | 情報機器の紛失・盗難 | 情報システム課（電話） | 気づいてから 1 時間以内 |'), 402, 598, '2. すぐにすること > 2.1 届け出の期限', 'pc_parent-00120']
         ];
-        // 行のツールチップは、text を 200 字で切らずに出す
+        // 行を開いたときの本文は、text を 200 字で切らずに出す
         return mk(['node_id', 'index_id', 'doc_id', 'kind', 'text', 'start', 'end', 'heading_path', 'parent_id'], rows, rows.map(function (r) { return r[4]; }));
       },
       indexes: function () { return mk(['index_id', 'embedding_provider', 'embedding_model', 'dimensions', 'built_at'], VEC_COLLS.filter(function (id) { return self.collMade(id); }).map(function (id) { return [id, 'openai', embOf(id), dimsOf(embOf(id)), s.collAt[id] + ':00']; })); },
@@ -2213,7 +2224,7 @@ class Component extends DCLogic {
           if (cid === 'md_500') r.push('');
           if (cid === 'pc_child') r.push('pc_parent-' + ('0000' + (Math.floor(n / 3) + 1)).slice(-5));
           rows.push(r);
-          // 行のツールチップは、同じ ID の nodes の text（チャンクの本文）を切らずに出す
+          // 行を開いたときの本文は、同じ ID の nodes の text（チャンクの本文）を切らずに出す
           tips.push('[' + d[0] + ' のチャンク ' + (i + 1) + ' の本文。nodes の text を切らずに出す（最大 ' + SIZE[cid] + ' 字）]');
         }
       });
@@ -2247,7 +2258,7 @@ class Component extends DCLogic {
       { store: 'Chroma', path: 'data/vectordb/', groups: [
         { label: '保存先（コレクション）', items: VEC_COLLS.map(function (cid) {
           if (!self.collMade(cid)) return NA('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, '');
-          return IT('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, collCount[cid].toLocaleString(), 'ID（= nodes.node_id）・ベクトル・メタデータ。ベクトルは表示しない。本文は nodes に。', function () { return chromaRows(cid); },
+          return IT('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, collCount[cid].toLocaleString(), '', function () { return chromaRows(cid); },
             [{ k: 'embedding_provider', v: 'openai' }, { k: 'embedding_model', v: embOf(cid) }, { k: 'dimensions', v: String(dimsOf(embOf(cid))) }, { k: 'hnsw:space', v: 'cosine' }]);
         }).concat(['am_leaf', 'mr_reps', 'raptor_nodes', 'graph_entities', 'graph_communities'].map(function (cid) {
           var who = { am_leaf: 'B-07', mr_reps: 'B-08', raptor_nodes: 'B-10', graph_entities: 'B-11', graph_communities: 'B-11' }[cid];
@@ -2276,6 +2287,21 @@ class Component extends DCLogic {
     });
     storeTree = storeTree.filter(function (g) { return g.store === curStore; });
     var dbSel = Object.assign({ store: sel.store, kind: sel.kind, name: sel.name, rows: sel.rows, desc: sel.desc, meta: sel.meta, hasMeta: sel.meta.length > 0 }, sel.fn());
+    // 本文のある行（nodes と Chroma のコレクション）は、行を押すとすぐ下に本文を開く。いくつでも開ける
+    dbSel.colCount = String(dbSel.cols.length);
+    // 説明は空なら出さない。メタデータは、題名の行の右の［詳細情報］を押したときだけ出す
+    dbSel.hasDesc = !!dbSel.desc;
+    dbSel.metaOpen = dbSel.hasMeta && !!s.dbMetaOpen;
+    dbSel.metaOpenStr = dbSel.metaOpen ? 'true' : 'false';
+    dbSel.metaIcon = dbSel.metaOpen ? 'M1 5h8' : 'M1 5h8M5 1v8';
+    dbSel.toggleMeta = function () { self.setState({ dbMetaOpen: !self.state.dbMetaOpen }); };
+    dbSel.data = dbSel.data.map(function (r, i) {
+      var key = sel.key + ':' + i, has = !!r.tip, open = has && !!s.openDbRow[key];
+      return { cells: r.cells.map(function (v, j) { return { v: v.v, first: has && j === 0 }; }),
+        expanded: open, expandedStr: has ? (open ? 'true' : 'false') : '', iconPath: open ? 'M1 5h8' : 'M1 5h8M5 1v8',
+        rowCls: open ? 'row-on' : '', rowStyle: has ? 'cursor: pointer' : '', text: r.tip, textLen: (r.tip || '').length.toLocaleString(),
+        toggle: has ? function () { var o = Object.assign({}, self.state.openDbRow); o[key] = !o[key]; self.setState({ openDbRow: o }); } : null };
+    });
     var res = s.result;
     return Object.assign({
       tabs: tabs,
