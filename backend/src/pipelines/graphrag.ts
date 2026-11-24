@@ -1,9 +1,10 @@
 import { complete } from '../ai.js';
 import * as D from '../db.js';
-import { type AskCtx, type AskOut, docName, finish, type Source, vectorSearch } from './common.js';
+import { type AskCtx, type AskOut, dateWhere, docName, finish, type Source, validAt, vectorSearch } from './common.js';
+import { questionDate } from './mdFilter.js';
 import { ROUTE_GRAPH_SYSTEM } from './prompts.js';
 
-/** B-11 graphrag：局所はエンティティから 2 段の関係を、全体はコミュニティの要約を根拠にする */
+/** B-11 graphrag：局所はエンティティから 2 段の関係を、全体はコミュニティの要約を根拠にする。局所は質問の時点で有効なエンティティと、もとの節が有効な関係だけを使う（B-033） */
 export async function askGraphRag(ctx: AskCtx): Promise<AskOut> {
   const route = (await complete({ task: 'route_graph', system: ROUTE_GRAPH_SYSTEM, user: `# 質問\n${ctx.question}`, meter: ctx.meter, maxTokens: 64 })).trim();
   if (route.startsWith('全体')) {
@@ -11,12 +12,18 @@ export async function askGraphRag(ctx: AskCtx): Promise<AskOut> {
     const sources: Source[] = hits.map((h) => ({ docId: null, docName: h.node.headingPath, headingPath: h.node.headingPath, text: h.node.text, score: h.score }));
     return finish(ctx, sources, '振り分け：全体', true);
   }
-  const hits = await vectorSearch(ctx.coll.collectionId, ctx.question, ctx.meter, 5);
+  const at = questionDate(ctx.question, ctx.date);
+  const hits = await vectorSearch(ctx.coll.collectionId, ctx.question, ctx.meter, 5, dateWhere(at));
   const seedIds = hits.map((h) => h.node.startPos as number);
   const score = new Map(hits.map((h) => [h.node.startPos as number, h.score]));
-  const first = D.relationsAround(seedIds);
+  // もとの節が質問の時点で有効な関係だけをたどる（もとの節が消えた関係は、版が分からないので残す）
+  const valid = (rels: ReturnType<typeof D.relationsAround>) => {
+    const secs = new Map(D.nodesByIds(rels.map((r) => r.nodeId).filter((x): x is string => !!x)).map((n) => [n.nodeId, n]));
+    return rels.filter((r) => { const sec = r.nodeId ? secs.get(r.nodeId) : undefined; return !sec || validAt(sec, at); });
+  };
+  const first = valid(D.relationsAround(seedIds));
   const neighbor = Array.from(new Set(first.flatMap((r) => [r.sourceId, r.targetId]))).filter((x) => !seedIds.includes(x));
-  const second = D.relationsAround(neighbor.slice(0, 20)).filter((r) => !first.some((f) => f.relationId === r.relationId));
+  const second = valid(D.relationsAround(neighbor.slice(0, 20)).filter((r) => !first.some((f) => f.relationId === r.relationId)));
   const rels = [...first, ...second].slice(0, 30);
   const ents = new Map(D.entitiesByIds(Array.from(new Set([...seedIds, ...rels.flatMap((r) => [r.sourceId, r.targetId])]))).map((e) => [e.entityId, e]));
   const secNodes = new Map(D.nodesByIds(rels.map((r) => r.nodeId).filter((x): x is string => !!x)).map((n) => [n.nodeId, n]));

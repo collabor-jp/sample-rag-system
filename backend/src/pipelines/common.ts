@@ -71,13 +71,6 @@ export function rrf(lists: NodeRecord[][], k = 60): { node: NodeRecord; score: n
   return [...score.values()].sort((a, b) => b.score - a.score).map((x) => ({ node: x.node, score: Math.round(x.score * 1000) / 1000 }));
 }
 
-/** ベクトルとキーワードの候補を RRF で統合する（施行日では絞らない。B-032 で B-07 以降に引き継ぐ） */
-export async function hybridNoFilter(collectionId: string, ftsTable: string | null, question: string, meter: Meter, n = 20): Promise<{ node: NodeRecord; score: number }[]> {
-  const vec = (await vectorSearch(collectionId, question, meter, n)).map((h) => h.node);
-  const kw = ftsTable ? keywordSearch(ftsTable, question, n) : [];
-  return rrf([vec, kw]).slice(0, n);
-}
-
 /** 再ランキング（B-05）：候補を 1 回の LLM の呼び出しで採点し直す */
 export async function rerank(question: string, cands: { node: NodeRecord; score: number }[], meter: Meter): Promise<{ node: NodeRecord; score: number }[]> {
   if (!cands.length) return [];

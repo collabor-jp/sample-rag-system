@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS collections (
   dimensions INTEGER CHECK (dimensions IS NULL OR dimensions >= 1),
   built_at TEXT,
   created_at TEXT NOT NULL,
-  CHECK (has_meta = 0 OR split_mode IN ('heading','pc')),
+  CHECK (has_meta = 0 OR split_mode IN ('heading','pc','tree','none','raptor','graph')),
   CHECK (split_mode <> 'heading' OR load_mode = 'converted')
 );
 CREATE TABLE IF NOT EXISTS nodes (
@@ -253,6 +253,9 @@ if ((db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string; notnull
 if (!(db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string }[]).some((c) => c.name === 'question_set_id')) {
   db.exec('ALTER TABLE eval_runs ADD COLUMN question_set_id INTEGER REFERENCES question_sets(question_set_id)');
 }
+// B-033 より前の collections は、施行日のメタデータを heading・pc にしか付けられない
+const collectionsSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'collections'").get() as { sql: string }).sql;
+if (!collectionsSql.includes("'tree','none','raptor','graph')),")) rebuildTable('collections');
 
 // ===== 既定のコレクション（画面イメージのスクリプトの COLLS と docs/design-data-model.md） =====
 type CollSeed = Omit<CollectionRecord, 'embeddingProvider' | 'embeddingModel' | 'dimensions' | 'builtAt' | 'createdAt' | 'isBuiltin'>;
@@ -270,16 +273,16 @@ export const BUILTIN_COLLECTIONS: CollSeed[] = [
   seed('pc_child', 'chroma', 'converted', 'pc', 200, true, 'pc_child_fts'),
   seed('pc_parent', 'docstore', 'converted', 'pc', 1500, false, null, 'pc_child'),
   seed('pc_child_fts', 'fts5', 'converted', 'pc', 200, false, null, 'pc_child'),
-  seed('am_leaf', 'chroma_docstore', 'converted', 'tree', 200, false, 'am_leaf_fts'),
+  seed('am_leaf', 'chroma_docstore', 'converted', 'tree', 200, true, 'am_leaf_fts'),
   seed('am_leaf_fts', 'fts5', 'converted', 'tree', 200, false, null, 'am_leaf'),
   seed('am_nodes', 'docstore', 'converted', 'tree', null, false, null, 'am_leaf'),
-  seed('mr_reps', 'chroma', 'converted', 'none', null),
+  seed('mr_reps', 'chroma', 'converted', 'none', null, true),
   seed('mr_parent', 'docstore', 'converted', 'none', 1500, false, 'mr_parent_fts', 'mr_reps'),
   seed('mr_parent_fts', 'fts5', 'converted', 'none', 1500, false, null, 'mr_reps'),
   seed('xl_tables', 'sqlite_tables', 'converted', 'table', null),
-  seed('raptor_nodes', 'chroma', 'converted', 'raptor', 200, false, 'raptor_nodes_fts'),
+  seed('raptor_nodes', 'chroma', 'converted', 'raptor', 200, true, 'raptor_nodes_fts'),
   seed('raptor_nodes_fts', 'fts5', 'converted', 'raptor', 200, false, null, 'raptor_nodes'),
-  seed('graph_entities', 'chroma_sqlite', 'converted', 'graph', null),
+  seed('graph_entities', 'chroma_sqlite', 'converted', 'graph', null, true),
   seed('graph_communities', 'chroma', 'converted', 'graph', null, false, null, 'graph_entities'),
   seed('graph_relations', 'sqlite_tables', 'converted', 'graph', null, false, null, 'graph_entities'),
 ];
@@ -300,6 +303,9 @@ db.transaction(() => {
   // 既存のデータベースにも、後から足したキーワード検索用（B-032）の相手を書き足す
   const setFts = db.prepare('UPDATE collections SET fts_collection_id = ? WHERE collection_id = ? AND fts_collection_id IS NULL');
   for (const c of BUILTIN_COLLECTIONS) if (c.ftsCollectionId) setFts.run(c.ftsCollectionId, c.collectionId);
+  // B-033 で施行日のメタデータを付けた既定の行（作成済みのものは、作り直すまで施行日・廃止日を持たない）
+  const setMeta = db.prepare('UPDATE collections SET has_meta = 1 WHERE collection_id = ? AND is_builtin = 1 AND has_meta = 0');
+  for (const c of BUILTIN_COLLECTIONS) if (c.hasMeta) setMeta.run(c.collectionId);
 })();
 
 // ===== 行の変換 =====

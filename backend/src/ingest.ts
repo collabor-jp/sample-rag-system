@@ -7,9 +7,10 @@ import type { CollectionRecord, DocType, DocumentRecord, DocumentStatus, JobLogL
 import { complete, embed, Meter, parseJson } from './ai.js';
 import { CONFIG, embeddingDims } from './config.js';
 import { docTypeOf, fileNameOf, isReadable, readableFilesIn, readAsMarkdown, readConverted, splitDocId, writeConverted, xlsxSheets } from './convert/index.js';
-import { addDays, dateInt, NO_END, NO_START, now } from './dates.js';
+import { addDays, dateInt, NO_END, NO_START, now, today } from './dates.js';
 import * as D from './db.js';
 import { JobError, maskSecrets } from './errors.js';
+import { validAt } from './pipelines/common.js';
 import * as V from './vector.js';
 
 // 文書をコレクションに入れる・消す。1 つの処理の中の変更は JobCtx にためておき、失敗したらすべて戻す。
@@ -376,14 +377,14 @@ async function buildDoc(ctx: JobCtx, primary: CollectionRecord, members: Collect
       for (const s of secs) chapters.set(s.path[0] ?? p.title, [...(chapters.get(s.path[0] ?? p.title) ?? []), s]);
       for (const [chTitle, list] of chapters) {
         const ch = node(ctx, store, p, 'chapter', prefix(p.title, list[0].path.slice(0, 1)) + list.map((s) => s.body).join('\n\n'),
-          { headingPath: list[0].path.slice(0, 1).join(' > ') || chTitle, level: 2, startPos: list[0].start, endPos: list[list.length - 1].end });
+          { headingPath: list[0].path.slice(0, 1).join(' > ') || chTitle, level: 2, startPos: list[0].start, endPos: list[list.length - 1].end, ...eff(primary, p) });
         nodes.push(ch);
         for (const s of list) {
           for (const sp of splitText(s.body, 1500, 0, s.start)) {
-            const sec = node(ctx, store, p, 'section', prefix(p.title, s.path) + sp.text, { headingPath: s.path.join(' > '), level: 1, parentId: ch.nodeId, startPos: sp.start, endPos: sp.end });
+            const sec = node(ctx, store, p, 'section', prefix(p.title, s.path) + sp.text, { headingPath: s.path.join(' > '), level: 1, parentId: ch.nodeId, startPos: sp.start, endPos: sp.end, ...eff(primary, p) });
             nodes.push(sec);
             for (const lf of splitText(sp.text, size, Math.round(size / 10), sp.start)) {
-              nodes.push(node(ctx, id, p, 'leaf', prefix(p.title, s.path) + lf.text, { headingPath: s.path.join(' > '), parentId: sec.nodeId, startPos: lf.start, endPos: lf.end }));
+              nodes.push(node(ctx, id, p, 'leaf', prefix(p.title, s.path) + lf.text, { headingPath: s.path.join(' > '), parentId: sec.nodeId, startPos: lf.start, endPos: lf.end, ...eff(primary, p) }));
             }
           }
         }
@@ -396,7 +397,7 @@ async function buildDoc(ctx: JobCtx, primary: CollectionRecord, members: Collect
       const nodes: NewNode[] = [];
       for (const { path, piece } of parentsOf(p)) {
         const text = prefix(p.title, path) + piece.text;
-        const parent = node(ctx, parentColl, p, 'parent', text, { headingPath: path.join(' > '), level: 1, startPos: piece.start, endPos: piece.end });
+        const parent = node(ctx, parentColl, p, 'parent', text, { headingPath: path.join(' > '), level: 1, startPos: piece.start, endPos: piece.end, ...eff(primary, p) });
         nodes.push(parent);
         const res = parseJson<{ summary?: string; questions?: string[]; table?: string | null }>(await complete({
           task: 'represent', meter: ctx.meter,
@@ -408,7 +409,7 @@ async function buildDoc(ctx: JobCtx, primary: CollectionRecord, members: Collect
         for (const q of (res.questions ?? []).slice(0, 3)) reps.push([q, 'question']);
         if (res.table) reps.push([res.table, 'table']);
         if (!reps.length) reps.push([text.slice(0, 300), 'summary']);
-        for (const [t, k] of reps) nodes.push(node(ctx, id, p, 'representation', t, { parentId: parent.nodeId, headingPath: path.join(' > '), repKind: k }));
+        for (const [t, k] of reps) nodes.push(node(ctx, id, p, 'representation', t, { parentId: parent.nodeId, headingPath: path.join(' > '), repKind: k, ...eff(primary, p) }));
       }
       return { nodes };
     }
@@ -452,13 +453,23 @@ function kmeans(vectors: number[][], k: number): number[] {
   return assign;
 }
 
+/** 要約の施行日・廃止日：その下のノードの期間の重なり（施行日は最も遅いもの、廃止日は最も早いもの。B-033） */
+function overlapOf(members: NodeRecord[]): Pick<NodeRecord, 'effectiveFrom' | 'effectiveTo'> {
+  const froms = members.map((m) => m.effectiveFrom).filter((x): x is string => !!x).sort();
+  const tos = members.map((m) => m.effectiveTo).filter((x): x is string => !!x).sort();
+  return { effectiveFrom: froms[froms.length - 1] ?? null, effectiveTo: tos[0] ?? null };
+}
+
 async function buildRaptor(ctx: JobCtx, primary: CollectionRecord, preps: Prepared[], progress: () => void): Promise<Built> {
   const id = primary.collectionId;
   const size = primary.chunkSize ?? 200;
-  let layer: NewNode[] = preps.flatMap((p) => splitText(p.md, size, Math.round(size / 10)).map((x) => node(ctx, id, p, 'leaf', prefix(p.title, []) + x.text, { startPos: x.start, endPos: x.end })));
-  const all: NewNode[] = [...layer];
-  let vecs = await embed(layer.map((n) => n.text), ctx.meter);
-  layer.forEach((n, i) => { n.embedding = vecs[i]; });
+  const leaves: NewNode[] = preps.flatMap((p) => splitText(p.md, size, Math.round(size / 10)).map((x) => node(ctx, id, p, 'leaf', prefix(p.title, []) + x.text, { startPos: x.start, endPos: x.end, ...eff(primary, p) })));
+  const all: NewNode[] = [...leaves];
+  let vecs = await embed(leaves.map((n) => n.text), ctx.meter);
+  leaves.forEach((n, i) => { n.embedding = vecs[i]; });
+  // B-033：旧版と今の版を 1 つの要約に混ぜないよう、木は作る日に有効な版の葉だけから作る（旧版の葉は葉としてだけ残す）
+  const day = today();
+  let layer: NewNode[] = primary.hasMeta ? leaves.filter((n) => validAt(n, day)) : leaves;
   let level = 0;
   while (layer.length > 1 && level < 5) {
     level++;
@@ -473,7 +484,7 @@ async function buildRaptor(ctx: JobCtx, primary: CollectionRecord, preps: Prepar
         system: 'あなたは社内の備品管理の文書を要約します。与えられた本文の共通の話題と、手続き・条件・期限・部署などの要点を、日本語の 5 文以内で要約してください。前置きは書かないでください。',
         user: `# 本文\n${members.map((m) => m.text).join('\n\n').slice(0, 12000)}`,
       });
-      const s = node(ctx, id, null, 'summary', text, { level, headingPath: `要約（階層 ${level}）` });
+      const s = node(ctx, id, null, 'summary', text, { level, headingPath: `要約（階層 ${level}）`, ...overlapOf(members) });
       for (const m of members) m.parentId = s.nodeId;
       next.push(s);
     }
@@ -487,6 +498,17 @@ async function buildRaptor(ctx: JobCtx, primary: CollectionRecord, preps: Prepar
   return { nodes: all };
 }
 
+/** エンティティの施行日・廃止日：出てくる節の期間を合わせたもの（施行日は最も早いもの、廃止日は最も遅いもの。どれかが NULL なら NULL。B-033） */
+function unionOf(spans: Pick<NodeRecord, 'effectiveFrom' | 'effectiveTo'>[]): Pick<NodeRecord, 'effectiveFrom' | 'effectiveTo'> {
+  if (!spans.length) return { effectiveFrom: null, effectiveTo: null };
+  const froms = spans.map((x) => x.effectiveFrom);
+  const tos = spans.map((x) => x.effectiveTo);
+  return {
+    effectiveFrom: froms.some((x) => !x) ? null : (froms as string[]).sort()[0],
+    effectiveTo: tos.some((x) => !x) ? null : (tos as string[]).sort()[tos.length - 1],
+  };
+}
+
 const ENTITY_TYPES = ['文書', '手続き', '様式', '部署', '業者', '備品'];
 
 async function buildGraph(ctx: JobCtx, primary: CollectionRecord, members: CollectionRecord[], preps: Prepared[], progress: () => void): Promise<Built> {
@@ -497,10 +519,12 @@ async function buildGraph(ctx: JobCtx, primary: CollectionRecord, members: Colle
   const entities = new Map<string, { entityId: number; name: string; type: string; description: string }>();
   const relations: D.GraphData['relations'] = [];
   const byName = new Map<string, number>();
+  // エンティティが出てくる節の期間（B-033）
+  const spans = new Map<number, Pick<NodeRecord, 'effectiveFrom' | 'effectiveTo'>[]>();
   for (const p of preps) {
     for (const { path, piece } of parentsOf(p)) {
       const text = prefix(p.title, path) + piece.text;
-      const sec = node(ctx, secColl, p, 'section', text, { headingPath: path.join(' > '), level: 1, startPos: piece.start, endPos: piece.end });
+      const sec = node(ctx, secColl, p, 'section', text, { headingPath: path.join(' > '), level: 1, startPos: piece.start, endPos: piece.end, ...eff(primary, p) });
       nodes.push(sec);
       const res = parseJson<{ entities?: { name: string; type: string; description?: string }[]; relations?: { source: string; target: string; relation: string }[] }>(await complete({
         task: 'extract', meter: ctx.meter,
@@ -516,6 +540,8 @@ async function buildGraph(ctx: JobCtx, primary: CollectionRecord, members: Colle
           entities.set(key, ent);
           if (!byName.has(e.name)) byName.set(e.name, ent.entityId);
         }
+        const entityId = (entities.get(key) as { entityId: number }).entityId;
+        spans.set(entityId, [...(spans.get(entityId) ?? []), { effectiveFrom: sec.effectiveFrom, effectiveTo: sec.effectiveTo }]);
       }
       for (const r of res.relations ?? []) {
         const s = byName.get(r?.source);
@@ -553,7 +579,7 @@ async function buildGraph(ctx: JobCtx, primary: CollectionRecord, members: Colle
     relations,
   };
   // 検索用のベクトル：エンティティ（graph_entities）とコミュニティの要約（graph_communities）。startPos に番号を持たせて引く
-  for (const e of g2.entities) nodes.push(node(ctx, entColl, null, 'representation', `${e.name}（${e.type}）：${e.description}`, { startPos: e.entityId, endPos: e.entityId, headingPath: e.name }));
+  for (const e of g2.entities) nodes.push(node(ctx, entColl, null, 'representation', `${e.name}（${e.type}）：${e.description}`, { startPos: e.entityId, endPos: e.entityId, headingPath: e.name, ...unionOf(spans.get(e.entityId) ?? []) }));
   for (const c of g2.communities) nodes.push(node(ctx, comColl, null, 'community', c.summary, { startPos: c.communityId, endPos: c.communityId, headingPath: `コミュニティ ${c.communityId}` }));
   return { nodes, graph: g2 };
 }
@@ -622,7 +648,8 @@ export async function runIngest(ctx: JobCtx, onProgress: (done: number, total: n
   }
   // ④ 文書をまたぐコレクションは、すべての登録した文書から作り直す
   if (cross.length) {
-    const preps = [...await Promise.all(others.map(prepare)), ...prepared];
+    // 前からある文書の廃止日は⑤で保存するが、文書をまたぐもの（raptor の木・graph の期間）はここで新しい廃止日を使う（B-033）
+    const preps = [...await Promise.all(others.map((d) => prepare({ ...d, effectiveTo: tos.get(d.docId) ?? null }))), ...prepared];
     for (const c of cross) {
       const members = membersOf(c);
       const built = c.splitMode === 'raptor' ? await buildRaptor(ctx, c, preps, () => undefined) : await buildGraph(ctx, c, members, preps, () => undefined);

@@ -83,7 +83,7 @@ erDiagram
 | 読み込み | `loadMode` | 文字列 | 必須 | txt／converted（txt＋Markdown 変換） | converted |
 | 分割 | `splitMode` | 文字列 | 必須 | para（段落優先）／heading（見出しで節）／pc（親子）／tree（3 階層）／raptor／graph／table／none | heading |
 | 大きさ | `chunkSize` | 整数 | 任意 | 200・500・1000・1500 のどれか（BR-23） | 500 |
-| 施行日のメタデータ | `hasMeta` | 真偽 | 必須 | splitMode が heading・pc のときだけ 1 にできる | 1 |
+| 施行日のメタデータ | `hasMeta` | 真偽 | 必須 | splitMode が heading・pc・tree・none・raptor・graph のときだけ 1 にできる。既定の行では md_500・pc_child と、am_leaf・mr_reps・raptor_nodes・graph_entities（B-033）が 1 | 1 |
 | キーワード検索用 | `ftsCollectionId` | 文字列 | 任意 | 外部キー → collections。FTS5 の相手 | md_500_fts |
 | もとのコレクション | `baseCollectionId` | 文字列 | 任意 | 外部キー → collections。FTS5・親の保存先のもと | md_500（md_500_fts の行） |
 | 既定のもの | `isBuiltin` | 真偽 | 必須 | 画面イメージのスクリプトの `COLLS` にあるものは 1 | 1 |
@@ -94,6 +94,8 @@ erDiagram
 | 追加日時 | `createdAt` | 日時 | 必須 | | 2026-10-26 10:06:00 |
 
 既定の行（起動のときに、なければ入れる。`builtAt` は NULL）：flat_200・flat_500・flat_1500・files_500・md_500・md_500_fts・pc_child・pc_parent・am_leaf・mr_reps・xl_tables・raptor_nodes・graph_entities・graph_communities（14 行）と、am_leaf の節・章の保存先 am_nodes・pc_child の FTS5 pc_child_fts・mr_reps の親 mr_parent・graph のグラフ graph_relations（4 行）
+
+B-033 で、am_leaf・mr_reps・raptor_nodes・graph_entities の `hasMeta` を 1 にした。起動のときに、既存のデータベースの collections を新しい CHECK で作り直し、この 4 行の `hasMeta` を 1 にする（作成済みのものは、作り直すまで施行日・廃止日を持たず、絞り込んでも全版が出る）
 
 B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`（相手 am_leaf の葉）・`mr_parent_fts`（相手 mr_parent の原文の親。もとのコレクションは mr_reps）・`raptor_nodes_fts`（相手 raptor_nodes の全階層）。起動のときに、既存のデータベースの相手の行の `ftsCollectionId` も書き足す
 
@@ -110,7 +112,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 見出しのパス | `headingPath` | 文字列 | 任意 | 見出しを付けないコレクションは空 | 第3章 貸出期間 > 第8条（繁忙期の例外） |
 | 親 | `parentId` | 文字列 | 任意 | 外部キー → nodes | pc_parent-00120 |
 | 階層 | `level` | 整数 | 必須 | 0 以上（葉・チャンクは 0） | 0 |
-| 施行日・廃止日 | `effectiveFrom`・`effectiveTo` | 日付 | 任意 | 文書の値を写す（Chroma のメタデータにも入れる） | 2026-04-01・NULL |
+| 施行日・廃止日 | `effectiveFrom`・`effectiveTo` | 日付 | 任意 | 文書の値を写す（Chroma のメタデータにも入れる）。文書をまたぐもの（B-033）：raptor の要約は、その下のノードの期間の重なり（施行日は最も遅いもの、廃止日は最も早いもの）。graph_entities のエンティティは、出てくる節の期間を合わせたもの（施行日は最も早いもの、廃止日は最も遅いもの。どれかが NULL なら NULL）。コミュニティの要約は NULL | 2026-04-01・NULL |
 | 表現の種類 | `repKind` | 文字列 | 任意 | summary／question／table（mr_reps だけ） | question |
 
 - `nodes_backup` は同じ列に `jobId`（外部キー → jobs）を足したもの。投入・作成・再計算の前に、入れ替える行を写し、処理が失敗したら戻す（`docs/design-architecture.md`「更新処理の約束」）
@@ -284,7 +286,7 @@ CREATE TABLE IF NOT EXISTS collections (
   dimensions          INTEGER CHECK (dimensions IS NULL OR dimensions >= 1),
   built_at            TEXT,
   created_at          TEXT NOT NULL,
-  CHECK (has_meta = 0 OR split_mode IN ('heading','pc')),
+  CHECK (has_meta = 0 OR split_mode IN ('heading','pc','tree','none','raptor','graph')),
   CHECK (split_mode <> 'heading' OR load_mode = 'converted')
 );
 

@@ -231,7 +231,7 @@ test('AC-48 raptor_nodes に葉と要約の階層が入り、根拠に階層が�
   expect(a.sources.every((s) => s.headingPath.length > 0)).toBe(true);
 });
 
-// B-032：B-07 以降に引き継いだハイブリッド検索（施行日では絞らない）
+// B-032：B-07 以降に引き継いだハイブリッド検索
 const sqlJson = (sql: string) => {
   const r = spawnSync(process.execPath, ['-e', `
     const D = require('${ROOT}/backend/node_modules/better-sqlite3');
@@ -276,6 +276,45 @@ test('AC-77 auto_merging・multi_rep・raptor は LLM の呼び出しが 2 回�
     const scores = a.sources.map((s) => s.score);
     expect([...scores].sort((x, y) => y - x), id).toEqual(scores);
   }
+});
+
+// B-033：B-07 以降も、質問の時点で有効な版に絞る
+const V2 = '備品貸出規程（第2版）.pdf';
+const kiteiOf = (a: AskResult) => a.sources.filter((s) => s.docName.startsWith('備品貸出規程'));
+
+test('AC-111 auto_merging・multi_rep・raptor で今日の時点の質問をすると、根拠に第 2 版が出ず、2025年10月時点の質問では第 2 版だけが出る', async () => {
+  // 第 2 版の葉・表現は、廃止日を持って残っている（旧版を消さない。BR-08）
+  for (const c of ['am_leaf', 'mr_reps', 'raptor_nodes']) {
+    const r = sqlJson(`select count(*) n, sum(effective_to is not null) t from nodes where collection_id = '${c}' and doc_id = 'corpus/${V2}'`)[0];
+    expect(Number(r.n), c).toBeGreaterThan(0);
+    expect(Number(r.t), c).toBe(Number(r.n));
+  }
+  // raptor の要約は、今の版の葉だけから作る
+  expect(sqlJson(`select count(*) n from nodes s join nodes l on l.parent_id = s.node_id where s.collection_id = 'raptor_nodes' and l.doc_id = 'corpus/${V2}'`)[0].n).toBe(0);
+  let pastKitei = 0;
+  for (const id of ['auto_merging', 'multi_rep', 'raptor']) {
+    for (const q of ['ノートPCの貸出期間の上限は何日ですか。', '共用備品の貸出期間は、何回まで延長できますか。', '備品貸出規程の貸出期間の上限は？']) {
+      const a = await askOk(id, q);
+      expect(a.sources.some((s) => s.docName === V2), `${id}：${q}`).toBe(false);
+    }
+    const past = await askOk(id, '2025年10月時点の、ノートPCの貸出期間の上限は？');
+    expect(kiteiOf(past).every((s) => s.docName === V2), `${id}：${JSON.stringify(kiteiOf(past).map((s) => s.docName))}`).toBe(true);
+    pastKitei += kiteiOf(past).length;
+  }
+  // 根拠に規程が出るかは検索の当たり外れ（仮の AI の multi_rep は、キーワードの候補との RRF で押し出されうる）なので、どれかで第 2 版が出ればよい
+  expect(pastKitei).toBeGreaterThan(0);
+});
+
+test('AC-112 graphrag の局所の質問の根拠に、第 2 版の節から抜き出した関係が出ない', async () => {
+  // 第 2 版の節から抜き出した関係は、グラフに残っている
+  expect(Number(sqlJson(`select count(*) n from graph_relations r join nodes n on n.node_id = r.node_id where n.doc_id = 'corpus/${V2}'`)[0].n)).toBeGreaterThan(0);
+  for (const q of ['ノートPCの貸出期間の上限は何日ですか。', '共用備品の貸出期間は、何回まで延長できますか。']) {
+    const a = await askOk('graphrag', q);
+    expect(a.route).toContain('局所');
+    expect(a.sources.some((s) => s.docName === V2), q).toBe(false);
+  }
+  const past = await askOk('graphrag', '2025年10月時点の、ノートPCの貸出期間の上限は？');
+  expect(kiteiOf(past).every((s) => s.docName === V2), JSON.stringify(kiteiOf(past).map((s) => s.docName))).toBe(true);
 });
 
 test('AC-49 エンティティ・関係・コミュニティの要約が作られ、判定と根拠が出る', async () => {
