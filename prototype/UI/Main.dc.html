@@ -93,6 +93,9 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 .log-warn{color:#7A4E08}
 .log-err{color:#9A3418}
 .log-stack{color:#9A3418;padding-left:2em}
+.msg-none{background:#FFFDF9;color:#433B32}
+.msg-ok{background:#E7EBD8;color:#4A6420}
+.msg-err{background:#F6E1D9;color:#9A3418}
 </style>
 </helmet>
 <div style="height: 100vh; overflow: hidden; display: flex; flex-direction: column; font-family: 'M PLUS 1p', sans-serif; color: #2B2620; background: #EEEAE2">
@@ -946,8 +949,8 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </main>
 </div>
 
-<footer style="flex: none; background: #FFFDF9; border-top: 1px solid #DDD6CA">
-<div role="status" style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 13px; color: #433B32; min-height: 20px">{{statusLine}}</div>
+<footer class="{{statusCls}}" style="flex: none; border-top: 1px solid #DDD6CA">
+<div role="status" style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 13px; min-height: 20px">{{statusLine}}</div>
 </footer>
 
 <sc-if value="{{showDelPipe}}" hint-placeholder-val="{{ false }}">
@@ -1634,9 +1637,11 @@ class Component extends DCLogic {
       return p;
     });
   }
+  // エラーのメッセージは statusErr に同じ文を入れる。status が statusErr と同じときだけ、フッターをエラーの背景にする
+  errState(msg) { return { status: msg, statusErr: msg }; }
   doAsk(mid) {
     var m = M(mid), q = (this.state.question || '').trim();
-    if (!q) { this.setState({ status: '質問を入力してください。' }); return; }
+    if (!q) { this.setState(this.errState('質問を入力してください。')); return; }
     var p = PRESETS.filter(function (x) { return x.q === q; })[0];
     if (!p) { this.setState({ result: null, unknown: true }); return; }
     var srcs = p.src.filter(function (s) { return !s.p || m.parsed; }).map(function (s) { return { s: m.parsed ? s.sp : s.s, x: s }; });
@@ -1655,9 +1660,9 @@ class Component extends DCLogic {
   doEval(mid) {
     var self = this, m = M(mid);
     var err = this.blockMsg(m);
-    if (err) { this.setState({ status: err }); return; }
+    if (err) { this.setState(this.errState(err)); return; }
     var set = this.selSet(), bad = this.badQs(set);
-    if (bad.length) { this.setState({ status: this.qsBlockMsg(set, bad) }); return; }
+    if (bad.length) { this.setState(this.errState(this.qsBlockMsg(set, bad))); return; }
     var dg = this.state.docVer, n = set.qs.length;
     this.addJob('評価', mid, mid, n, Math.max(1, Math.round(n / 12)), function () {
       var no = self.state.runs.length + 1;
@@ -1692,7 +1697,7 @@ class Component extends DCLogic {
   }
   confirmSet(key) {
     var set = this.state.qsets.filter(function (x) { return x.key === key; })[0], bad = this.badQs(set);
-    if (bad.length) { this.setState({ status: '要確認の質問が ' + bad.length + ' 問あるため、確定できません（' + bad.map(function (q) { return q.id; }).join('・') + '）。' }); return; }
+    if (bad.length) { this.setState(this.errState('要確認の質問が ' + bad.length + ' 問あるため、確定できません（' + bad.map(function (q) { return q.id; }).join('・') + '）。')); return; }
     this.patchSet(key, function (x) { x.st = '確定'; return x; });
     this.setState({ qsSel: key, status: '「' + set.name + '」版 ' + set.ver + ' を確定しました。評価セットとして選べます。これからは変えられません。' });
   }
@@ -1899,7 +1904,7 @@ class Component extends DCLogic {
         toggle: function () { var o = Object.assign({}, self.state.openSrc); o[x.path] = !o[x.path]; self.setState({ openSrc: o }); },
         cannotIngest: !pending.length, ingestLabel: label + ' の文書を登録', ingestTip: pending.length ? '未登録・利用中（要再登録）の ' + pending.length + ' 件を投入します' : '投入する文書はありません',
         ingest: function () {
-          if (self.mismatch()) { self.setState({ status: self.blockMsg(M('flat_1500')) }); return; }
+          if (self.mismatch()) { self.setState(self.errState(self.blockMsg(M('flat_1500')))); return; }
           self.ingestDocs(pending, label);
         },
         removeLabel: label + ' の読み込み元を解除', askRemove: function () { self.setState({ removeSrc: x.path }); } };
@@ -2304,8 +2309,8 @@ class Component extends DCLogic {
       onDocColl: function (e) { self.setState({ docColl: e.target.value }); },
       ingestPending: function () {
         var names = shownDocs.filter(function (d) { var x = self.state.docs[d[0]].status; return x === '未登録' || x === '利用中（要再登録）'; }).map(function (d) { return d[0]; });
-        if (!names.length) { self.setState({ status: '投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。' }); return; }
-        if (self.mismatch()) { self.setState({ status: self.blockMsg(M('flat_1500')) }); return; }
+        if (!names.length) { self.setState(self.errState('投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。')); return; }
+        if (self.mismatch()) { self.setState(self.errState(self.blockMsg(M('flat_1500')))); return; }
         self.ingestDocs(names);
       },
       showDelete: !!s.deleteTarget, deleteTarget: s.deleteTarget,
@@ -2445,7 +2450,8 @@ class Component extends DCLogic {
       })(),
       storeTree: storeTree, storeTabs: storeTabs, dbSel: dbSel,
       openStore: function (key) { return function () { self.setState({ tab: 'db', dbStore: '', dbTable: key }); }; },
-      statusLine: s.status || '　'
+      statusLine: s.status || '　',
+      statusCls: !s.status ? 'msg-none' : s.status === s.statusErr ? 'msg-err' : 'msg-ok'
     }, qv);
   }
   checkConn(kind) {
@@ -2455,7 +2461,8 @@ class Component extends DCLogic {
     setTimeout(function () {
       var fail = kind === 'llm' && (!!self.props.connFail || !!self.props.keyMissing), c2 = Object.assign({}, self.state.conn), at = Object.assign({}, self.state.connAt);
       c2[kind] = fail ? 'fail' : 'ok'; at[kind] = stamp();
-      self.setState({ conn: c2, connAt: at, status: fail ? 'LLM の呼び出しに失敗しました（AuthenticationError: 401）。.env の接続情報を確かめてください。' : (kind === 'llm' ? 'LLM ' : '埋め込み') + 'の接続を確かめました（OK）。' });
+      var fmsg = 'LLM の呼び出しに失敗しました（AuthenticationError: 401）。.env の接続情報を確かめてください。';
+      self.setState(Object.assign({ conn: c2, connAt: at }, fail ? self.errState(fmsg) : { status: (kind === 'llm' ? 'LLM ' : '埋め込み') + 'の接続を確かめました（OK）。' }));
     }, 1200);
   }
   connBadge(kind) {

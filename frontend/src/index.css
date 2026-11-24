@@ -102,7 +102,8 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 .log-warn{color:#7A4E08}
 .log-err{color:#9A3418}
 .log-stack{color:#9A3418;padding-left:2em}
-.msg-ok{color:#4A6420}
-.msg-err{color:#9A3418}
+.msg-none{background:#FFFDF9;color:#433B32}
+.msg-ok{background:#E7EBD8;color:#4A6420}
+.msg-err{background:#F6E1D9;color:#9A3418}
 .err-text{color:#7E2A12}
 .sr-only-x{position:absolute;left:-9999px}

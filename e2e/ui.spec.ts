@@ -87,6 +87,7 @@ test('AC-26 ［削除する］でチャンクが消えて「未登録」にな�
   await page.getByTestId('confirm-delete').click();
   await expect(footer(page)).toHaveText(`「${name}」を、すべてのコレクションから削除しました。`);
   await expect(footer(page)).toHaveAttribute('data-kind', 'ok');
+  await expect(page.locator('footer')).toHaveCSS('background-color', 'rgb(231, 235, 216)');
   await expect(row).toContainText('未登録');
   await expect(row.getByTestId('doc-delete')).toBeDisabled();
   const cc = await (await api.get('/api/collections/chunk-counts')).json() as { rows: { name: string; counts: (number | null)[] }[] };
@@ -895,6 +896,7 @@ test.describe('別の構成の画面', () => {
       await expect(page.getByTestId('conn-llm')).toHaveText('失敗');
       await expect(footer(page)).toHaveText('LLM の呼び出しに失敗しました（FakeError: 500）。.env の接続情報を確かめてください。');
       await expect(footer(page)).toHaveAttribute('data-kind', 'err');
+      await expect(page.locator('footer')).toHaveCSS('background-color', 'rgb(246, 225, 217)');
       await page.close();
     } finally {
       await s.stop();

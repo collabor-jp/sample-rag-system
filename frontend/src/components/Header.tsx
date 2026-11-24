@@ -88,9 +88,9 @@ export type Message = { kind: 'ok' | 'err'; text: string } | null;
 
 export function Footer({ message }: { message: Message }) {
   return (
-    <footer style={{ flex: 'none', background: '#FFFDF9', borderTop: '1px solid #DDD6CA' }}>
+    <footer className={message ? (message.kind === 'ok' ? 'msg-ok' : 'msg-err') : 'msg-none'}
+      style={{ flex: 'none', borderTop: '1px solid #DDD6CA' }}>
       <div role="status" data-testid="footer-message" data-kind={message?.kind ?? ''}
-        className={message ? (message.kind === 'ok' ? 'msg-ok' : 'msg-err') : ''}
         style={{ maxWidth: 1360, margin: '0 auto', padding: '12px 24px', fontSize: 13, minHeight: 20 }}>{message?.text ?? '　'}</div>
     </footer>
   );
