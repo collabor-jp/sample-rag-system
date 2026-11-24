@@ -7,10 +7,10 @@ export const TABS: [Tab, string, string][] = [
   ['data', 'データ', 'data/corpus/ の文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。'],
   ['method', '既定のパイプライン', 'パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。ここに並ぶのは RAG の手法の見本で、変えられません。'],
   ['custom', '独自のパイプライン', '既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります。パイプラインごとに質問・評価できます。保存した定義は変えられず、評価したものは削除できません。'],
+  ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
   ['compare', 'パイプラインの評価', '評価セットを作って管理し、選んだ評価セットで評価したパイプラインの最新の結果を並べて、選んだパイプラインどうしを質問の種類ごとに比べます。'],
   ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
   ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
-  ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
   ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。'],
 ];
 export type ConnState = '未確認' | '確認中…' | 'OK' | '失敗';
@@ -67,20 +67,6 @@ export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn }:
         </button>
       </div>
     </header>
-  );
-}
-
-export function MismatchBanner({ status }: { status: StatusView | null }) {
-  if (!status || status.mismatches.length === 0) return null;
-  return (
-    <div role="alert" data-testid="mismatch-banner" style={{ flex: 'none', background: '#F6E1D9', borderBottom: '1px solid #E6BFAF', color: '#7E2A12' }}>
-      {status.mismatches.map((m) => (
-        <div key={m.collectionId} style={{ maxWidth: 1360, margin: '0 auto', padding: '12px 24px', fontSize: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 9v4" /><path d="M12 17h.01" /><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
-          {m.message}
-        </div>
-      ))}
-    </div>
   );
 }
 

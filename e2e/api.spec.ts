@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import type {
-  AskResult, ChunkCountView, CollectionListView, ComparisonView, ConnectionCheckResult, DocumentSourceView, EvaluationView, FsListView, JobLogView, JobView,
+  AskResult, ChunkCountView, CollectionListView, CollectionPreview, ComparisonView, ConnectionCheckResult, DocumentSourceView, EvaluationView, FsListView, JobLogView, JobView,
   PipelineDetailView, PipelineRowView, SettingsView, StatusView, StoreContentView, StoreTreeView,
 } from '../shared/types';
 import { FAKE_SECRET, MAIN, ROOT } from './env';
@@ -631,46 +631,94 @@ test('AC-66 投入・質問・評価を行っても、ログに質問の文・�
 });
 
 test.describe('別の構成で起動するもの', () => {
-  test('AC-02 モデル不一致のコレクションは、質問・評価・投入が 422 と MSG-E12 で断られる／AC-53 再計算で解消する', async () => {
-    const s = await new Stack('mismatch-api', 3201, 8201).start({ EMBEDDING_MODEL: 'text-embedding-3-large' });
+  test('AC-02 埋め込みのモデルはコレクションごとで、設定を変えても準備・質問・投入は変わらない／AC-52 large は名前に _large／AC-53 再計算でもモデルは変わらない／AC-113 評価に埋め込みのモデルが記録される', async () => {
+    const s = await new Stack('model-api', 3201, 8201).start();
     try {
       expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
       await waitIdle(s.api);
-      expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
+      // AC-52 large を選ぶと、名前の末尾に _large が付く
+      const pv = (await (await s.api.get('/api/collections/preview?load=converted&split=heading&size=500&meta=true&fts=true&model=text-embedding-3-large')).json()) as CollectionPreview;
+      expect([pv.name, pv.ftsName, pv.error]).toEqual(['md_500_large', 'md_500_large_fts', null]);
+      expect((await s.api.get('/api/collections/preview?load=converted&split=heading&size=500&meta=true&fts=true&model=ada')).status()).toBe(400);
+      const cr = await s.api.post('/api/collections', { data: { load: 'converted', split: 'heading', size: 500, meta: true, fts: true, model: 'text-embedding-3-large' } });
+      expect(cr.status(), await cr.text()).toBe(202);
+      expect((await cr.json()).collectionId).toBe('md_500_large');
+      expect((await s.api.post('/api/collections/md_500/rebuild')).status()).toBe(202);
       await waitIdle(s.api);
-      await s.restartBackend();
+      const byId = async (id: string) => ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((c) => c.collectionId === id);
+      let lg = await byId('md_500_large');
+      expect([lg?.readiness, lg?.embeddingModel, lg?.dimensions]).toEqual(['準備済み', 'text-embedding-3-large', 3072]);
+      expect([(await byId('md_500'))?.embeddingModel, (await byId('md_500'))?.dimensions]).toEqual(['text-embedding-3-small', 1536]);
+      expect((await byId('md_500_large_fts'))?.embeddingModel).toBeNull();
+      // 未作成の既定のコレクションにも、作るときのモデルが出る
+      expect([(await byId('flat_200'))?.readiness, (await byId('flat_200'))?.embeddingModel]).toEqual(['未作成', 'text-embedding-3-small']);
+      const chroma = (await (await s.api.get('/api/stores/Chroma/md_500_large')).json()) as StoreContentView;
+      expect(chroma.meta?.find((m) => m.key === 'embedding_model')?.value).toBe('text-embedding-3-large');
+
+      // small と large のコレクションで、独自のパイプラインを 1 つずつ作る
+      const mk = async (name: string, collectionId: string) => {
+        const r = await s.api.post('/api/custom-pipelines', { data: { name, baseId: 'md_filter', collectionId, filter: 'date', retrieve: 'vec', rerank: false, context: 'chunk' } });
+        expect(r.status(), await r.text()).toBe(201);
+        return ((await r.json()) as PipelineDetailView).pipelineId;
+      };
+      const small = await mk('small で絞り込み', 'md_500');
+      const large = await mk('large で絞り込み', 'md_500_large');
+      // 使うパイプラインは既定と独自に分かれ、追加したコレクションは既定のパイプラインが空になる
+      lg = await byId('md_500_large');
+      expect([lg?.usedByBuiltin, lg?.usedByCustom]).toEqual([[], [large]]);
+      const md = await byId('md_500');
+      expect(md?.usedByBuiltin).toContain('md_filter');
+      expect(md?.usedByCustom).toEqual([small]);
+
+      // 質問のベクトルは、コレクションのモデルで作る（large は 3072 次元のコレクションを探せる）
+      const askOn = async (pid: string) => {
+        const r = await s.api.post(`/api/pipelines/${pid}/ask`, { data: { question: 'ノートPCの貸出期間の上限は？' } });
+        expect(r.status(), await r.text()).toBe(200);
+        return (await r.json()) as AskResult;
+      };
+      expect((await askOn(large)).sources.length).toBeGreaterThan(0);
+      // 設定を large にしても、作成済みのコレクションは変わらず、準備済みのまま質問・投入ができる
+      expect((await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'text-embedding-3-large' } })).status()).toBe(200);
+      const st = (await (await s.api.get('/api/status')).json()) as StatusView;
+      expect([st.embeddingModel, st.embeddingDimensions]).toEqual(['text-embedding-3-large', 3072]);
+      expect(st).not.toHaveProperty('mismatches');
+      const rows = (await (await s.api.get('/api/pipelines')).json()) as PipelineRowView[];
+      expect(rows.find((r) => r.pipelineId === 'md_filter')?.readiness).toBe('準備済み');
+      expect((await askOn(small)).sources.length).toBeGreaterThan(0);
+      expect((await askOn(large)).sources.length).toBeGreaterThan(0);
+      fs.writeFileSync(path.join(s.dir, 'corpus', '新しいお知らせ.txt'), '新しいお知らせ\n総務課\n\nテストで足した文書です。\n');
+      const ing = await s.api.post('/api/documents/ingest');
+      expect(ing.status(), await ing.text()).toBe(202);
+      await waitIdle(s.api);
+      expect((await job(s.api, (await ing.json()).jobId)).status).toBe('完了');
+      expect((await byId('md_500'))?.embeddingModel).toBe('text-embedding-3-small');
+      expect((await byId('md_500_large'))?.embeddingModel).toBe('text-embedding-3-large');
+      // AC-53 再計算しても、設定のモデルではなく、そのコレクションのモデルで作り直す
+      const builtAtFull = async () => { const t = (await (await s.api.get('/api/stores/SQLite3/collections')).json()) as StoreContentView; return t.data.find((r) => r[t.columns.indexOf('collection_id')] === 'md_500')?.[t.columns.indexOf('built_at')]; };
+      const fullBefore = await builtAtFull();
+      await sleep(1100);
+      expect((await s.api.post('/api/collections/md_500/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      const after = await byId('md_500');
+      expect([after?.readiness, after?.embeddingModel]).toEqual(['準備済み', 'text-embedding-3-small']);
+      expect(after?.count).toBeGreaterThan(0);
+      expect(await builtAtFull()).not.toBe(fullBefore);
+      // 既定のコレクションは、設定が large でも small で作る（名前で決まる）
       expect((await s.api.post('/api/collections/flat_200/rebuild')).status()).toBe(202);
       await waitIdle(s.api);
-      const msg = 'コレクション「flat_500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
-      const st = (await (await s.api.get('/api/status')).json()) as StatusView;
-      expect(st.mismatches.map((m) => m.message)).toEqual([msg]);
-      const rows = (await (await s.api.get('/api/pipelines')).json()) as PipelineRowView[];
-      expect(rows.find((r) => r.pipelineId === 'flat_500')?.readiness).toBe('モデル不一致');
-      const detail = (await (await s.api.get('/api/pipelines/flat_500')).json()) as PipelineDetailView;
-      expect(detail.blockedReason).toBe(msg);
-      fs.writeFileSync(path.join(s.dir, 'corpus', '新しいお知らせ.txt'), '新しいお知らせ\n総務課\n\nテストで足した文書です。\n');
-      for (const r of [
-        await s.api.post('/api/pipelines/flat_500/ask', { data: { question: '貸出期間は？' } }),
-        await s.api.post('/api/pipelines/flat_500/evaluations', { data: {} }),
-        await s.api.post('/api/documents/ingest'),
-      ]) {
-        expect(r.status()).toBe(422);
-        expect(await errorOf(r)).toBe(msg);
+      expect([(await byId('flat_200'))?.readiness, (await byId('flat_200'))?.embeddingModel]).toEqual(['準備済み', 'text-embedding-3-small']);
+
+      // AC-113 評価に埋め込みのモデルが記録され、パイプラインの評価と比較に出る
+      for (const pid of [small, large]) {
+        const r = await s.api.post(`/api/pipelines/${pid}/evaluations`, { data: {} });
+        expect(r.status(), await r.text()).toBe(202);
+        await waitIdle(s.api);
+        expect((await job(s.api, (await r.json()).jobId)).status).toBe('完了');
       }
-      // AC-53 再計算で作り直すと、保存件数と作成日時が更新され、準備済みになる
-      const before = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((c) => c.collectionId === 'flat_500');
-      const builtAtFull = async () => { const t = (await (await s.api.get('/api/stores/SQLite3/collections')).json()) as StoreContentView; return t.data.find((r) => r[t.columns.indexOf('collection_id')] === 'flat_500')?.[t.columns.indexOf('built_at')]; };
-      const fullBefore = await builtAtFull();
-      expect(before?.readiness).toBe('モデル不一致');
-      expect(before?.recordedModel).toBe('text-embedding-3-large');
-      await sleep(1100);
-      expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
-      await waitIdle(s.api);
-      const after = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((c) => c.collectionId === 'flat_500');
-      expect(after?.readiness).toBe('準備済み');
-      expect(await builtAtFull()).not.toBe(fullBefore);
-      expect(after?.count).toBeGreaterThan(0);
-      expect(((await (await s.api.get('/api/status')).json()) as StatusView).mismatches).toEqual([]);
+      const cmp = (await (await s.api.get(`/api/comparison?keys=${small}:md_500,${large}:md_500_large`)).json()) as ComparisonView;
+      expect(cmp.all.filter((r) => r.pipelineId === small || r.pipelineId === large).map((r) => [r.pipelineId, r.embeddingModel]))
+        .toEqual([[small, 'text-embedding-3-small'], [large, 'text-embedding-3-large']]);
+      expect(cmp.selected.map((c) => c.embeddingModel)).toEqual(['text-embedding-3-small', 'text-embedding-3-large']);
     } finally {
       await s.stop();
     }
@@ -778,7 +826,7 @@ test.describe('別の構成で起動するもの', () => {
       expect(c.embedding).toBeNull();
       expect((await s.api.post('/api/connection-check', { data: { target: 'x' } })).status()).toBe(400);
 
-      // 埋め込みのモデルを large にすると、作成済みのコレクションがモデル不一致になり、small に戻すと消える
+      // 埋め込みのモデルを切り替えると .env に書かれ、作成済みのコレクションのモデルは変わらない（BR-02）
       expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
       await waitIdle(s.api);
       expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
@@ -786,14 +834,11 @@ test.describe('別の構成で起動するもの', () => {
       const large = (await (await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'text-embedding-3-large' } })).json()) as SettingsView;
       expect(large.embeddingModel).toBe('text-embedding-3-large');
       expect(fs.readFileSync(envPath, 'utf8')).toMatch(/^EMBEDDING_MODEL=text-embedding-3-large$/m);
-      let st = (await (await s.api.get('/api/status')).json()) as StatusView;
-      expect(st.mismatches.map((m) => m.collectionId)).toEqual(['flat_500']);
+      const st = (await (await s.api.get('/api/status')).json()) as StatusView;
       expect(st.embeddingDimensions).toBe(3072);
       const coll = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((x) => x.collectionId === 'flat_500');
-      expect([coll?.recordedModel, coll?.recordedDimensions]).toEqual(['text-embedding-3-small', 1536]);
+      expect([coll?.readiness, coll?.embeddingModel, coll?.dimensions]).toEqual(['準備済み', 'text-embedding-3-small', 1536]);
       expect((await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'text-embedding-3-small' } })).status()).toBe(200);
-      st = (await (await s.api.get('/api/status')).json()) as StatusView;
-      expect(st.mismatches).toEqual([]);
       expect((await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'ada' } })).status()).toBe(400);
 
       // AC-90 Origin が localhost・127.0.0.1 でない書き込みは 403。GET と、ローカルの Origin は通る

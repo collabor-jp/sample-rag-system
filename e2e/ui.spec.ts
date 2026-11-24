@@ -184,7 +184,7 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、ステー�
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveText(/^段落優先・200 字/);
   await expect(page.getByTestId('pipeline-row-flat_500').locator('.comp-chg')).toHaveCount(0);
   for (const id of ids) {
-    await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-ready')).toHaveText(/^(準備済み|コレクション未作成|モデル不一致)$/);
+    await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-ready')).toHaveText(/^(準備済み|コレクション未作成)$/);
     await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-accuracy')).toHaveText(/^(\d+\.\d%|未評価)$/);
   }
   await expect(page.getByTestId('pipeline-row-flat_500').getByTestId('pipeline-accuracy')).toHaveText(/^\d+\.\d%$/);
@@ -761,12 +761,16 @@ test('AC-71 設定のタブで claude-sonnet-5-5 を選ぶと MSG-23 が出て�
   }
 });
 
-test('AC-88 埋め込みを large に変えると確認の後でモデル不一致になり、［キャンセル］では変わらず、small に戻すと消える／AC-51 コレクションに作成時のモデルが出る', async ({ page }) => {
+test('AC-88 埋め込みのモデルを変えても確認ダイアログは出ず、作成済みのコレクションは変わらない／AC-51 コレクションのモデルと、既定・独自のパイプラインの列が出る', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'coll');
   await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-small · 1536 次元');
   await expect(page.getByTestId('coll-row-md_500_fts').getByTestId('coll-recorded')).toHaveText('—（ベクトルなし）');
-  // 今の埋め込みのモデルは、「一覧｜チャンク数」のセグメントと同じ 1 行の右に出る（「一覧」のときだけ）
+  // 使うパイプラインは、既定と独自の 2 列に分かれる（B-063）
+  await expect(page.locator('thead').first()).toContainText('既定のパイプライン');
+  await expect(page.locator('thead').first()).toContainText('独自のパイプライン');
+  await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-used-builtin')).toContainText('flat_500');
+  // 追加するときの既定の埋め込みのモデルは、「一覧｜チャンク数」のセグメントと同じ 1 行の右に出る（「一覧」のときだけ）
   const segBox = (await page.getByTestId('coll-seg').boundingBox())!;
   const embBox = (await page.getByTestId('coll-embedding').boundingBox())!;
   expect(Math.abs((segBox.y + segBox.height / 2) - (embBox.y + embBox.height / 2))).toBeLessThan(segBox.height / 2);
@@ -774,27 +778,27 @@ test('AC-88 埋め込みを large に変えると確認の後でモデル不一�
   await page.getByTestId('coll-seg-chunks').click();
   await expect(page.getByTestId('coll-embedding')).toHaveCount(0);
   await page.getByTestId('coll-seg-coll').click();
+  await expect(page.getByTestId('coll-add-model')).toHaveValue('text-embedding-3-small');
   await page.getByTestId('open-settings').click();
   await expect(page.getByTestId('settings-embedding-model')).toHaveValue('text-embedding-3-small');
-  // ［キャンセル］では何も変わらない
-  await page.getByTestId('settings-embedding-model').selectOption('text-embedding-3-large');
-  await expect(page.getByRole('dialog')).toContainText('埋め込みのモデルを変えますか');
-  await page.getByTestId('cancel-delete').click();
-  await expect(page.getByTestId('settings-embedding-model')).toHaveValue('text-embedding-3-small');
-  await expect(page.getByTestId('mismatch-banner')).toHaveCount(0);
   try {
+    // 確認ダイアログを出さずに切り替わる
     await page.getByTestId('settings-embedding-model').selectOption('text-embedding-3-large');
-    await page.getByTestId('confirm-delete').click();
-    await expect(footer(page)).toHaveText('埋め込みのモデルを「text-embedding-3-large」に切り替えました。作成済みのコレクションを、コレクションのタブで［再計算］してください。');
-    await expect(page.getByTestId('mismatch-banner')).toContainText('コレクション「flat_500」の埋め込みのモデル（text-embedding-3-small）が、.env の設定（text-embedding-3-large）と違います。');
+    await expect(footer(page)).toHaveText('コレクションを追加するときの埋め込みのモデルを「text-embedding-3-large」にしました。作成済みのコレクションは変わりません。');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await tab(page, 'coll');
-    await expect(page.getByTestId('coll-row-flat_500')).toHaveAttribute('data-ready', 'モデル不一致');
-    expect(await page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(126, 42, 18)');
+    await expect(page.getByTestId('coll-row-flat_500')).toHaveAttribute('data-ready', '準備済み');
+    await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-small · 1536 次元');
+    await expect(page.getByTestId('coll-embedding')).toContainText('text-embedding-3-large · 3072 次元');
+    // 追加の既定が large になり、名前の末尾に _large が付く
+    await expect(page.getByTestId('coll-add-model')).toHaveValue('text-embedding-3-large');
+    await expect(page.getByTestId('coll-add-name')).toHaveText('md_1500_large（＋md_1500_large_fts）');
+    await page.getByTestId('coll-add-model').selectOption('text-embedding-3-small');
+    await expect(page.getByTestId('coll-add-name')).toHaveText('md_1500（＋md_1500_fts）');
   } finally {
     await tab(page, 'conn');
     await page.getByTestId('settings-embedding-model').selectOption('text-embedding-3-small');
-    await page.getByTestId('confirm-delete').click();
-    await expect(page.getByTestId('mismatch-banner')).toHaveCount(0);
+    await expect(footer(page)).toHaveText('コレクションを追加するときの埋め込みのモデルを「text-embedding-3-small」にしました。作成済みのコレクションは変わりません。');
   }
 });
 
@@ -867,8 +871,8 @@ test.describe('別の構成の画面', () => {
     }
   });
 
-  test('AC-70 モデル不一致のとき、どのタブでも赤い帯が出て MSG-E12 の文が入る／AC-51・AC-57 の未作成とモデル不一致の表示／AC-59 接続できないときは「失敗」', async ({ browser }) => {
-    const s = await new Stack('mismatch-ui', 3205, 8205, 5275).start({ EMBEDDING_MODEL: 'text-embedding-3-large' });
+  test('AC-51・AC-57 の未作成の表示／AC-59 接続できないときは「失敗」', async ({ browser }) => {
+    const s = await new Stack('unbuilt-ui', 3205, 8205, 5275).start();
     try {
       await s.api.post('/api/documents/ingest');
       await waitIdle(s.api);
@@ -878,15 +882,10 @@ test.describe('別の構成の画面', () => {
       await s.restartBackend({ FAKE_FAIL_AFTER: '1' });
       const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
       await page.goto('/');
-      const msg = 'コレクション「flat_500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
-      for (const k of ['data', 'method', 'compare', 'jobs', 'db', 'coll']) {
-        await tab(page, k);
-        await expect(page.getByTestId('mismatch-banner')).toHaveText(msg);
-      }
-      expect(await page.getByTestId('mismatch-banner').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(246, 225, 217)');
-      // コレクションの一覧：記録のモデルが出て、未作成は灰色
-      await expect(page.getByTestId('coll-row-flat_500')).toContainText('モデル不一致');
-      await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-large · 3072 次元');
+      // コレクションの一覧：コレクションのモデルが出て、未作成は灰色
+      await tab(page, 'coll');
+      await expect(page.getByTestId('coll-row-flat_500')).toContainText('準備済み');
+      await expect(page.getByTestId('coll-row-flat_500').getByTestId('coll-recorded')).toHaveText('text-embedding-3-small · 1536 次元');
       await expect(page.getByTestId('coll-row-am_leaf')).toHaveClass(/row-mute/);
       await expect(page.getByTestId('coll-row-am_leaf')).toContainText('未作成');
       // パイプラインの明細に理由

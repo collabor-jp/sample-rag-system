@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ConnectionTarget, LlmModel, SettingsView } from '../../../shared/types';
 import { api } from '../api';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 import { connCls, type ConnState } from '../components/Header';
 import { Pill } from '../components/ui';
 import type { Ctx } from '../ctx';
@@ -23,7 +22,6 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
 }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [keyIn, setKeyIn] = useState<Record<Provider, string>>({ anthropic: '', openai: '' });
-  const [embTo, setEmbTo] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = () => api.get<SettingsView>('/api/settings').then(setView).catch(ctx.err);
@@ -47,15 +45,15 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
       ctx.ok(`LLM のモデルを「${m}」に切り替えました。`);
     } catch (e) { ctx.err(e); }
   };
-  const setEmb = async () => {
-    const to = embTo as string;
+  // 作成済みのコレクションは変わらず費用もかからないので、確認ダイアログを出さずに切り替える（FR-98・B-063）
+  const setEmb = async (to: string) => {
     setSaving(true);
     try {
       setView(await api.put<SettingsView>('/api/settings/embedding-model', { embeddingModel: to }));
       onChanged('embedding');
       ctx.refreshStatus();
-      ctx.ok(`埋め込みのモデルを「${to}」に切り替えました。作成済みのコレクションを、コレクションのタブで［再計算］してください。`);
-    } catch (e) { ctx.err(e); } finally { setSaving(false); setEmbTo(null); }
+      ctx.ok(`コレクションを追加するときの埋め込みのモデルを「${to}」にしました。作成済みのコレクションは変わりません。`);
+    } catch (e) { ctx.err(e); } finally { setSaving(false); }
   };
 
   if (!view) return null;
@@ -98,13 +96,13 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
                 ? <select id={`model-${c.key}`} className="field" style={{ minHeight: 40 }} value={view.llmModel} onChange={(e) => { void setLlm(e.target.value as LlmModel); }} data-testid="settings-llm-model">
                     {view.llmModels.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
-                : <select id={`model-${c.key}`} className="field" style={{ minHeight: 40 }} value={view.embeddingModel} disabled={busy}
-                    onChange={(e) => { if (e.target.value !== view.embeddingModel) setEmbTo(e.target.value); }} data-testid="settings-embedding-model">
+                : <select id={`model-${c.key}`} className="field" style={{ minHeight: 40 }} value={view.embeddingModel} disabled={busy || saving}
+                    onChange={(e) => { if (e.target.value !== view.embeddingModel) void setEmb(e.target.value); }} data-testid="settings-embedding-model">
                     {view.embeddingModels.map((m) => <option key={m.model} value={m.model}>{m.model}（{m.dimensions} 次元）</option>)}
                   </select>}
-              <span style={{ fontSize: 12, lineHeight: 1.6, color: isLlm ? '#5E554A' : '#7A4E08' }}>
+              <span style={{ fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>
                 {isLlm ? '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。'
-                  : `変えると、作成済みのコレクション（今は ${view.builtVectorCollections} 件）がすべてモデル不一致になり、コレクションのタブで［再計算］するまで使えません（埋め込みの費用がかかります）。`}</span>
+                  : 'コレクションを追加するときの、埋め込みのモデルの既定です。作成済みのコレクションのモデルは変わりません（モデルはコレクションの名前で決まります）。'}</span>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid #E9E3D9' }}>
@@ -121,10 +119,6 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
           </div>
         );
       })}
-      {embTo && (
-        <ConfirmDialog title="埋め込みのモデルを変えますか" okLabel="変える" tone="primary" busy={saving} onCancel={() => setEmbTo(null)} onOk={() => { void setEmb(); }}
-          body={`${view.embeddingModel} から ${embTo} に変えます。作成済みのコレクション ${view.builtVectorCollections} 件がモデル不一致になり、コレクションのタブで［再計算］するまで、それを使うパイプラインで質問・評価・投入ができません。再計算には埋め込みの費用がかかります。`} />
-      )}
     </section>
   );
 }

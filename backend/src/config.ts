@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { CollectionRecord, EmbeddingModel } from '../../shared/types.js';
 
 // 環境変数とパスを 1 か所で解決する。相対パスは起動したディレクトリ（backend/）から見る。
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,5 +40,7 @@ export const CONFIG = {
 /** 選べる埋め込みのモデルと次元数（FR-98） */
 export const EMBEDDING_MODELS = [{ model: 'text-embedding-3-small', dimensions: 1536 }, { model: 'text-embedding-3-large', dimensions: 3072 }] as const;
 export const dimsOf = (model: string) => (model === 'text-embedding-3-large' ? 3072 : 1536);
-/** 今の埋め込みの次元数。SC-08 でモデルを変えると CONFIG.embeddingModel が変わるので、そのたびに求める */
-export const embeddingDims = () => dimsOf(CONFIG.embeddingModel);
+/** コレクションの埋め込みのモデルは名前で決まる（末尾が _large なら large。BR-02・B-063）。設定の CONFIG.embeddingModel は追加するときの既定にだけ使う */
+export const modelOfName = (collectionId: string): EmbeddingModel => (/_large$/.test(collectionId) ? 'text-embedding-3-large' : 'text-embedding-3-small');
+/** 投入・質問に使うモデル。作成済みなら記録したモデル（今あるベクトルと揃えるため。B-063 より前に設定を切り替えて作ったものは、再計算で名前のモデルに戻る） */
+export const modelOfCollection = (c: CollectionRecord): EmbeddingModel => (c.builtAt && c.embeddingModel ? (c.embeddingModel as EmbeddingModel) : modelOfName(c.collectionId));

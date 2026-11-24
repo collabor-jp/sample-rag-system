@@ -5,7 +5,7 @@ import louvainModule from 'graphology-communities-louvain';
 import path from 'node:path';
 import type { CollectionRecord, DocType, DocumentRecord, DocumentStatus, JobLogLevel, NodeKind, NodeRecord, SourceRecord, XlTableRecord } from '../../shared/types.js';
 import { complete, embed, Meter, parseJson } from './ai.js';
-import { CONFIG, embeddingDims } from './config.js';
+import { CONFIG, dimsOf, modelOfCollection, modelOfName } from './config.js';
 import { docTypeOf, fileNameOf, isReadable, readableFilesIn, readAsMarkdown, readConverted, splitDocId, writeConverted, xlsxSheets } from './convert/index.js';
 import { addDays, dateInt, NO_END, NO_START, now, today } from './dates.js';
 import * as D from './db.js';
@@ -289,7 +289,9 @@ async function applyUnit(ctx: JobCtx, members: CollectionRecord[], docId: string
   // ① データベースを変える前に埋め込む（ここで失敗しても何も変わらない）
   const needVec = built.nodes.filter((n) => isVectorColl(n.collectionId) && !n.embedding);
   const calls0 = ctx.meter.embedCalls;
-  const vecs = await embed(needVec.map((n) => n.text), ctx.meter);
+  // 組の中のベクトルは、組のコレクションのモデルで作る（組はどれも同じ名前の規則で、同じモデル。BR-02）
+  const vecOwner = members.find(hasVectors);
+  const vecs = await embed(needVec.map((n) => n.text), vecOwner ? modelOfCollection(vecOwner) : CONFIG.embeddingModel, ctx.meter);
   needVec.forEach((n, i) => { n.embedding = vecs[i]; });
 
   const memberIds = members.map((m) => m.collectionId);
@@ -465,7 +467,8 @@ async function buildRaptor(ctx: JobCtx, primary: CollectionRecord, preps: Prepar
   const size = primary.chunkSize ?? 200;
   const leaves: NewNode[] = preps.flatMap((p) => splitText(p.md, size, Math.round(size / 10)).map((x) => node(ctx, id, p, 'leaf', prefix(p.title, []) + x.text, { startPos: x.start, endPos: x.end, ...eff(primary, p) })));
   const all: NewNode[] = [...leaves];
-  let vecs = await embed(leaves.map((n) => n.text), ctx.meter);
+  const model = modelOfCollection(primary);
+  let vecs = await embed(leaves.map((n) => n.text), model, ctx.meter);
   leaves.forEach((n, i) => { n.embedding = vecs[i]; });
   // B-033：旧版と今の版を 1 つの要約に混ぜないよう、木は作る日に有効な版の葉だけから作る（旧版の葉は葉としてだけ残す）
   const day = today();
@@ -488,7 +491,7 @@ async function buildRaptor(ctx: JobCtx, primary: CollectionRecord, preps: Prepar
       for (const m of members) m.parentId = s.nodeId;
       next.push(s);
     }
-    vecs = await embed(next.map((n) => n.text), ctx.meter);
+    vecs = await embed(next.map((n) => n.text), model, ctx.meter);
     next.forEach((n, i) => { n.embedding = vecs[i]; });
     all.push(...next);
     if (next.length === layer.length) break;
@@ -692,12 +695,15 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
     onProgress(1, 1);
     return;
   }
-  const primary = primaryOf(target);
-  const members = membersOf(primary);
-  // モデルの違うベクトルは混ぜられないので、作り直す前に消す（BR-02）
-  for (const m of members) {
-    if (hasVectors(m) && m.embeddingModel && (m.embeddingModel !== CONFIG.embeddingModel || m.dimensions !== embeddingDims())) await V.dropCollection(m.collectionId);
+  // 作成・再計算は名前で決まるモデルで作る。記録が違う（B-063 より前に設定を切り替えて作った）ものは、モデルの違うベクトルを混ぜないよう先に消す（BR-02）
+  for (const m of membersOf(primaryOf(target))) {
+    if (hasVectors(m) && m.embeddingModel && m.embeddingModel !== modelOfName(m.collectionId)) {
+      await V.dropCollection(m.collectionId);
+      D.setCollectionModel(m.collectionId, modelOfName(m.collectionId), dimsOf(modelOfName(m.collectionId)));
+    }
   }
+  const primary = primaryOf(D.getCollection(target.collectionId) ?? target);
+  const members = membersOf(primary);
   const docs = docsFor(primary, ingestedDocs());
   ctx.log(`登録した文書 ${docs.length} 件から ${members.map((m) => m.collectionId).join('・')} を作り直します`);
   if (!docs.length) ctx.log('登録した文書がありません（データのタブの［文書の登録］で文書を入れると、作成済みのコレクションに入ります）', 'WARN');
@@ -723,7 +729,7 @@ export async function runRebuild(ctx: JobCtx, collectionId: string, onProgress: 
   const at = now();
   D.tx(() => {
     for (const m of members) {
-      if (hasVectors(m)) D.markBuilt(m.collectionId, CONFIG.embeddingProvider, CONFIG.embeddingModel, embeddingDims(), at);
+      if (hasVectors(m)) D.markBuilt(m.collectionId, CONFIG.embeddingProvider, modelOfName(m.collectionId), dimsOf(modelOfName(m.collectionId)), at);
       else D.markBuilt(m.collectionId, null, null, null, at);
     }
   });

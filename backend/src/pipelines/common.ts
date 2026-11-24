@@ -1,5 +1,6 @@
 import type { CollectionRecord, NodeRecord } from '../../../shared/types.js';
 import { complete, embed, Meter, parseJson } from '../ai.js';
+import { modelOfCollection, modelOfName } from '../config.js';
 import { dateInt } from '../dates.js';
 import * as D from '../db.js';
 import * as V from '../vector.js';
@@ -25,17 +26,20 @@ export function toSource(n: NodeRecord, score: number, withHeading: boolean): So
 
 let lastQ = '';
 let lastV: number[] = [];
-export async function embedQuestion(q: string, meter: Meter): Promise<number[]> {
-  if (q === lastQ) return lastV;
-  const [v] = await embed([q], meter);
-  lastQ = q;
+/** 質問を、探すコレクションの埋め込みのモデルで埋め込む（BR-02）。同じ質問・同じモデルなら前の結果を使う */
+export async function embedQuestion(q: string, model: string, meter: Meter): Promise<number[]> {
+  const key = `${model}\n${q}`;
+  if (key === lastQ) return lastV;
+  const [v] = await embed([q], model, meter);
+  lastQ = key;
   lastV = v;
   return v;
 }
 
 /** ベクトル検索。nodes にない ID（入れ替え中の古いベクトル）は除く */
 export async function vectorSearch(collectionId: string, question: string, meter: Meter, n: number, where?: Record<string, unknown>): Promise<{ node: NodeRecord; score: number }[]> {
-  const v = await embedQuestion(question, meter);
+  const c = D.getCollection(collectionId);
+  const v = await embedQuestion(question, c ? modelOfCollection(c) : modelOfName(collectionId), meter);
   const hits = await V.queryVectors(collectionId, v, n + 10, where as never);
   const nodes = new Map(D.nodesByIds(hits.map((h) => h.id)).map((x) => [x.nodeId, x]));
   return hits.filter((h) => nodes.has(h.id)).slice(0, n).map((h) => ({ node: nodes.get(h.id) as NodeRecord, score: h.score }));

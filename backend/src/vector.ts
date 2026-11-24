@@ -1,5 +1,5 @@
 import { ChromaClient, type Collection, type Metadata, type Where } from 'chromadb';
-import { CONFIG, embeddingDims } from './config.js';
+import { CONFIG, dimsOf, modelOfName } from './config.js';
 
 // Chroma にはチャンクの ID・ベクトル・検索に使うメタデータだけを置く。本文は SQLite3 の nodes。
 const url = new URL(CONFIG.chromaUrl);
@@ -15,7 +15,7 @@ async function coll(name: string): Promise<Collection> {
     name,
     embeddingFunction: null,
     configuration: { hnsw: { space: 'cosine' } },
-    metadata: { embedding_provider: CONFIG.embeddingProvider, embedding_model: CONFIG.embeddingModel, dimensions: embeddingDims() },
+    metadata: { embedding_provider: CONFIG.embeddingProvider, embedding_model: modelOfName(name), dimensions: dimsOf(modelOfName(name)) },
   });
   cache.set(name, c);
   return c;

@@ -88,7 +88,7 @@ erDiagram
 | もとのコレクション | `baseCollectionId` | 文字列 | 任意 | 外部キー → collections。FTS5・親の保存先のもと | md_500（md_500_fts の行） |
 | 既定のもの | `isBuiltin` | 真偽 | 必須 | 画面イメージのスクリプトの `COLLS` にあるものは 1 | 1 |
 | 埋め込みのプロバイダ | `embeddingProvider` | 文字列 | 任意 | ベクトルを持つもので、作成済みのとき | openai |
-| 埋め込みのモデル | `embeddingModel` | 文字列 | 任意 | 同上。`.env` と違えばモデル不一致（BR-02） | text-embedding-3-small |
+| 埋め込みのモデル | `embeddingModel` | 文字列 | 任意 | 同上。名前で決まる（末尾が `_large` なら text-embedding-3-large、それ以外は text-embedding-3-small）。作成で記録し、再計算でも変わらない。投入・質問のベクトルもこのモデルで作る（BR-02・B-063） | text-embedding-3-small |
 | 次元数 | `dimensions` | 整数 | 任意 | 1 以上 | 1536 |
 | 作成日時 | `builtAt` | 日時 | 任意 | NULL は未作成 | 2026-11-02 13:43:20 |
 | 追加日時 | `createdAt` | 日時 | 必須 | | 2026-10-26 10:06:00 |
@@ -96,6 +96,8 @@ erDiagram
 既定の行（起動のときに、なければ入れる。`builtAt` は NULL）：flat_200・flat_500・flat_1500・files_500・md_500・md_500_fts・pc_child・pc_parent・am_leaf・mr_reps・xl_tables・raptor_nodes・graph_entities・graph_communities（14 行）と、am_leaf の節・章の保存先 am_nodes・pc_child の FTS5 pc_child_fts・mr_reps の親 mr_parent・graph のグラフ graph_relations（4 行）
 
 B-033 で、am_leaf・mr_reps・raptor_nodes・graph_entities の `hasMeta` を 1 にした。起動のときに、既存のデータベースの collections を新しい CHECK で作り直し、この 4 行の `hasMeta` を 1 にする（作成済みのものは、作り直すまで施行日・廃止日を持たず、絞り込んでも全版が出る）
+
+B-063 で、埋め込みのモデルを名前で決めるようにした（末尾が `_large` なら text-embedding-3-large、それ以外は small）。投入・質問は記録した `embeddingModel` で埋め込み、作成・再計算は名前のモデルで作る。B-063 より前に設定を切り替えて作った既定のコレクション（記録が名前と違うもの）は、記録のモデルのまま使え、［再計算］で名前のモデルに作り直す
 
 B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`（相手 am_leaf の葉）・`mr_parent_fts`（相手 mr_parent の原文の親。もとのコレクションは mr_reps）・`raptor_nodes_fts`（相手 raptor_nodes の全階層）。起動のときに、既存のデータベースの相手の行の `ftsCollectionId` も書き足す
 
@@ -209,6 +211,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | 処理 | `jobId` | 整数 | 必須 | 外部キー → jobs。一意 | 26 |
 | 状態 | `status` | 文字列 | 必須 | 実行中／完了／失敗 | 完了 |
 | LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（FR-95） | claude-haiku-5-5 |
+| 埋め込みのモデル | `embeddingModel` | 文字列 | 任意 | 評価に使ったベクトルのコレクションの埋め込みのモデル。違うモデルが混ざれば「・」でつなぐ。B-063 より前の実行は NULL（起動のときに列を足すだけで、埋めない） | text-embedding-3-large |
 | 文書の組の指紋 | `corpusDigest` | 文字列 | 必須 | 登録した文書の ID とハッシュを並べた SHA-256。文書を入れ替えた前後の実行を見分け、比べるのは同じ指紋の実行どうし（BR-32） | 9c1e… |
 | 評価セット | `questionSetId` | 整数 | 任意 | 外部キー → question_sets。B-057 より前の実行は、初めて起動したときに取り込んだ corpus_golden_set 版 1 に結び付ける（FR-37）。取り込めなかったときだけ NULL | 1 |
 | 開始・終了 | `startedAt`・`finishedAt` | 日時 | 開始は必須 | 開始 ≦ 終了 | 2026-11-07 11:03:11 |
@@ -406,6 +409,7 @@ CREATE TABLE IF NOT EXISTS eval_runs (
   status TEXT NOT NULL CHECK (status IN ('実行中','完了','失敗')),
   corpus_digest TEXT NOT NULL,
   llm_model TEXT NOT NULL,
+  embedding_model TEXT,
   question_set_id INTEGER REFERENCES question_sets(question_set_id),
   started_at TEXT NOT NULL,
   finished_at TEXT,
@@ -489,7 +493,7 @@ export type SplitMode = 'para' | 'heading' | 'pc' | 'tree' | 'raptor' | 'graph' 
 export type ChunkSize = 200 | 500 | 1000 | 1500;
 export type CollectionKind = 'chroma' | 'fts5' | 'docstore' | 'chroma_docstore' | 'sqlite_tables' | 'chroma_sqlite';
 export type NodeKind = 'chunk' | 'parent' | 'leaf' | 'section' | 'chapter' | 'summary' | 'representation' | 'community';
-export type Readiness = '準備済み' | 'コレクション未作成' | 'モデル不一致';
+export type Readiness = '準備済み' | 'コレクション未作成';
 export type QuestionCategory =
   | 'A 手順' | 'B 条件・例外' | 'C 版・時点' | 'D 広さの違い' | 'E 言い換え' | 'F 表の読み取り'
   | 'G 番号・名前' | 'H 表の条件検索' | 'I 横断のまとめ' | 'J 関係' | 'K 未記載' | 'L 食い違い';
@@ -528,6 +532,8 @@ export interface EvalRunRecord {
   runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
   /** B-057 より前の実行で、既定の評価セットを取り込めなかったときだけ NULL */
   questionSetId: number | null;
+  /** 評価に使ったベクトルのコレクションの埋め込みのモデル（違うものは「・」でつなぐ）。B-063 より前の実行は NULL */
+  embeddingModel: string | null;
   startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
   mrr: number | null; faithfulness: number | null; avgLatencySec: number | null; avgLlmCalls: number | null; avgTokens: number | null;
 }
@@ -558,11 +564,10 @@ export interface GraphCommunityRecord { communityId: number; level: number; summ
 
 // ===== 画面に返す型（名称と計算で求める値を足したもの。〇〇View） =====
 export interface PipelineKey { pipelineId: string; collectionId: string }
-export interface MismatchView { collectionId: string; recordedModel: string; recordedDimensions: number; message: string }
 export interface StatusView {
   llmModel: LlmModel; llmModels: LlmModel[];
   embeddingProvider: string; embeddingModel: string; embeddingDimensions: number;
-  mismatches: MismatchView[]; runningJob: JobView | null; hasPendingJobs: boolean;
+  runningJob: JobView | null; hasPendingJobs: boolean;
 }
 export interface ConnectionCheckResult { embedding: 'OK' | '失敗'; llm: 'OK' | '失敗'; error: string | null }
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
@@ -580,7 +585,7 @@ export interface PipelineRowView extends PipelineKey {
   filter: StageCell; retrieve: StageCell; rerank: StageCell; context: StageCell;
   baseId: string | null; readiness: Readiness; accuracy: number | null;
 }
-export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' | 'モデル不一致' }
+export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' }
 export interface PipelineDetailView extends PipelineRowView {
   description: string; neededCollections: NeededCollectionView[]; blockedReason: string | null; evaluated: boolean; canDelete: boolean;
 }
@@ -603,19 +608,19 @@ export interface EvaluationView extends PipelineKey {
 }
 export interface ComparisonRow extends PipelineKey {
   no: string; name: string; accuracy: number; basicAccuracy: number; recall: number; mrr: number;
-  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel;
+  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel; embeddingModel: string | null;
 }
 export interface CompareCell { value: string; best: boolean }
 export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[] }
 export interface ComparisonView {
   questionSet: QuestionSetOption | null; corpus: { docCount: number; digest: string };
-  all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number })[];
+  all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number; embeddingModel: string | null })[];
   table: CompareTableRow[]; chart: { category: QuestionCategory; values: number[] }[];
 }
 export interface JobView extends JobRecord { progressPct: number }
 export interface CollectionView {
-  collectionId: string; kindLabel: string; usedBy: string[]; count: number | null; countNote: string;
-  readiness: '準備済み' | '未作成' | 'モデル不一致'; recordedModel: string | null; recordedDimensions: number | null;
+  collectionId: string; kindLabel: string; usedByBuiltin: string[]; usedByCustom: string[]; count: number | null; countNote: string;
+  readiness: '準備済み' | '未作成'; embeddingModel: string | null; dimensions: number | null;
   builtAt: string | null; canView: boolean;
 }
 export interface CollectionListView {
@@ -646,7 +651,8 @@ export interface QuestionInput { questionId: string; category: QuestionCategory;
 export interface GenerateInput { name: string; total?: 24 | 48; docIds?: string[]; counts?: Partial<Record<QuestionCategory, number>> }
 export interface CsvImportInput { path: string }
 export interface CustomPipelineInput extends CustomPipelineSettings { name: string; baseId: string }
-export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean }
+export type EmbeddingModel = 'text-embedding-3-small' | 'text-embedding-3-large';
+export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean; model: EmbeddingModel }
 
 // ===== 共通（処理の受付・エラーの本文 ApiErrorBody など） =====
 export interface JobAccepted { jobId: number; collectionId?: string }
@@ -699,8 +705,9 @@ export interface LlmModelInput { llmModel: LlmModel }
 | 利用状態（`status`） | `ingestedAt` が NULL なら「未登録」。今のファイルの SHA-256 が `sha256` と違えば「利用中（要再登録）」。同じなら「利用中」 | SC-00、投入の対象（FR-02・FR-05） |
 | Markdown 変換（`markdown`） | txt は「不要」、`convertedPath` があれば「変換済み」、なければ「—」 | SC-00 |
 | 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
-| コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。ベクトルを持ち、`embeddingModel`・`dimensions` が `.env` と違えば「モデル不一致」。それ以外は「準備済み」 | SC-01・SC-06・帯（BR-02） |
-| パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかがモデル不一致なら「モデル不一致」、未作成なら「コレクション未作成」、すべて準備済みなら「準備済み」 | SC-01（BR-10） |
+| コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。それ以外は「準備済み」 | SC-01・SC-06 |
+| コレクションの埋め込みのモデル（`CollectionView.embeddingModel`） | ベクトルを持つもので、作成済みなら記録した `embeddingModel`、未作成なら名前で決まるモデル（末尾が `_large` なら text-embedding-3-large、それ以外は small）。ベクトルを持たないものは NULL | SC-06（BR-02） |
+| パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかが未作成なら「コレクション未作成」、すべて準備済みなら「準備済み」 | SC-01（BR-10） |
 | 正答率（`accuracy`） | 正答の数 ÷ 評価セットの問題数 × 100。種類ごとはその種類の正答の数 ÷ その種類の問題数 × 100、基礎の問は基礎の正答の数 ÷ 基礎の問の数 × 100（corpus_golden_set では 48・4・12） | SC-01〜SC-03 |
 | 根拠の取得率（`recall`） | 1 問ごとに、正解の根拠のうち答えに使った根拠と重なった数 ÷ 正解の根拠の数。全体は K 以外の質問の平均 × 100 | SC-02・SC-03 |
 | 根拠の順位（`mrr`） | 1 問ごとに、正解の根拠と最初に重なった根拠の順位の逆数（重ならなければ 0）。全体は K 以外の質問の平均 | SC-02・SC-03 |

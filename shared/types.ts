@@ -9,7 +9,7 @@ export type SplitMode = 'para' | 'heading' | 'pc' | 'tree' | 'raptor' | 'graph' 
 export type ChunkSize = 200 | 500 | 1000 | 1500;
 export type CollectionKind = 'chroma' | 'fts5' | 'docstore' | 'chroma_docstore' | 'sqlite_tables' | 'chroma_sqlite';
 export type NodeKind = 'chunk' | 'parent' | 'leaf' | 'section' | 'chapter' | 'summary' | 'representation' | 'community';
-export type Readiness = '準備済み' | 'コレクション未作成' | 'モデル不一致';
+export type Readiness = '準備済み' | 'コレクション未作成';
 export type QuestionCategory =
   | 'A 手順' | 'B 条件・例外' | 'C 版・時点' | 'D 広さの違い' | 'E 言い換え' | 'F 表の読み取り'
   | 'G 番号・名前' | 'H 表の条件検索' | 'I 横断のまとめ' | 'J 関係' | 'K 未記載' | 'L 食い違い';
@@ -52,6 +52,8 @@ export interface EvalRunRecord {
   runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
   /** B-057 より前の実行で、既定の評価セットを取り込めなかったときだけ NULL */
   questionSetId: number | null;
+  /** 評価に使ったベクトルのコレクションの埋め込みのモデル（違うものは「・」でつなぐ）。B-063 より前の実行は NULL */
+  embeddingModel: string | null;
   startedAt: string; finishedAt: string | null; accuracy: number | null; basicAccuracy: number | null; recall: number | null;
   mrr: number | null; faithfulness: number | null; avgLatencySec: number | null; avgLlmCalls: number | null; avgTokens: number | null;
 }
@@ -82,11 +84,10 @@ export interface GraphCommunityRecord { communityId: number; level: number; summ
 
 // ===== 画面に返す型（名称と計算で求める値を足したもの。〇〇View） =====
 export interface PipelineKey { pipelineId: string; collectionId: string }
-export interface MismatchView { collectionId: string; recordedModel: string; recordedDimensions: number; message: string }
 export interface StatusView {
   llmModel: LlmModel; llmModels: LlmModel[];
   embeddingProvider: string; embeddingModel: string; embeddingDimensions: number;
-  mismatches: MismatchView[]; runningJob: JobView | null; hasPendingJobs: boolean;
+  runningJob: JobView | null; hasPendingJobs: boolean;
 }
 /** 接続の確認（FR-99）。確かめなかった方は null。message は OK の説明か、失敗の MSG-E41・E42 */
 export interface ConnectionCheckResult {
@@ -100,7 +101,7 @@ export interface SettingsView {
   keys: { anthropic: boolean; openai: boolean };
   llmModel: LlmModel; llmModels: LlmModel[];
   embeddingModel: string; embeddingModels: { model: EmbeddingModel; dimensions: number }[];
-  builtVectorCollections: number; busy: boolean;
+  busy: boolean;
 }
 export interface DocumentView { docId: string; name: string; docType: DocType; status: DocumentStatus; markdown: '不要' | '変換済み' | '—'; ingestedAt: string | null; canDelete: boolean }
 export interface DocumentTally { registered: number; stale: number; unregistered: number }
@@ -120,7 +121,7 @@ export interface PipelineRowView extends PipelineKey {
   filter: StageCell; retrieve: StageCell; rerank: StageCell; context: StageCell;
   baseId: string | null; readiness: Readiness; accuracy: number | null;
 }
-export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' | 'モデル不一致' }
+export interface NeededCollectionView { collectionId: string; kindLabel: string; readiness: '準備済み' | '未作成' }
 export interface PipelineDetailView extends PipelineRowView {
   description: string; neededCollections: NeededCollectionView[]; blockedReason: string | null; evaluated: boolean; canDelete: boolean;
 }
@@ -143,13 +144,13 @@ export interface EvaluationView extends PipelineKey {
 }
 export interface ComparisonRow extends PipelineKey {
   no: string; name: string; accuracy: number; basicAccuracy: number; recall: number; mrr: number;
-  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel;
+  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel; embeddingModel: string | null;
 }
 export interface CompareCell { value: string; best: boolean }
 export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[] }
 export interface ComparisonView {
   questionSet: QuestionSetOption | null; corpus: { docCount: number; digest: string };
-  all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number })[];
+  all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number; embeddingModel: string | null })[];
   table: CompareTableRow[]; chart: { category: QuestionCategory; values: number[] }[];
 }
 export interface JobView extends JobRecord { progressPct: number }
@@ -181,8 +182,9 @@ export interface ContextView { docId: string; found: boolean; heading: string; b
 export interface GeneratePlanView { businessDocs: number; documents: { docId: string; name: string }[] }
 export type JobLogView = JobLogRecord;
 export interface CollectionView {
-  collectionId: string; kindLabel: string; usedBy: string[]; count: number | null; countNote: string;
-  readiness: '準備済み' | '未作成' | 'モデル不一致'; recordedModel: string | null; recordedDimensions: number | null;
+  collectionId: string; kindLabel: string; usedByBuiltin: string[]; usedByCustom: string[]; count: number | null; countNote: string;
+  /** そのコレクションの埋め込みのモデルと次元数（BR-02）。ベクトルを持たないものは null */
+  readiness: '準備済み' | '未作成'; embeddingModel: EmbeddingModel | null; dimensions: number | null;
   builtAt: string | null; canView: boolean;
 }
 export interface CollectionListView {
@@ -215,7 +217,7 @@ export interface QuestionInput { questionId: string; category: QuestionCategory;
 export interface GenerateInput { name: string; total?: 24 | 48; docIds?: string[]; counts?: Partial<Record<QuestionCategory, number>> }
 export interface CsvImportInput { path: string }
 export interface CustomPipelineInput extends CustomPipelineSettings { name: string; baseId: string }
-export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean }
+export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; size: ChunkSize; meta: boolean; fts: boolean; model: EmbeddingModel }
 
 // ===== 共通（処理の受付・エラーの本文 ApiErrorBody など） =====
 export interface JobAccepted { jobId: number; collectionId?: string }

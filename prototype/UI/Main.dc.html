@@ -140,15 +140,6 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </header>
 
-<sc-if value="{{mismatchOn}}" hint-placeholder-val="{{ false }}">
-<div role="alert" style="flex: none; background: #F6E1D9; border-bottom: 1px solid #E6BFAF; color: #7E2A12">
-<div style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; font-size: 14px; display: flex; gap: 10px; align-items: center">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
-コレクション「flat_1500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。
-</div>
-</div>
-</sc-if>
-
 <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
 <main style="{{mainStyle}}">
 
@@ -233,7 +224,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <sc-if value="{{dataColl}}" hint-placeholder-val="{{ false }}">
 <div style="display: inline-flex; align-items: baseline; gap: 10px; font-size: 13px; white-space: nowrap">
-<span class="lbl">今の埋め込みのモデル（設定のタブ）</span>
+<span class="lbl">追加するときの既定の埋め込みのモデル（設定のタブ）</span>
 <span class="mono" style="font-size: 13px; font-weight: 500">OpenAI / {{embModel}} · {{embDims}} 次元</span>
 <button class="btn-link" style="min-height: 0; padding: 0" onClick="{{openConn}}">設定で変える</button>
 </div>
@@ -266,6 +257,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-load">読み込み</label><select id="nc-load" class="field" style="min-height: 40px" value="{{newColl.load}}" onChange="{{newColl.onLoad}}"><option value="txt">txt のみ</option><option value="parsed">txt＋パース</option></select></div>
 <div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-split">分割</label><select id="nc-split" class="field" style="min-height: 40px" value="{{newColl.split}}" onChange="{{newColl.onSplit}}"><option value="para">段落優先</option><option value="heading">見出しで節＋見出しのパス</option></select></div>
 <div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-size">大きさ</label><select id="nc-size" class="field" style="min-height: 40px" value="{{newColl.size}}" onChange="{{newColl.onSize}}"><option value="200">200 字</option><option value="500">500 字</option><option value="1000">1,000 字</option><option value="1500">1,500 字</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="nc-model">埋め込みのモデル</label><select id="nc-model" class="field mono" style="min-height: 40px; font-size: 13px" value="{{newColl.model}}" onChange="{{newColl.onModel}}"><option value="text-embedding-3-small">text-embedding-3-small（1536 次元）</option><option value="text-embedding-3-large">text-embedding-3-large（3072 次元）</option></select></div>
 <sc-if value="{{newColl.heading}}" hint-placeholder-val="{{ true }}">
 <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 40px; cursor: pointer"><input type="checkbox" checked="{{newColl.meta}}" onChange="{{newColl.onMeta}}" style="width: 18px; height: 18px">施行日のメタデータ</label>
 <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; min-height: 40px; cursor: pointer"><input type="checkbox" checked="{{newColl.fts}}" onChange="{{newColl.onFts}}" style="width: 18px; height: 18px">キーワード検索用（FTS5）</label>
@@ -276,19 +268,20 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <sc-if value="{{newColl.hasErr}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; flex: 1 0 100%; font-size: 12px; color: #7E2A12">{{newColl.err}}</p></sc-if>
 </div>
-<p style="margin: 0; font-size: 12px; color: #5E554A">「埋め込みのモデル（作成時）」は、そのコレクションを作成・再計算したときのモデルです。設定のタブのモデルと違うもの（モデル不一致）は検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">「埋め込みのモデル」は、そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません。［再計算］は、同じモデルで中身を作り直します。</p>
 <div class="card tblbox">
 <table class="tbl">
-<thead><tr><th>コレクション・保存先</th><th>種類</th><th>使うパイプライン</th><th class="num">保存件数</th><th>準備</th><th>埋め込みのモデル（作成時）</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
+<thead><tr><th>コレクション・保存先</th><th>種類</th><th>既定のパイプライン</th><th>独自のパイプライン</th><th class="num">保存件数</th><th>準備</th><th>埋め込みのモデル</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
 <sc-for list="{{collRows}}" as="c" hint-placeholder-count="10">
 <tr class="{{c.rowCls}}">
 <td class="mono"><strong>{{c.id}}</strong></td>
 <td style="color: #5E554A">{{c.kind}}</td>
-<td class="mono" style="color: #5E554A; white-space: normal; max-width: 260px">{{c.methods}}</td>
+<td class="mono" style="color: #5E554A; white-space: normal; max-width: 220px">{{c.builtinUsers}}</td>
+<td class="mono" style="color: #5E554A; white-space: normal; max-width: 180px">{{c.customUsers}}</td>
 <td class="num" style="font-weight: 700">{{c.count}}</td>
 <td><span class="{{c.readyCls}}">{{c.readyLabel}}</span></td>
-<td class="mono" style="color: {{c.embColor}}; white-space: nowrap">{{c.emb}}</td>
+<td class="mono" style="color: #5E554A; white-space: nowrap">{{c.emb}}</td>
 <td class="mono">{{c.at}}</td>
 <td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">中身を見る</button></sc-if><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}">{{c.btnLabel}}</button></td>
 </tr>
@@ -659,12 +652,13 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-if value="{{evIsTable}}" hint-placeholder-val="{{ true }}">
 <div class="tblbox">
 <table class="tbl">
-<thead><tr><th>番号</th><th>パイプライン</th><th class="num">正答率</th><th class="num">基礎の問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th><th class="num">応答時間</th><th class="num">LLM 呼び出し</th><th class="num">トークン数</th></tr></thead>
+<thead><tr><th>番号</th><th>パイプライン</th><th>埋め込みのモデル</th><th class="num">正答率</th><th class="num">基礎の問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th><th class="num">応答時間</th><th class="num">LLM 呼び出し</th><th class="num">トークン数</th></tr></thead>
 <tbody>
 <sc-for list="{{allRows}}" as="r" hint-placeholder-count="9">
 <tr class="{{r.cls}}">
 <td class="mono">{{r.no}}</td>
 <td><button class="btn-link" style="padding: 0; min-height: 0; text-align: left" onClick="{{r.open}}">{{r.name}}</button></td>
+<td class="mono" style="color: #5E554A; white-space: nowrap">{{r.emb}}</td>
 <td class="{{r.accCls}}">{{r.acc}}</td><td class="num">{{r.base}}</td><td class="num">{{r.rec}}</td><td class="num">{{r.mrr}}</td><td class="num">{{r.faith}}</td><td class="num">{{r.lat}}</td><td class="num">{{r.calls}}</td><td class="num">{{r.tok}}</td>
 </tr>
 </sc-for>
@@ -723,7 +717,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-if value="{{cmpIsTable}}" hint-placeholder-val="{{ true }}">
 <div class="tblbox" style="border: 1px solid #DDD6CA; border-radius: 10px">
 <table class="tbl">
-<thead><tr><th>指標</th><sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><th class="num"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span></th></sc-for></tr></thead>
+<thead><tr><th>指標</th><sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><th class="num"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span><br><span class="mono" style="font-size: 11px; font-weight: 400; color: #5E554A">{{c.emb}}</span></th></sc-for></tr></thead>
 <tbody>
 <sc-for list="{{cmpTable}}" as="r" hint-placeholder-count="17">
 <tr><td style="{{r.labelStyle}}">{{r.label}}</td><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="3"><td class="{{v.cls}}" style="{{r.cellStyle}}">{{v.v}}</td></sc-for></tr>
@@ -967,19 +961,6 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </sc-if>
 
-<sc-if value="{{showEmbConfirm}}" hint-placeholder-val="{{ false }}">
-<div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
-<div role="dialog" aria-modal="true" aria-labelledby="dlge" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
-<h2 id="dlge" style="margin: 0; font-size: 17px">埋め込みのモデルを変えますか</h2>
-<p style="margin: 0; font-size: 14px; line-height: 1.7">{{embFrom}} から <strong class="mono">{{embTo}}</strong> に変えます。作成済みのコレクション {{madeCount}} 件がモデル不一致になり、コレクションのタブで［再計算］するまで、それを使うパイプラインで質問・評価・投入ができません。再計算には埋め込みの費用がかかります。</p>
-<div style="display: flex; justify-content: flex-end; gap: 8px">
-<button class="btn" onClick="{{cancelEmb}}">キャンセル</button>
-<button class="btn btn-primary" onClick="{{confirmEmb}}">変える</button>
-</div>
-</div>
-</div>
-</sc-if>
-
 <sc-if value="{{showDelete}}" hint-placeholder-val="{{ false }}">
 <div style="position: fixed; inset: 0; background: rgba(43, 38, 32, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10">
 <div role="dialog" aria-modal="true" aria-labelledby="dlgt" class="card" style="width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
@@ -1173,7 +1154,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mismatch":{"editor":"boolean","default":false,"section":"デモ"},"connFail":{"editor":"boolean","default":false,"section":"デモ"},"keyMissing":{"editor":"boolean","default":false,"section":"デモ"},"$preview":{"width":1440,"height":1400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"connFail":{"editor":"boolean","default":false,"section":"デモ"},"keyMissing":{"editor":"boolean","default":false,"section":"デモ"},"$preview":{"width":1440,"height":1400}}'>
 var TYPE_NAMES = ['A 手順', 'B 条件・例外', 'C 版・時点', 'D 広さの違い', 'E 言い換え', 'F 表の読み取り', 'G 番号・名前', 'H 表の条件検索', 'I 横断のまとめ', 'J 関係', 'K 未記載', 'L 食い違い'];
 var ORDER = [['A1','A3','A2','A4'],['B2','B1','B3','B4'],['C1','C2','C3','C4'],['D3','D1','D2','D4'],['E1','E2','E3','E4'],['F1','F2','F3','F4'],['G1','G2','G3','G4'],['H1','H2','H3','H4'],['I4','I1','I2','I3'],['J1','J2','J3','J4'],['K1','K2','K3','K4'],['L1','L2','L3','L4']];
 var BASIC = ['A1','A3','B2','D3','E1','E2','G1','I4','K1','K2','L1','L2'];
@@ -1555,6 +1536,8 @@ var MSG01 = '処理を受け付けました（処理のタブで進み具合と�
 function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function clock() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
 function stamp() { return '2026-11-08 ' + clock(); }
+function embOf(id) { return /_large(_fts)?$/.test(id || '') ? 'text-embedding-3-large' : 'text-embedding-3-small'; }
+function dimsOf(model) { return model === 'text-embedding-3-large' ? 3072 : 1536; }
 function pct(v) { return v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toFixed(1) + '%'; }
 function M(id) {
   if (id && id.indexOf('@') > 0) { var p = id.split('@'), b = M(p[0]); return b && COLL_DEFS[p[1]] && p[1] !== b.colls[0] ? virt(b, p[1]) : b; }
@@ -1577,19 +1560,17 @@ class Component extends DCLogic {
     this.state = {
       tab: 'data', dataSub: 'coll', jobKind: '', jobMethod: '', detail: '', sub: 'overview', active: '',
       question: '', result: null, unknown: false, onlyChanged: true,
-      docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
+      docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {},
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
-      conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
+      conn: { emb: 'unchecked', llm: 'unchecked' }, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
       qsets: QSETS0(), qsSel: 'corpus_golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', qRun: null, docVer: 0
     };
   }
   componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
 
-  mismatch() { return !!this.props.mismatch && !this.state.fixed1500; }
   collMade(id) { var c = COLLS.filter(function (x) { return x.id === id; })[0]; return !!(c && (c.made || this.state.made[id])); }
   readyOf(m) {
     if (!m.st) return 'none';
-    if (m.colls.indexOf('flat_1500') >= 0 && this.mismatch()) return 'bad';
     var self = this;
     if (m.colls.some(function (c) { return c !== 'pc_parent' && !self.collMade(c); })) return 'nocoll';
     return 'ok';
@@ -1598,7 +1579,6 @@ class Component extends DCLogic {
     var r = this.readyOf(m);
     if (r === 'none') return 'パイプライン「' + m.name + '」に必要なコレクションが準備できていません（' + (m.colls.join('・') || '振り分け先のパイプライン') + '）。';
     if (r === 'nocoll') return 'コレクション「' + m.coll + '」がまだ作成されていません。コレクションのタブで作成してください。';
-    if (r === 'bad') return 'コレクション「flat_1500」の埋め込みのモデル（text-embedding-3-large）が、.env の設定（text-embedding-3-small）と違います。全文書の再投入が必要です。';
     return '';
   }
   // 比べるのは、選んだ評価セットの同じ版を、今の文書の組で評価した実行だけ（BR-32）
@@ -1648,9 +1628,7 @@ class Component extends DCLogic {
     this.addJob(isNew ? '作成' : '再計算', id, id, 30, 1, function () {
       var at = Object.assign({}, self.state.collAt); at[id] = stamp().slice(0, 16);
       var made = Object.assign({}, self.state.made); made[id] = true;
-      var ce = Object.assign({}, self.state.collEmb); ce[id] = self.state.emb;
-      var p = { collAt: at, made: made, collEmb: ce };
-      if (id === 'flat_1500') p.fixed1500 = true;
+      var p = { collAt: at, made: made };
       var df = COLL_DEFS[id];
       if (df && df.fts && df.fts !== 'pc') { made[df.fts] = true; at[df.fts] = at[id]; }
       return p;
@@ -1888,7 +1866,7 @@ class Component extends DCLogic {
   }
 
   renderVals() {
-    var self = this, s = this.state, mm = this.mismatch();
+    var self = this, s = this.state;
     var qv = this.qsView();
     var openM = function (key) { return function () {
       var parts = String(key).split('@'), pk = Object.assign({}, self.state.pick);
@@ -1900,10 +1878,10 @@ class Component extends DCLogic {
       ['data', 'データ', 'data/corpus/ の文書。文書とコレクションは、すべてのパイプラインで共有します。txt 以外は Markdown 変換した文書を投入します。'],
       ['method', '既定のパイプライン','パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。ここに並ぶのは RAG の手法の見本で、変えられません。'],
       ['custom', '独自のパイプライン', '既定のパイプライン（初版〜B-06）か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直した独自のパイプラインを作ります。パイプラインごとに質問・評価できます。保存した定義は変えられず、評価したものは削除できません。'],
+      ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
       ['compare', 'パイプラインの評価', '評価セット（質問と想定回答）を作って管理し、選んだ評価セットで評価したパイプラインの最新の結果を並べて、選んだパイプラインどうしを質問の種類ごとに比べます。'],
       ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
       ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
-      ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
       ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。']]
       .map(function (t) { return { label: t[1], tip: t[2], cls: s.tab === t[0] ? 'tab tab-on' : 'tab', pick: function () { self.setState({ tab: t[0], view: false }); } }; });
     var pickActive = function (m) { return function () { self.setState({ active: m.key, status: 'パイプラインを「' + m.name + '」に切り替えました。' }); }; };
@@ -1946,7 +1924,6 @@ class Component extends DCLogic {
         toggle: function () { var o = Object.assign({}, self.state.openSrc); o[x.path] = !o[x.path]; self.setState({ openSrc: o }); },
         cannotIngest: !pending.length, ingestLabel: label + ' の文書を登録', ingestTip: pending.length ? '未登録・利用中（要再登録）の ' + pending.length + ' 件を投入します' : '投入する文書はありません',
         ingest: function () {
-          if (self.mismatch()) { self.setState(self.errState(self.blockMsg(M('flat_1500')))); return; }
           self.ingestDocs(pending, label);
         },
         removeLabel: label + ' の読み込み元を解除', askRemove: function () { self.setState({ removeSrc: x.path }); } };
@@ -2040,7 +2017,7 @@ class Component extends DCLogic {
         onColl: function (e) { var pk = Object.assign({}, self.state.pick); pk[m0.id] = e.target.value; self.setState({ pick: pk }); },
         compStore: [0, 1, 2].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
         compInfer: [3, 4, 5, 6, 7].map(function (i) { var v = m.comp[i]; return { v: v, cls: b && b.comp[i] !== v ? 'comp comp-chg' : 'comp' }; }),
-        readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装' : r === 'nocoll' ? 'コレクション未作成' : 'モデル不一致', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : r === 'nocoll' ? 'badge b-warn' : 'badge b-err',
+        readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装' : 'コレクション未作成', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : 'badge b-warn',
         acc: sm && sm.hasRun ? pct(sm.acc) : (m.st ? '未評価' : '—'), rec: sm && sm.hasRun ? pct(sm.rec) : '—', lat: sm && sm.hasRun ? sm.lat.toFixed(1) + ' 秒' : '—',
         rowCls: s.active === m.key ? 'row-on' : (r === 'none' ? 'row-mute' : ''), open: openM(m.id), openLabel: m.name + ' を開く',
         expanded: s.detail === m.id, expandedStr: s.detail === m.id ? 'true' : 'false', iconPath: s.detail === m.id ? 'M1 5h8' : 'M1 5h8M5 1v8', toggleLabel: m.name + (s.detail === m.id ? ' の明細を閉じる' : ' の明細を開く'),
@@ -2103,15 +2080,15 @@ class Component extends DCLogic {
       dm = {
         id: m.id, no: m.no, name: m.name, desc: m.desc, baseId: m.base || '—', hasBase: !!m.base, impl: !!m.st, notImpl: !m.st,
         key: m.key, coll: m.coll,
-        readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装（バックログ）' : r === 'nocoll' ? 'コレクション未作成' : 'モデル不一致', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : r === 'nocoll' ? 'badge b-warn' : 'badge b-err',
+        readyLabel: r === 'ok' ? '準備済み' : r === 'none' ? '未実装（バックログ）' : 'コレクション未作成', readyCls: r === 'ok' ? 'badge b-ok' : r === 'none' ? 'badge b-mute' : 'badge b-warn',
         canCopy: !!setOf(M(m.id)), copy: function () { var bs = setOf(M(m.id)); self.setState({ build: { base: m.id, name: '', coll: bs.coll, filter: bs.filter, retrieve: bs.retrieve, rerank: bs.rerank, context: bs.context }, detail: '' }); },
         canDel: !!M(m.id).custom && !self.anyRun(m.key), evaluated: !!M(m.id).custom && self.anyRun(m.key), del: function () { self.setState({ delPipe: m.id }); },
         isActive: s.active === m.key, canPick: s.active !== m.key && r === 'ok', blocked: s.active !== m.key && r !== 'ok', reason: this.blockMsg(m), pick: pickActive(m),
         stages: m.comp.map(function (v, i) { var ch = !!(b && b.comp[i] !== v); return { step: 'STEP ' + (i + 1), label: STEP_NAMES[i], v: v, changed: ch, cls: ch ? 'stage stage-chg' : 'stage' }; }),
         chain: chainIds.map(function (id, i) { return { id: id, notLast: i < chainIds.length - 1, open: openM(id) }; }),
         colls: m.colls.map(function (cid) {
-          var c = COLLS.filter(function (x) { return x.id === cid; })[0] || { kind: '' }, made = self.collMade(cid), bad = cid === 'flat_1500' && mm;
-          return { id: cid, kind: c.kind, readyLabel: bad ? 'モデル不一致' : made ? '準備済み' : '未作成', readyCls: bad ? 'badge b-err' : made ? 'badge b-ok' : 'badge b-mute',
+          var c = COLLS.filter(function (x) { return x.id === cid; })[0] || { kind: '' }, made = self.collMade(cid);
+          return { id: cid, kind: c.kind, readyLabel: made ? '準備済み' : '未作成', readyCls: made ? 'badge b-ok' : 'badge b-mute',
             count: made ? collCount[cid].toLocaleString() : '—', at: made ? s.collAt[cid] : '—',
             sharedWith: usedBy(cid).filter(function (x) { return x !== m.id; }).join('、') || '—',
             btnLabel: made ? '再計算' : '作成', cannotRebuild: !made && !m.st, rebuild: function () { self.rebuild(cid); } };
@@ -2141,7 +2118,7 @@ class Component extends DCLogic {
     var allRows = evaluated.map(function (m) {
       var x = stOf(m);
       return { no: m.no, name: m.name, isActive: s.active === m.key, cls: s.active === m.key ? 'row-on' : '', open: openM(m.key),
-        acc: pct(x.acc), accCls: 'num' + (x.acc >= 60 ? ' cell-hi' : x.acc >= 40 ? ' cell-mid' : ''), base: pct(x.base), rec: pct(x.rec),
+        emb: embOf(m.coll), acc: pct(x.acc), accCls: 'num' + (x.acc >= 60 ? ' cell-hi' : x.acc >= 40 ? ' cell-mid' : ''), base: pct(x.base), rec: pct(x.rec),
         mrr: x.mrr.toFixed(2), faith: x.faith.toFixed(2), lat: x.lat.toFixed(1) + ' 秒', calls: x.calls.toFixed(1) + ' 回', tok: x.tok.toLocaleString() };
     });
     var maxAcc = Math.max.apply(null, evaluated.map(function (m) { return stOf(m).acc; }));
@@ -2163,7 +2140,7 @@ class Component extends DCLogic {
         } };
     });
     var selM = cSel.map(function (x) { return { m: M(x.key), st: stOf(M(x.key)), color: PAL[x.slot] }; });
-    var cmpCols = selM.map(function (x) { return { name: x.m.no + ' ' + x.m.name, color: x.color }; });
+    var cmpCols = selM.map(function (x) { return { name: x.m.no + ' ' + x.m.name, emb: embOf(x.m.coll), color: x.color }; });
     var bestRow = function (vals, higher) { var ok = vals.filter(function (v) { return v !== null; }); if (ok.length < 2) return null; return higher ? Math.max.apply(null, ok) : Math.min.apply(null, ok); };
     var cmpTable = TYPE_NAMES.map(function (n, t) {
       var vals = selM.map(function (x) { return x.m.st.acc[t] * 25; }), best = bestRow(vals, true);
@@ -2196,13 +2173,12 @@ class Component extends DCLogic {
     s.jobs.forEach(function (j) { if (j.status === '実行中') runningJob = j; });
     var collRows = COLLS.map(function (c) {
       var id = c.id, made = self.collMade(id), vec = /Chroma/.test(c.kind), users = usedBy(id);
-      var demoBad = id === 'flat_1500' && mm, rec = made && vec ? (demoBad ? 'text-embedding-3-large' : s.collEmb[id] || 'text-embedding-3-small') : '';
-      var bad = demoBad || (!!rec && rec !== s.emb);
+      var rec = vec ? embOf(id) : '';
       var anyImpl = users.some(function (u) { return !!M(u).st; });
-      return { id: id, kind: c.kind, methods: users.join('、') || '—', count: made ? collCount[id].toLocaleString() + (id === 'pc_parent' ? '（親の節）' : '') : '—', bad: bad,
-        readyLabel: bad ? 'モデル不一致' : made ? '準備済み' : anyImpl ? '未作成' : '未作成（パイプラインが未実装）',
-        readyCls: bad ? 'badge b-err' : made ? 'badge b-ok' : 'badge b-mute', rowCls: made ? '' : 'row-mute',
-        emb: rec ? rec + ' · ' + (rec === 'text-embedding-3-large' ? 3072 : 1536) + ' 次元' : made ? '—（ベクトルなし）' : '—', embColor: bad ? '#7E2A12' : '#5E554A',
+      return { id: id, kind: c.kind, builtinUsers: users.filter(function (u) { return !M(u).custom; }).join('、') || '—', customUsers: users.filter(function (u) { return !!M(u).custom; }).join('、') || '—', count: made ? collCount[id].toLocaleString() + (id === 'pc_parent' ? '（親の節）' : '') : '—',
+        readyLabel: made ? '準備済み' : anyImpl ? '未作成' : '未作成（パイプラインが未実装）',
+        readyCls: made ? 'badge b-ok' : 'badge b-mute', rowCls: made ? '' : 'row-mute',
+        emb: rec ? rec + ' · ' + dimsOf(rec) + ' 次元' : '—（ベクトルなし）',
         at: made ? s.collAt[id] : '—', btnLabel: made ? '再計算' : '作成', cannot: !made && !anyImpl && !COLL_DEFS[id] && !/_fts$/.test(id),
         rebuildLabel: id + ' を' + (made ? '再計算' : '作成'), rebuild: function () { self.rebuild(id); },
         canView: made, view: function () { self.setState({ tab: 'db', dbStore: '', dbTable: id === 'md_500_fts' ? 'sqlite:md_500_fts' : id === 'pc_parent' ? 'sqlite:nodes' : 'chroma:' + id }); } };
@@ -2226,7 +2202,7 @@ class Component extends DCLogic {
           ['pc_child-00341', 'pc_child', 'corpus/紛失・盗難・破損時の対応要領.docx', 'chunk', cut('[紛失・盗難・破損時の対応要領 > 2. すぐにすること > 2.1 届け出の期限] | 情報機器の紛失・盗難 | 情報システム課（電話） | 気づいてから 1 時間以内 |'), 402, 598, '2. すぐにすること > 2.1 届け出の期限', 'pc_parent-00120']
         ]);
       },
-      indexes: function () { return mk(['index_id', 'embedding_provider', 'embedding_model', 'dimensions', 'built_at'], VEC_COLLS.filter(function (id) { return self.collMade(id); }).map(function (id) { var bad = id === 'flat_1500' && mm; return [id, 'openai', bad ? 'text-embedding-3-large' : 'text-embedding-3-small', bad ? 3072 : 1536, s.collAt[id] + ':00']; })); },
+      indexes: function () { return mk(['index_id', 'embedding_provider', 'embedding_model', 'dimensions', 'built_at'], VEC_COLLS.filter(function (id) { return self.collMade(id); }).map(function (id) { return [id, 'openai', embOf(id), dimsOf(embOf(id)), s.collAt[id] + ':00']; })); },
       settings: function () { return mk(['key', 'value'], [['active_pipeline', s.active]]); },
       job_logs: function () { var rows = []; s.jobs.slice(0, 3).forEach(function (j) { (j.log || sampleLog(j)).forEach(function (l, i) { rows.push([j.id, i + 1, l.t, l.lv, l.text]); }); }); return mk(['job_id', 'seq', 'at', 'level', 'text'], rows); },
       jobs: function () { return mk(['job_id', 'kind', 'target', 'status', 'done', 'total', 'message', 'created_at'], s.jobs.map(function (j) { return [j.id, j.kind, j.target, j.status, j.done, j.total, j.msg, j.created]; })); },
@@ -2287,10 +2263,9 @@ class Component extends DCLogic {
       ] },
       { store: 'Chroma', path: 'data/vectordb/', groups: [
         { label: '保存先（コレクション）', items: VEC_COLLS.map(function (cid) {
-          var bad = cid === 'flat_1500' && mm;
           if (!self.collMade(cid)) return NA('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, '');
           return IT('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, collCount[cid].toLocaleString(), 'ID（= nodes.node_id）・ベクトル・メタデータ。ベクトルは表示しない。本文は nodes に。', function () { return chromaRows(cid); },
-            [{ k: 'embedding_provider', v: 'openai' }, { k: 'embedding_model', v: bad ? 'text-embedding-3-large' : 'text-embedding-3-small' }, { k: 'dimensions', v: bad ? '3072' : '1536' }, { k: 'hnsw:space', v: 'cosine' }]);
+            [{ k: 'embedding_provider', v: 'openai' }, { k: 'embedding_model', v: embOf(cid) }, { k: 'dimensions', v: String(dimsOf(embOf(cid))) }, { k: 'hnsw:space', v: 'cosine' }]);
         }).concat(['am_leaf', 'mr_reps', 'raptor_nodes', 'graph_entities', 'graph_communities'].map(function (cid) {
           var who = { am_leaf: 'B-07', mr_reps: 'B-08', raptor_nodes: 'B-10', graph_entities: 'B-11', graph_communities: 'B-11' }[cid];
           return NA('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, who);
@@ -2333,7 +2308,6 @@ class Component extends DCLogic {
       // データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）。パイプラインの一覧は見出しと番号・パイプライン名の列を固定する（.tbl-freeze）
       mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' || ((s.tab === 'method' || s.tab === 'custom') && !(s.view && dMethod && dMethod.st)) ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
       runningJob: !!runningJob, runningLabel: runningJob ? '処理中: ' + runningJob.kind + ' ' + runningJob.target + ' ' + runningJob.done + '/' + runningJob.total : '',
-      mismatchOn: mm,
       docSummary: docSummary, docRows: docRows, collOptions: collOptions, docColl: s.docColl,
       srcRows: srcRows, hasSources: srcRows.length > 0, noSources: srcRows.length === 0,
       addFolder: function () { self.setState({ picker: { mode: 'folder', path: self.state.lastDir || HOME, sel: '', err: '' } }); },
@@ -2353,7 +2327,6 @@ class Component extends DCLogic {
       ingestPending: function () {
         var names = shownDocs.filter(function (d) { var x = self.state.docs[d[0]].status; return x === '未登録' || x === '利用中（要再登録）'; }).map(function (d) { return d[0]; });
         if (!names.length) { self.setState(self.errState('投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。')); return; }
-        if (self.mismatch()) { self.setState(self.errState(self.blockMsg(M('flat_1500')))); return; }
         self.ingestDocs(names);
       },
       showDelete: !!s.deleteTarget, deleteTarget: s.deleteTarget,
@@ -2431,15 +2404,14 @@ class Component extends DCLogic {
         return { name: d[0], fmt: d[1], cells: chunkCols.map(function (c) { var n = on ? countIn(d, c) : 0; return { v: n ? n : '—', cls: n ? 'num' : 'num dzero' }; }) };
       }),
       dataChunks: s.dataSub === 'chunks', isColl: s.tab === 'coll', isConn: s.tab === 'conn',
-      embModel: s.emb, embDims: s.emb === 'text-embedding-3-large' ? 3072 : 1536, llmModel: s.llm,
+      embModel: s.emb, embDims: dimsOf(s.emb), llmModel: s.llm,
       connBusy: s.jobs.some(function (j) { return j.status === '待ち' || j.status === '実行中'; }),
-      madeCount: COLLS.filter(function (c) { return self.collMade(c.id); }).length,
       connE: this.connBadge('emb'), connL: this.connBadge('llm'),
       apiCards: [
         { k: 'o', kind: 'emb', title: 'OpenAI', use: '埋め込み', env: 'OPENAI_API_KEY', model: s.emb,
           options: [['text-embedding-3-small', 'text-embedding-3-small（1536 次元）'], ['text-embedding-3-large', 'text-embedding-3-large（3072 次元）']],
-          note: '変えると、作成済みのコレクション（今は ' + COLLS.filter(function (c) { return self.collMade(c.id); }).length + ' 件）がすべてモデル不一致になり、コレクションのタブで［再計算］するまで使えません（埋め込みの費用がかかります）。', warn: true,
-          onModel: function (e) { if (e.target.value !== self.state.emb) self.setState({ embTo: e.target.value }); } },
+          note: 'コレクションを追加するときの、埋め込みのモデルの既定です。作成済みのコレクションのモデルは変わりません（モデルはコレクションの名前で決まります）。', warn: false,
+          onModel: function (e) { var to = e.target.value; if (to !== self.state.emb) self.setState({ emb: to, conn: Object.assign({}, self.state.conn, { emb: 'unchecked' }), status: 'コレクションを追加するときの埋め込みのモデルを「' + to + '」にしました。作成済みのコレクションは変わりません。' }); } },
         { k: 'a', kind: 'llm', title: 'Anthropic', use: 'LLM（回答・採点・再ランキング・要約・抜き出し）', env: 'ANTHROPIC_API_KEY', model: s.llm,
           options: [['claude-haiku-5-5', 'claude-haiku-5-5'], ['claude-sonnet-5-5', 'claude-sonnet-5-5'], ['claude-opus-5-5', 'claude-opus-5-5']],
           note: '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。', warn: false,
@@ -2458,9 +2430,6 @@ class Component extends DCLogic {
           cls: b.cls, label: b.label, msg: b.msg, msgColor: b.err ? '#7E2A12' : '#433B32'
         });
       }),
-      showEmbConfirm: !!s.embTo, embFrom: s.emb, embTo: s.embTo,
-      cancelEmb: function () { self.setState({ embTo: '' }); },
-      confirmEmb: function () { var to = self.state.embTo; self.setState({ emb: to, embTo: '', conn: Object.assign({}, self.state.conn, { emb: 'unchecked' }), status: '埋め込みのモデルを「' + to + '」に切り替えました。作成済みのコレクションを、コレクションのタブで［再計算］してください。' }); },
       dataSubs: [['coll', '一覧', ''], ['chunks', 'チャンク数', '文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。']].map(function (t) { return { label: t[1], tip: t[2], cls: s.dataSub === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ dataSub: t[0] }); } }; }),
       dataDocs: true, dataColl: s.dataSub === 'coll',
       headOpen: !s.headClosed, headClosed: !!s.headClosed, headExpanded: s.headClosed ? 'false' : 'true',
@@ -2474,12 +2443,13 @@ class Component extends DCLogic {
       openCompareFor: function () { if (dMethod && dMethod.base) { var bb = baseOf(dMethod); var cs = [{ key: bb.key, slot: 0 }]; if (self.latestRun(dMethod.key)) cs.push({ key: dMethod.key, slot: 1 }); self.setState({ tab: 'compare', cmpSel: cs }); } },
       newColl: (function () {
         var n = s.newColl, heading = n.split === 'heading';
-        var name = heading ? 'md_' + n.size : (n.load === 'txt' ? 'flat_' : 'files_') + n.size;
+        var model = n.model || s.emb;
+        var name = (heading ? 'md_' + n.size : (n.load === 'txt' ? 'flat_' : 'files_') + n.size) + (model === 'text-embedding-3-large' ? '_large' : '');
         var err = heading && n.load === 'txt' ? '見出しで分割するには、txt 以外の文書（パースした Markdown）を読み込む必要があります。' : COLL_DEFS[name] ? '「' + name + '」はすでにあります。' : '';
         var set = function (k, v) { return function (e) { var x = Object.assign({}, self.state.newColl); x[k] = v !== undefined ? v : (k === 'size' ? parseInt(e.target.value, 10) : e.target.value); self.setState({ newColl: x }); }; };
         return { name: name + (heading && n.fts ? '（＋' + name + '_fts）' : ''), err: err, hasErr: !!err, cannot: !!err, heading: heading, notHeading: !heading,
-          load: n.load, split: n.split, size: String(n.size), meta: !!n.meta, fts: !!n.fts,
-          onLoad: set('load'), onSplit: set('split'), onSize: set('size'),
+          load: n.load, split: n.split, size: String(n.size), meta: !!n.meta, fts: !!n.fts, model: model,
+          onLoad: set('load'), onSplit: set('split'), onSize: set('size'), onModel: set('model'),
           onMeta: function () { var x = Object.assign({}, self.state.newColl); x.meta = !x.meta; self.setState({ newColl: x }); },
           onFts: function () { var x = Object.assign({}, self.state.newColl); x.fts = !x.fts; self.setState({ newColl: x }); },
           add: function () {

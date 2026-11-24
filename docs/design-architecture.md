@@ -73,7 +73,7 @@ sequenceDiagram
   FE->>API: ① POST /api/sources/:sourceId/ingest
   API->>ST: ② 投入の受付
   ST->>DB: ③ 利用状態を求める（読み込み元のファイルの SHA-256 と documents を比べる）
-  ST-->>API: ④ 未登録・利用中（要再登録）がない／モデル不一致なら 422（MSG-E11・E12）
+  ST-->>API: ④ 未登録・利用中（要再登録）がなければ 422（MSG-E11）
   ST->>JOB: ⑤ 処理「投入」を待ちで記録（jobId = 最大値 + 1）
   API-->>FE: ⑥ 202 { jobId }（MSG-01）
   JOB->>ING: ⑦ 順番が来たら実行（実行中）
@@ -105,9 +105,9 @@ sequenceDiagram
   participant AI as ai.ts
   FE->>API: ① POST /api/pipelines/md_filter/ask { question, collectionId }
   API->>API: ② 形の検査（1〜1,000 字。400）
-  API->>ST: ③ 準備の判定（未作成・モデル不一致・条件に合わない → 422）
+  API->>ST: ③ 準備の判定（未作成・条件に合わない → 422）
   ST->>P: ④ 検索と回答
-  P->>AI: ⑤ 質問を埋め込む
+  P->>AI: ⑤ 質問を、コレクションの埋め込みのモデルで埋め込む（BR-02）
   P->>V: ⑥ 施行日・廃止日で絞って上位 5 件（B-03）
   P->>DB: ⑦ チャンクの本文・見出しのパスを nodes から引く
   P->>AI: ⑧ 根拠だけで答えるよう指示して LLM を呼ぶ（BR-01・BR-08・BR-09）
@@ -154,7 +154,7 @@ sequenceDiagram
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1197〜1237 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1178〜1218 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -230,21 +230,21 @@ sequenceDiagram
 
 | # | メソッドとパス | 用途 | リクエスト | 成功時の応答 | 主なエラー |
 |---|---|---|---|---|---|
-| 1 | `GET /api/status` | ヘッダー・帯（埋め込みの設定・LLM のモデル・モデル不一致・実行中の処理） | — | 200 `StatusView` | — |
+| 1 | `GET /api/status` | ヘッダー（埋め込みの設定・LLM のモデル・実行中の処理） | — | 200 `StatusView` | — |
 | 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる（FR-99） | `{ "target": "llm" }`（`llm`／`embedding`。省くと両方） | 200 `ConnectionCheckResult` | 400 |
 | 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
-| 4 | `POST /api/documents/ingest` | 未登録・利用中（要再登録）の文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11・E12） |
+| 4 | `POST /api/documents/ingest` | 未登録・利用中（要再登録）の文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11） |
 | 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした「フォルダー名/ファイル名」） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
 | 5a | `GET /api/fs` | 追加のダイアログで PC のフォルダーをたどる（B-056。`BROWSE_ROOT` の下だけ）。`kind=csv` のときは CSV だけを返す（FR-36） | `?path=&kind=csv`（path を省くと `BROWSE_ROOT`） | 200 `FsListView` | 400（MSG-E56） |
 | 5b | `POST /api/sources` | 読み込み元を追加する（FR-06・FR-07） | `{ "kind": "folder", "path": "/Users/…/01_規程" }`（`folder`／`file`） | 201 `DocumentSourceView` | 400（MSG-E02・E56）・403・422（MSG-E53〜E55） |
-| 5c | `POST /api/sources/:sourceId/ingest` | その読み込み元の下の未登録・利用中（要再登録）の文書の投入を受け付ける（FR-02） | — | 202 `JobAccepted` | 404・422（MSG-E11・E12） |
+| 5c | `POST /api/sources/:sourceId/ingest` | その読み込み元の下の未登録・利用中（要再登録）の文書の投入を受け付ける（FR-02） | — | 202 `JobAccepted` | 404・422（MSG-E11） |
 | 5d | `DELETE /api/sources/:sourceId` | 読み込み元を解除し、その下の文書のチャンクをすべてのコレクションから消す（FR-08） | — | 200 `{ removedDocs: number }` | 403・404・422（MSG-E07） |
 | 6 | `GET /api/pipelines` | 既定のパイプラインの一覧 | — | 200 `PipelineRowView[]` | — |
 | 7 | `GET /api/pipelines/:pipelineId` | 明細（既定のパイプラインと独自のパイプライン） | — | 200 `PipelineDetailView` | 404 |
 | 8a | `GET /api/settings` | 設定のタブ（キーの状態・モデル・選べるモデル・処理中か） | — | 200 `SettingsView` | — |
 | 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5" }` | 200 `StatusView`（`llmModel` を含む） | 400・403 |
 | 8c | `PUT /api/settings/keys` | API キーを `.env` に書く（FR-97。値は返さない） | `{ "anthropic": "sk-ant-…" }` か `{ "openai": "sk-…" }`（どちらか・両方） | 200 `SettingsView` | 400（MSG-E02・E52）・403（MSG-E51）・422（MSG-E50） |
-| 8d | `PUT /api/settings/embedding-model` | 埋め込みのモデルを切り替えて `.env` に書く（FR-98） | `{ "embeddingModel": "text-embedding-3-large" }` | 200 `SettingsView` | 400・403・422（MSG-E50） |
+| 8d | `PUT /api/settings/embedding-model` | コレクションを追加するときの既定の埋め込みのモデルを切り替えて `.env` に書く（FR-98。作成済みのコレクションは変えない） | `{ "embeddingModel": "text-embedding-3-large" }` | 200 `SettingsView` | 400・403・422（MSG-E50） |
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
 | 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果。指標と比較は選んだ評価セット・今の文書の組の実行） | `?collectionId=&questionSetId=` | 200 `EvaluationView` | 404・422 |
 | 11 | `POST /api/pipelines/:pipelineId/evaluations` | 選んだ評価セット（省くと既定のもの）で評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422（MSG-E59・E60） |
@@ -266,7 +266,7 @@ sequenceDiagram
 | 13 | `GET /api/jobs` | 処理の一覧 | `?kind=評価&pipelineId=` | 200 `JobView[]` | 400・404 |
 | 13b | `GET /api/jobs/:jobId/logs` | 処理のログ（FR-73） | `?after=12`（この番号より後の行だけ。省くと最初から） | 200 `JobLogView[]` | 400・404 |
 | 14 | `GET /api/collections` | コレクションの一覧・文書ストアの件数・埋め込みの設定 | — | 200 `CollectionListView` | — |
-| 15 | `GET /api/collections/preview` | 追加の設定から名前と作れるかを求める | `?load=&split=&size=&meta=&fts=` | 200 `CollectionPreview` | 400（MSG-E33） |
+| 15 | `GET /api/collections/preview` | 追加の設定から名前と作れるかを求める | `?load=&split=&size=&meta=&fts=&model=` | 200 `CollectionPreview` | 400（MSG-E33） |
 | 16 | `POST /api/collections` | コレクションを追加し、作成を受け付ける | `CollectionInput` | 202 `JobAccepted` | 400（MSG-E33）・422（MSG-E31・E32） |
 | 17 | `POST /api/collections/:collectionId/rebuild` | 作成・再計算を受け付ける | — | 202 `JobAccepted` | 404 |
 | 18 | `GET /api/collections/chunk-counts` | 文書 × コレクションのチャンク数 | — | 200 `ChunkCountView` | — |
@@ -281,7 +281,7 @@ sequenceDiagram
 - データ管理の API は取得だけを置く（BR-16）。評価の記録を消す API は置かない（BR-05）。独自のパイプラインの定義を変える API は置かない（BR-27）
 - 質問・評価（9〜11）の `collectionId` は、パイプラインの決まったコレクションだけを受け付ける（省いてよい）。違うものは 422（MSG-E24。FR-13）
 - 使用中のパイプラインを切り替える API（`PUT /api/settings/active-pipeline`）はなくした（B-041）
-- 設定の API（8b〜8d）の約束（B-053）：API キーを読み出す API は置かない（`SettingsView` はキーの有無だけ）。`.env` は `backend/src/envFile.ts` で読み書きし（`npm run setup` と同じ関数）、書いたらすぐに `process.env` と `CONFIG.embeddingModel` に反映して、AI の SDK の接続を作り直す（再起動しない）。キーと埋め込みのモデルは、処理の実行中・待ちには変えない（BR-28）。書き込み（POST・PUT・DELETE）は、`Origin` があって localhost・127.0.0.1 ではないものを 403 で断る（`docs/security.md` 7.1）
+- 設定の API（8b〜8d）の約束（B-053）：API キーを読み出す API は置かない（`SettingsView` はキーの有無だけ）。`.env` は `backend/src/envFile.ts` で読み書きし（`npm run setup` と同じ関数）、書いたらすぐに `process.env` と `CONFIG.embeddingModel`（コレクションを追加するときの既定。埋め込みの呼び出しには使わず、コレクションの `embeddingModel` を渡す。BR-02）に反映して、AI の SDK の接続を作り直す（再起動しない）。キーと埋め込みのモデルは、処理の実行中・待ちには変えない（BR-28）。書き込み（POST・PUT・DELETE）は、`Origin` があって localhost・127.0.0.1 ではないものを 403 で断る（`docs/security.md` 7.1）
 
 ### リクエストと応答の例
 
@@ -325,8 +325,8 @@ POST /api/documents/ingest
 
 ```json
 POST /api/collections
-{ "load": "converted", "split": "heading", "size": 1500, "meta": true, "fts": true }
-202 { "jobId": 28, "collectionId": "md_1500" }
+{ "load": "converted", "split": "heading", "size": 1500, "meta": true, "fts": true, "model": "text-embedding-3-large" }
+202 { "jobId": 28, "collectionId": "md_1500_large" }
 
 422 { "error": "「md_500」はすでにあります。" }
 400 { "error": "入力の形が正しくありません。", "details": ["大きさは 200・500・1,000・1,500 字のどれかを選んでください。"] }

@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import type { ConnectionCheckResult, ConnectionTarget, LlmModel } from '../../shared/types.js';
 import { now } from './dates.js';
-import { CONFIG, embeddingDims } from './config.js';
+import { CONFIG, dimsOf } from './config.js';
 import { getSetting } from './db.js';
 import { AiError } from './errors.js';
 import { MSG } from './messages.js';
@@ -64,19 +64,20 @@ function describeOpenAiError(e: unknown): string {
   return e instanceof Error ? e.name : 'Error';
 }
 
-function fakeEmbedding(text: string): number[] {
-  const v = new Array<number>(embeddingDims()).fill(0);
+function fakeEmbedding(text: string, dims: number): number[] {
+  const v = new Array<number>(dims).fill(0);
   const s = text.replace(/\s+/g, '');
   for (let i = 0; i + 3 <= s.length; i++) {
     let h = 2166136261;
     for (let k = i; k < i + 3; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 16777619); }
-    v[(h >>> 0) % embeddingDims()] += 1;
+    v[(h >>> 0) % dims] += 1;
   }
   const norm = Math.sqrt(v.reduce((a, b) => a + b * b, 0)) || 1;
   return v.map((x) => x / norm);
 }
 
-export async function embed(texts: string[], meter?: Meter): Promise<number[][]> {
+/** 埋め込む。モデルは、入れる先・探す先のコレクションのモデル（BR-02） */
+export async function embed(texts: string[], model: string, meter?: Meter): Promise<number[][]> {
   const out: number[][] = [];
   for (let i = 0; i < texts.length; i += 96) {
     const part = texts.slice(i, i + 96).map((t) => t.slice(0, 8000) || ' ');
@@ -84,11 +85,11 @@ export async function embed(texts: string[], meter?: Meter): Promise<number[][]>
     if (CONFIG.aiProvider === 'fake') {
       fakeGate('embedding');
       await fakeDelay();
-      out.push(...part.map(fakeEmbedding));
+      out.push(...part.map((t) => fakeEmbedding(t, dimsOf(model))));
       continue;
     }
     try {
-      const res = await openaiClient().embeddings.create({ model: CONFIG.embeddingModel, input: part });
+      const res = await openaiClient().embeddings.create({ model, input: part });
       out.push(...res.data.sort((a, b) => a.index - b.index).map((d) => d.embedding));
       if (meter) meter.tokens += res.usage?.total_tokens ?? 0;
     } catch (e) {
@@ -184,7 +185,7 @@ export async function checkConnection(target?: ConnectionTarget): Promise<Connec
   const result: ConnectionCheckResult = { embedding: null, llm: null, error: null, messages: { embedding: null, llm: null }, checkedAt: now() };
   if (target !== 'llm') {
     try {
-      const [v] = await embed(['接続の確認']);
+      const [v] = await embed(['接続の確認'], CONFIG.embeddingModel);
       result.embedding = 'OK';
       result.messages.embedding = `${v.length} 次元のベクトルが返りました。`;
     } catch (e) {

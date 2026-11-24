@@ -8,7 +8,7 @@
 - 関数・変数：camelCase
 - 定数：UPPER_SNAKE_CASE
 - 型：PascalCase。API でやり取りするキーは camelCase
-- 業務の用語は `docs/PRD.md`「用語」に合わせて英語にし、別の名前で呼ばない（処理＝`job`、コレクション＝`collection`、チャンク＝`chunk`／`node`〔文書ストアの行〕、根拠＝`source`、評価の実行＝`evalRun`、使用中のパイプライン＝`activePipeline`、モデル不一致＝`mismatch`）。`index`（インデックス）はコレクションの意味で使わない
+- 業務の用語は `docs/PRD.md`「用語」に合わせて英語にし、別の名前で呼ばない（処理＝`job`、コレクション＝`collection`、チャンク＝`chunk`／`node`〔文書ストアの行〕、根拠＝`source`、評価の実行＝`evalRun`、使用中のパイプライン＝`activePipeline`）。`index`（インデックス）はコレクションの意味で使わない
 - パイプラインの ID とコレクションの名前は、`docs/design-architecture.md`「パイプラインの定義」の文字列をそのまま使う（`flat_500`・`md_filter` など）
 
 ## 6.2. TypeScript

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConnectionCheckResult, ConnectionTarget, EvaluationView, JobView, StatusView } from '../../shared/types';
 import { api, errorMessage, qs } from './api';
-import { Footer, Header, MismatchBanner, type Message, type Tab } from './components/Header';
+import { Footer, Header, type Message, type Tab } from './components/Header';
 import type { Ctx, Nav } from './ctx';
 import { DataScreen } from './screens/DataScreen';
 import { PipelineScreen } from './screens/PipelineScreen';
@@ -119,7 +119,6 @@ export default function App() {
     <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: "'M PLUS 1p', sans-serif", color: '#2B2620', background: '#EEEAE2' }}>
       <Header status={status} tab={tab} onTab={onTab} open={headOpen} onToggle={() => setHeadOpen((o) => !o)}
         embConn={conn.embedding.state} llmConn={conn.llm.state} />
-      <MismatchBanner status={status} />
       <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         {/* データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール） */}
         <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' || ((tab === 'method' || tab === 'custom') && !nav.view) ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>

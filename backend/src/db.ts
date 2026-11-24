@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS eval_runs (
   status TEXT NOT NULL CHECK (status IN ('実行中','完了','失敗')),
   corpus_digest TEXT NOT NULL,
   llm_model TEXT NOT NULL,
+  embedding_model TEXT,
   question_set_id INTEGER REFERENCES question_sets(question_set_id),
   started_at TEXT NOT NULL,
   finished_at TEXT,
@@ -253,6 +254,8 @@ if ((db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string; notnull
 if (!(db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string }[]).some((c) => c.name === 'question_set_id')) {
   db.exec('ALTER TABLE eval_runs ADD COLUMN question_set_id INTEGER REFERENCES question_sets(question_set_id)');
 }
+// B-063 より前の eval_runs に、埋め込みのモデルの列を足す（前の実行は NULL のまま）
+if (!(db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string }[]).some((c) => c.name === 'embedding_model')) db.exec('ALTER TABLE eval_runs ADD COLUMN embedding_model TEXT');
 // B-033 より前の collections は、施行日のメタデータを heading・pc にしか付けられない
 const collectionsSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'collections'").get() as { sql: string }).sql;
 if (!collectionsSql.includes("'tree','none','raptor','graph')),")) rebuildTable('collections');
@@ -571,11 +574,11 @@ export function listJobLogs(jobId: number, after: number): JobLogRecord[] {
 }
 
 // ===== 評価 =====
-export function insertRun(r: Pick<EvalRunRecord, 'pipelineId' | 'collectionId' | 'jobId' | 'corpusDigest' | 'llmModel' | 'questionSetId'>): number {
+export function insertRun(r: Pick<EvalRunRecord, 'pipelineId' | 'collectionId' | 'jobId' | 'corpusDigest' | 'llmModel' | 'embeddingModel' | 'questionSetId'>): number {
   return tx(() => {
     const id = ((db.prepare('SELECT MAX(run_id) AS m FROM eval_runs').get() as { m: number | null }).m ?? 0) + 1;
-    db.prepare(`INSERT INTO eval_runs (run_id, pipeline_id, collection_id, job_id, status, corpus_digest, llm_model, question_set_id, started_at)
-      VALUES (?, ?, ?, ?, '実行中', ?, ?, ?, ?)`).run(id, r.pipelineId, r.collectionId || null, r.jobId, r.corpusDigest, r.llmModel, r.questionSetId, now());
+    db.prepare(`INSERT INTO eval_runs (run_id, pipeline_id, collection_id, job_id, status, corpus_digest, llm_model, embedding_model, question_set_id, started_at)
+      VALUES (?, ?, ?, ?, '実行中', ?, ?, ?, ?, ?)`).run(id, r.pipelineId, r.collectionId || null, r.jobId, r.corpusDigest, r.llmModel, r.embeddingModel, r.questionSetId, now());
     return id;
   });
 }

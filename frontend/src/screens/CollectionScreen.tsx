@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ChunkCountView, ChunkSize, CollectionInput, CollectionListView, CollectionPreview, CollectionView, JobAccepted, LoadMode } from '../../../shared/types';
+import type { ChunkCountView, ChunkSize, CollectionInput, CollectionListView, CollectionPreview, CollectionView, EmbeddingModel, JobAccepted, LoadMode } from '../../../shared/types';
 import { api, qs } from '../api';
 import { Pill, Segment, readyCls } from '../components/ui';
 import type { Ctx } from '../ctx';
@@ -13,7 +13,7 @@ function storeOf(c: CollectionView): { store: string; name: string } {
   return { store: 'Chroma', name: c.collectionId };
 }
 
-/** SC-06 コレクション（Main.dc.html 228〜306 行） */
+/** SC-06 コレクション（Main.dc.html 219〜299 行） */
 export function CollectionScreen({ ctx }: { ctx: Ctx }) {
   const [sub, setSub] = useState<'coll' | 'chunks'>('coll');
   const seg = <div><Segment label="コレクション" items={[['coll', '一覧'], ['chunks', 'チャンク数', '文書ごと・コレクションごとのチャンク数。合計の行は、一覧の「保存件数」と一致します。「—」は、その文書が入らないコレクション（flat_* には txt だけが入る）か、削除した文書です。']]} value={sub} onChange={setSub} testId="coll-seg" /></div>;
@@ -24,10 +24,13 @@ export function CollectionScreen({ ctx }: { ctx: Ctx }) {
   );
 }
 
-/** 一覧。上の 1 行に、セグメント（seg）と今の埋め込みのモデルを並べる */
+/** 一覧。上の 1 行に、セグメント（seg）と、追加するときの既定の埋め込みのモデルを並べる */
 function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
   const [list, setList] = useState<CollectionListView | null>(null);
-  const [form, setForm] = useState<CollectionInput>({ load: 'converted', split: 'heading', size: 1500, meta: true, fts: true });
+  const [form, setForm] = useState<Omit<CollectionInput, 'model'>>({ load: 'converted', split: 'heading', size: 1500, meta: true, fts: true });
+  // 埋め込みのモデルは、選ぶまでは設定のモデル（追加するときの既定。FR-62）
+  const [picked, setPicked] = useState<EmbeddingModel | null>(null);
+  const model = picked ?? (list?.embedding.model as EmbeddingModel | undefined) ?? 'text-embedding-3-small';
   const [preview, setPreview] = useState<CollectionPreview | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -35,15 +38,15 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
   useEffect(() => { void load(); }, [ctx.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const heading = form.split === 'heading';
-    api.get<CollectionPreview>(`/api/collections/preview${qs({ load: form.load, split: form.split, size: form.size, meta: heading && form.meta, fts: heading && form.fts })}`)
+    api.get<CollectionPreview>(`/api/collections/preview${qs({ load: form.load, split: form.split, size: form.size, meta: heading && form.meta, fts: heading && form.fts, model })}`)
       .then(setPreview).catch(ctx.err);
-  }, [form, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [form, list, model]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const accepted = () => { ctx.ok('処理を受け付けました（処理のタブで進み具合とログを確かめられます）。'); ctx.refreshStatus(); };
   const create = async () => {
     setBusy(true);
     const heading = form.split === 'heading';
-    try { await api.post<JobAccepted>('/api/collections', { ...form, meta: heading && form.meta, fts: heading && form.fts }); accepted(); await load(); }
+    try { await api.post<JobAccepted>('/api/collections', { ...form, meta: heading && form.meta, fts: heading && form.fts, model }); accepted(); await load(); }
     catch (e) { ctx.err(e); } finally { setBusy(false); }
   };
   const rebuild = async (id: string) => {
@@ -59,7 +62,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24 }}>
         {seg}
         <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 10, fontSize: 13, whiteSpace: 'nowrap' }}>
-          <span className="lbl">今の埋め込みのモデル（設定のタブ）</span>
+          <span className="lbl">追加するときの既定の埋め込みのモデル（設定のタブ）</span>
           <span className="mono" style={{ fontSize: 13, fontWeight: 500 }} data-testid="coll-embedding">{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
           <button type="button" className="btn-link" style={{ minHeight: 0, padding: 0 }} onClick={() => ctx.goto('conn')} data-testid="open-settings">設定で変える</button>
         </div>
@@ -75,6 +78,9 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="nc-size">大きさ</label>
           <select id="nc-size" className="field" style={{ minHeight: 40 }} value={form.size} onChange={(ev) => setForm({ ...form, size: Number(ev.target.value) as ChunkSize })} data-testid="coll-add-size">
             <option value={200}>200 字</option><option value={500}>500 字</option><option value={1000}>1,000 字</option><option value={1500}>1,500 字</option></select></div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="nc-model">埋め込みのモデル</label>
+          <select id="nc-model" className="field mono" style={{ minHeight: 40, fontSize: 13 }} value={model} onChange={(ev) => setPicked(ev.target.value as EmbeddingModel)} data-testid="coll-add-model">
+            <option value="text-embedding-3-small">text-embedding-3-small（1536 次元）</option><option value="text-embedding-3-large">text-embedding-3-large（3072 次元）</option></select></div>
         {heading && (
           <>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, minHeight: 40, cursor: 'pointer' }}><input type="checkbox" checked={form.meta} onChange={() => setForm({ ...form, meta: !form.meta })} style={{ width: 18, height: 18 }} data-testid="coll-add-meta" />施行日のメタデータ</label>
@@ -87,10 +93,10 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
         </div>
         {preview?.error && <p style={{ margin: 0, flex: '1 0 100%', fontSize: 12, color: '#7E2A12' }} data-testid="coll-add-error">{preview.error}</p>}
       </div>
-      <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>「埋め込みのモデル（作成時）」は、そのコレクションを作成・再計算したときのモデルです。設定のタブのモデルと違うもの（モデル不一致）は検索にも投入にも使えないため、［再計算］で作り直してください。</p>
+      <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>「埋め込みのモデル」は、そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません。［再計算］は、同じモデルで中身を作り直します。</p>
       <div className="card tblbox">
         <table className="tbl">
-          <thead><tr><th>コレクション</th><th>種類</th><th>使うパイプライン</th><th className="num">保存件数</th><th>準備</th><th>埋め込みのモデル（作成時）</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
+          <thead><tr><th>コレクション</th><th>種類</th><th>既定のパイプライン</th><th>独自のパイプライン</th><th className="num">保存件数</th><th>準備</th><th>埋め込みのモデル</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
           <tbody>
             {(list?.collections ?? []).map((c) => {
               const made = c.builtAt !== null;
@@ -98,11 +104,12 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
                 <tr key={c.collectionId} className={made ? '' : 'row-mute'} data-testid={`coll-row-${c.collectionId}`} data-ready={c.readiness}>
                   <td className="mono"><strong>{c.collectionId}</strong></td>
                   <td style={{ color: '#5E554A' }}>{c.kindLabel}</td>
-                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 260 }}>{c.usedBy.join('、') || '—'}</td>
+                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 220 }} data-testid="coll-used-builtin">{c.usedByBuiltin.join('、') || '—'}</td>
+                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'normal', maxWidth: 180 }} data-testid="coll-used-custom">{c.usedByCustom.join('、') || '—'}</td>
                   <td className="num" style={{ fontWeight: 700 }} data-testid="coll-count">{c.count === null ? '—' : `${c.count.toLocaleString('ja-JP')}${c.countNote}`}</td>
                   <td><Pill cls={readyCls(c.readiness)}>{c.readiness}</Pill></td>
-                  <td className="mono" style={{ color: c.readiness === 'モデル不一致' ? '#7E2A12' : '#5E554A', whiteSpace: 'nowrap' }} data-testid="coll-recorded">
-                    {c.recordedModel ? `${c.recordedModel} · ${c.recordedDimensions} 次元` : made ? '—（ベクトルなし）' : '—'}</td>
+                  <td className="mono" style={{ color: '#5E554A', whiteSpace: 'nowrap' }} data-testid="coll-recorded">
+                    {c.embeddingModel ? `${c.embeddingModel} · ${c.dimensions} 次元` : '—（ベクトルなし）'}</td>
                   <td className="mono">{dt(c.builtAt)}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>中身を見る</button>}

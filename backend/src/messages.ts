@@ -8,8 +8,6 @@ export const MSG = {
   E07: '処理の実行中・待ちがあるあいだは、文書の削除と読み込み元の解除ができません。処理のタブで終わるのを待ってください。',
   E09: (detail: string) => `処理に失敗しました。（${detail}）`,
   E11: '投入する文書はありません（未登録・利用中（要再登録）の文書がありません）。',
-  E12: (name: string, recorded: string, setting: string) =>
-    `コレクション「${name}」の埋め込みのモデル（${recorded}）が、.env の設定（${setting}）と違います。全文書の再投入が必要です。`,
   E13: '未登録の文書は削除できません。',
   E14: (doc: string, reason: string) => `文書の読み込みに失敗しました（${doc}：${reason}）。`,
   E21: (pipeline: string, colls: string) => `パイプライン「${pipeline}」に必要なコレクションが準備できていません（${colls}）。`,

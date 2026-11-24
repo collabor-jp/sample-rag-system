@@ -3,12 +3,12 @@ import path from 'node:path';
 import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
   CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
-  EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, MismatchView, NeededCollectionView, NodeKind,
+  EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, NeededCollectionView, NodeKind,
   PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, SettingsView, StatusView, StoreContentView,
   SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow,
 } from '../../shared/types.js';
 import { checkConnection, getLlmModel, LLM_MODELS, resetClients } from './ai.js';
-import { CONFIG, EMBEDDING_MODELS, embeddingDims, ENV_PATH } from './config.js';
+import { CONFIG, dimsOf, EMBEDDING_MODELS, ENV_PATH, modelOfCollection } from './config.js';
 import { updateEnvFile } from './envFile.js';
 import { today } from './dates.js';
 import * as D from './db.js';
@@ -32,14 +32,11 @@ const KIND_LABEL: Record<CollectionRecord['kind'], string> = {
   chroma: 'Chroma', fts5: 'SQLite3 FTS5', docstore: '文書ストア（nodes）', chroma_docstore: 'Chroma＋文書ストア',
   sqlite_tables: 'SQLite3 のテーブル', chroma_sqlite: 'Chroma＋SQLite3',
 };
-const isMismatch = (c: CollectionRecord) => hasVectors(c) && !!c.builtAt && (c.embeddingModel !== CONFIG.embeddingModel || c.dimensions !== embeddingDims());
-const collReady = (c: CollectionRecord | undefined): '準備済み' | '未作成' | 'モデル不一致' => (!c || !c.builtAt ? '未作成' : isMismatch(c) ? 'モデル不一致' : '準備済み');
-const mismatchMsg = (c: CollectionRecord) => MSG.E12(c.collectionId, c.embeddingModel ?? '', CONFIG.embeddingModel);
+// 質問・投入はコレクションのモデルで埋め込むので、設定のモデルと違っても準備済み（BR-02。モデル不一致はなくした。B-063）
+const collReady = (c: CollectionRecord | undefined): '準備済み' | '未作成' => (!c || !c.builtAt ? '未作成' : '準備済み');
 
 function readinessOf(p: PipelineDef): { readiness: Readiness; reason: string | null } {
   const needed = neededFor(p).map((id) => ({ id, c: D.getCollection(id) }));
-  const bad = needed.find((n) => n.c && isMismatch(n.c));
-  if (bad?.c) return { readiness: 'モデル不一致', reason: mismatchMsg(bad.c) };
   const missing = needed.filter((n) => collReady(n.c) === '未作成');
   if (missing.length) {
     return { readiness: 'コレクション未作成', reason: p.id === 'router' ? MSG.E21(p.name, missing.map((m) => m.id).join('・')) : MSG.E22(missing[0].id) };
@@ -67,13 +64,10 @@ const toJobView = (j: JobRecord): JobView => ({ ...j, progressPct: Math.round((j
 
 export function statusView(): StatusView {
   const running = D.jobsWithStatus('実行中')[0];
-  const mismatches: MismatchView[] = D.listCollections().filter(isMismatch).map((c) => ({
-    collectionId: c.collectionId, recordedModel: c.embeddingModel ?? '', recordedDimensions: c.dimensions ?? 0, message: mismatchMsg(c),
-  }));
   return {
     llmModel: getLlmModel(), llmModels: LLM_MODELS,
-    embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: embeddingDims(),
-    mismatches, runningJob: running ? toJobView(running) : null, hasPendingJobs: hasActiveJobs(),
+    embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: dimsOf(CONFIG.embeddingModel),
+    runningJob: running ? toJobView(running) : null, hasPendingJobs: hasActiveJobs(),
   };
 }
 
@@ -95,7 +89,6 @@ export function settingsView(): SettingsView {
     keys: { anthropic: !!process.env.ANTHROPIC_API_KEY, openai: !!process.env.OPENAI_API_KEY },
     llmModel: getLlmModel(), llmModels: LLM_MODELS,
     embeddingModel: CONFIG.embeddingModel, embeddingModels: EMBEDDING_MODELS.map((m) => ({ ...m })),
-    builtVectorCollections: D.listCollections().filter((c) => hasVectors(c) && !!c.builtAt).length,
     busy: hasActiveJobs(),
   };
 }
@@ -121,7 +114,7 @@ export function saveKeys(body: Record<string, unknown>): SettingsView {
   return settingsView();
 }
 
-/** 埋め込みのモデルを切り替えて .env に書く（FR-98）。作成済みのコレクションはモデル不一致になる（BR-02） */
+/** コレクションを追加するときの既定の埋め込みのモデルを切り替えて .env に書く（FR-98）。作成済みのコレクションは変えない（BR-02） */
 export function setEmbeddingModel(model: unknown): SettingsView {
   if (typeof model !== 'string' || !EMBEDDING_MODELS.some((m) => m.model === model)) throw badRequest(MSG.E02, ['embeddingModel は text-embedding-3-small・text-embedding-3-large のどれか']);
   if (hasActiveJobs()) throw ruleViolation(MSG.E50);
@@ -160,8 +153,6 @@ export function documentsView(): DocumentListView {
 
 function acceptIngest(targets: ScannedDoc[], target: string, api: string, sourceId: number | null): JobAccepted {
   if (!targets.length) throw ruleViolation(MSG.E11);
-  const bad = D.listCollections().find(isMismatch);
-  if (bad) throw ruleViolation(mismatchMsg(bad));
   return { jobId: enqueue('投入', target, null, null, targets.length, api, sourceId).jobId };
 }
 
@@ -348,7 +339,7 @@ function settingsFrom(input: Record<string, unknown>, fallback: CustomPipelineSe
 function collReason(cid: string, set: CustomPipelineSettings): string {
   const c = D.getCollection(cid);
   if (!c) return '対象外';
-  return customReason(c, set) || (collReady(c) === '準備済み' ? '' : collReady(c) === '未作成' ? '未作成' : 'モデル不一致');
+  return customReason(c, set) || (collReady(c) === '準備済み' ? '' : '未作成');
 }
 function nameError(name: unknown): string | null {
   const n = typeof name === 'string' ? name.trim() : '';
@@ -554,7 +545,7 @@ export function comparisonView(keysRaw: unknown, questionSetId?: unknown): Compa
     return {
       pipelineId: r.pipelineId, collectionId: r.collectionId, no: p.no, name: displayName(p),
       accuracy: r.accuracy ?? 0, basicAccuracy: r.basicAccuracy ?? 0, recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0,
-      avgLatencySec: r.avgLatencySec ?? 0, avgLlmCalls: r.avgLlmCalls ?? 0, avgTokens: r.avgTokens ?? 0, llmModel: r.llmModel,
+      avgLatencySec: r.avgLatencySec ?? 0, avgLlmCalls: r.avgLlmCalls ?? 0, avgTokens: r.avgTokens ?? 0, llmModel: r.llmModel, embeddingModel: r.embeddingModel,
     };
   });
   let keys = parseKeys(keysRaw);
@@ -592,7 +583,7 @@ export function comparisonView(keysRaw: unknown, questionSetId?: unknown): Compa
   return {
     questionSet: set ? optionOf(set) : null, corpus: { docCount: ingestedDocs().length, digest: digest.slice(0, 8) },
     all,
-    selected: runs.map((r, i) => ({ pipelineId: r.pipelineId, collectionId: r.collectionId, name: displayName(pipelineOf(r.pipelineId) as PipelineDef), colorIndex: i })),
+    selected: runs.map((r, i) => ({ pipelineId: r.pipelineId, collectionId: r.collectionId, name: displayName(pipelineOf(r.pipelineId) as PipelineDef), colorIndex: i, embeddingModel: r.embeddingModel })),
     table,
     chart: CATEGORIES.map((c) => ({ category: c, values: stats.map((s) => s.get(c)?.acc ?? 0) })),
   };
@@ -647,19 +638,23 @@ function countOf(c: CollectionRecord): number {
 
 export function collectionsView(): CollectionListView {
   const all = [...PIPELINES, ...D.listCustomPipelines().map(customDef)];
-  const used = (id: string) => all.filter((p) => neededFor(p).includes(id) && p.id !== 'router').map((p) => p.id);
+  const used = (id: string) => all.filter((p) => neededFor(p).includes(id) && p.id !== 'router');
   const collections: CollectionView[] = orderedCollections().map((c) => {
     const ready = collReady(c);
+    const users = used(c.collectionId);
+    const model = hasVectors(c) ? modelOfCollection(c) : null;
     return {
-      collectionId: c.collectionId, kindLabel: KIND_LABEL[c.kind], usedBy: used(c.collectionId), count: c.builtAt ? countOf(c) : null,
-      countNote: c.collectionId === 'pc_parent' ? '（親の節）' : '', readiness: ready,
-      // 作成時の埋め込みのモデル（SC-06 の列。B-053）。作成済みのベクトルのコレクションはいつも返す
-      recordedModel: hasVectors(c) && c.builtAt ? c.embeddingModel : null, recordedDimensions: hasVectors(c) && c.builtAt ? c.dimensions : null,
+      collectionId: c.collectionId, kindLabel: KIND_LABEL[c.kind],
+      // 既定と独自に分けて返し、既定のコレクションと追加したコレクションを見分けられるようにする（B-063）
+      usedByBuiltin: users.filter((p) => !p.custom).map((p) => p.id), usedByCustom: users.filter((p) => !!p.custom).map((p) => p.id),
+      count: c.builtAt ? countOf(c) : null, countNote: c.collectionId === 'pc_parent' ? '（親の節）' : '', readiness: ready,
+      // そのコレクションの埋め込みのモデル（BR-02）。未作成でも、作るときのモデル（名前で決まる）を返す
+      embeddingModel: model, dimensions: model ? dimsOf(model) : null,
       builtAt: c.builtAt ? c.builtAt.slice(0, 16) : null, canView: !!c.builtAt,
     };
   });
   return {
-    embedding: { provider: CONFIG.embeddingProvider, model: CONFIG.embeddingModel, dimensions: embeddingDims() },
+    embedding: { provider: CONFIG.embeddingProvider, model: CONFIG.embeddingModel, dimensions: dimsOf(CONFIG.embeddingModel) },
     collections, nodeKinds: D.nodeKindCounts().map((k) => ({ kind: k.kind as NodeKind, count: k.count })),
   };
 }
@@ -669,8 +664,11 @@ function previewOf(input: Partial<CollectionInput>): { name: string; ftsName: st
   if (![200, 500, 1000, 1500].includes(size)) return { name: '', ftsName: null, error: MSG.E33, status: 400 };
   if (input.load !== 'txt' && input.load !== 'converted') return { name: '', ftsName: null, error: MSG.E02, status: 400 };
   if (input.split !== 'para' && input.split !== 'heading') return { name: '', ftsName: null, error: MSG.E02, status: 400 };
+  const model = input.model ?? CONFIG.embeddingModel;
+  if (!EMBEDDING_MODELS.some((m) => m.model === model)) return { name: '', ftsName: null, error: MSG.E02, status: 400 };
   const heading = input.split === 'heading';
-  const name = heading ? `md_${size}` : `${input.load === 'txt' ? 'flat' : 'files'}_${size}`;
+  // large は名前の末尾に _large を付ける。モデルは名前で決まる（BR-02・B-063）
+  const name = (heading ? `md_${size}` : `${input.load === 'txt' ? 'flat' : 'files'}_${size}`) + (model === 'text-embedding-3-large' ? '_large' : '');
   const ftsName = heading && input.fts ? `${name}_fts` : null;
   if (heading && input.load === 'txt') return { name, ftsName, error: MSG.E31, status: 422 };
   if (D.getCollection(name)) return { name, ftsName, error: MSG.E32(name), status: 422 };
@@ -679,7 +677,8 @@ function previewOf(input: Partial<CollectionInput>): { name: string; ftsName: st
 const toBool = (v: unknown) => v === true || v === 'true' || v === '1';
 
 export function collectionPreview(q: Record<string, unknown>): CollectionPreview {
-  const r = previewOf({ load: q.load as CollectionInput['load'], split: q.split as CollectionInput['split'], size: Number(q.size) as CollectionInput['size'], meta: toBool(q.meta), fts: toBool(q.fts) });
+  const r = previewOf({ load: q.load as CollectionInput['load'], split: q.split as CollectionInput['split'], size: Number(q.size) as CollectionInput['size'], meta: toBool(q.meta), fts: toBool(q.fts),
+    model: (q.model || undefined) as CollectionInput['model'] | undefined });
   if (r.status === 400) throw badRequest(r.error as string);
   return { name: r.name, ftsName: r.ftsName, error: r.error };
 }

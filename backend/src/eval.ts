@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
 import type { JobLogLevel, QuestionCategory, SourceView } from '../../shared/types.js';
 import { complete, getLlmModel, parseJson } from './ai.js';
+import { modelOfCollection } from './config.js';
 import { today } from './dates.js';
 import * as D from './db.js';
 import { AppError, JobError } from './errors.js';
-import { ingestedDocs } from './ingest.js';
+import { hasVectors, ingestedDocs } from './ingest.js';
 import type { Source } from './pipelines/common.js';
-import { type PipelineDef, runAsk } from './pipelines/index.js';
+import { defaultCollection, neededFor, type PipelineDef, runAsk } from './pipelines/index.js';
 import { CATEGORIES, parseEvidence } from './questionSets.js';
 
 // 評価セットの答え（正解の根拠・回答の要点）を読むのは、このファイルと questionSets.ts だけ（BR-12）
@@ -46,11 +47,19 @@ export function overlap(q: Question, sources: Source[]): { recall: number | null
   return { recall: found / q.evidence.length, rr: first >= 0 ? 1 / (first + 1) : 0 };
 }
 
+/** 評価に使うベクトルのコレクションの埋め込みのモデル（違うものは「・」でつなぐ。B-063）。選んだコレクションは、既定のコレクションの代わりに使う */
+function embeddingModelOf(p: PipelineDef, collectionId: string): string | null {
+  const ids = new Set(neededFor(p));
+  if (collectionId) { ids.delete(defaultCollection(p)); ids.add(collectionId); }
+  const models = new Set([...ids].map((id) => D.getCollection(id)).filter((c) => c && hasVectors(c)).map((c) => modelOfCollection(c as NonNullable<typeof c>)));
+  return models.size ? [...models].sort().join('・') : null;
+}
+
 /** 評価の処理（FR-31）。1 問ごとに回答・採点・忠実性を記録する */
 export async function runEvaluation(jobId: number, p: PipelineDef, collectionId: string, questionSetId: number, onProgress: (done: number, total: number) => void,
   log: (text: string, level?: JobLogLevel) => void): Promise<number> {
   const qs = loadQuestions(questionSetId);
-  const runId = D.insertRun({ pipelineId: p.id, collectionId, jobId, corpusDigest: corpusDigest(), llmModel: getLlmModel(), questionSetId });
+  const runId = D.insertRun({ pipelineId: p.id, collectionId, jobId, corpusDigest: corpusDigest(), llmModel: getLlmModel(), embeddingModel: embeddingModelOf(p, collectionId), questionSetId });
   // 質問・回答・根拠の本文はログに書かず、質問の番号だけを書く（AC-66）
   log(`評価セット ${qs.length} 問・LLM のモデル ${getLlmModel()}・評価の実行 ${runId}`);
   const res: { correct: boolean; isBasic: boolean; recall: number | null; rr: number | null; faith: number; lat: number; calls: number; tok: number }[] = [];
