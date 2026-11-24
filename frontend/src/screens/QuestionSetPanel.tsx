@@ -122,10 +122,10 @@ function RunDialog({ ctx, set, onClose, onDone }: { ctx: Ctx; set: QuestionSetRo
     Promise.all([api.get<PipelineRowView[]>('/api/pipelines'), api.get<PipelineRowView[]>('/api/custom-pipelines')]).then(([a, b]) => {
       const all = [...a, ...b];
       setPipes(all);
-      setPick(all.find((p) => p.readiness === '準備済み')?.pipelineId ?? '');
+      setPick(all.find((p) => p.readiness === '利用可')?.pipelineId ?? '');
     }).catch(ctx.err);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const ready = (pipes ?? []).filter((p) => p.readiness === '準備済み').length;
+  const ready = (pipes ?? []).filter((p) => p.readiness === '利用可').length;
   const n = set.questionCount;
   const submit = async (body: SetEvaluationInput) => {
     setBusy(true);
@@ -144,7 +144,7 @@ function RunDialog({ ctx, set, onClose, onDone }: { ctx: Ctx; set: QuestionSetRo
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label className="lbl" htmlFor="qr-pipe">パイプライン</label>
           <select id="qr-pipe" className="field" style={{ minHeight: 40 }} value={pick} onChange={(e) => setPick(e.target.value)} data-testid="qs-run-pipeline">
-            {(pipes ?? []).map((p) => <option key={p.pipelineId} value={p.pipelineId} disabled={p.readiness !== '準備済み'}>{p.no} {p.name}{p.readiness === '準備済み' ? '' : '（準備ができていません）'}</option>)}
+            {(pipes ?? []).map((p) => <option key={p.pipelineId} value={p.pipelineId} disabled={p.readiness !== '利用可'}>{p.no} {p.name}{p.readiness === '利用可' ? '' : '（準備ができていません）'}</option>)}
           </select>
         </div>
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>［すべてのパイプラインで実行］は、評価できる {ready} 件（既定と独自。コレクションが準備できていないものは除く）を処理のタブに 1 件ずつ積み、順に実行します。LLM の呼び出しは合計で約 {ready * n * 3} 回です。</p>

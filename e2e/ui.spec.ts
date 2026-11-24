@@ -184,7 +184,7 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、ステー�
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveText(/^段落優先・200 字/);
   await expect(page.getByTestId('pipeline-row-flat_500').locator('.comp-chg')).toHaveCount(0);
   for (const id of ids) {
-    await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-ready')).toHaveText(/^(準備済み|コレクション未作成)$/);
+    await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-ready')).toHaveText(/^(利用可|コレクション未作成)$/);
     await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-accuracy')).toHaveText(/^(\d+\.\d%|未評価)$/);
   }
   await expect(page.getByTestId('pipeline-row-flat_500').getByTestId('pipeline-accuracy')).toHaveText(/^\d+\.\d%$/);

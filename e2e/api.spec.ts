@@ -332,7 +332,7 @@ test('AC-49 エンティティ・関係・コミュニティの要約が作ら�
 
 test('AC-50（後半）router は回答に振り分け先のパイプラインを出す', async () => {
   const rows = (await (await api.get('/api/pipelines')).json()) as PipelineRowView[];
-  expect(rows.find((x) => x.pipelineId === 'router')?.readiness).toBe('準備済み');
+  expect(rows.find((x) => x.pipelineId === 'router')?.readiness).toBe('利用可');
   const a = await askOk('router', 'データの消去が要る備品をすべて挙げてください。');
   expect(a.route).toContain('routed_sql');
   const b = await askOk('router', '会社のノートPCをなくしたとき、最初に何をしますか。');
@@ -683,7 +683,7 @@ test.describe('別の構成で起動するもの', () => {
       expect([st.embeddingModel, st.embeddingDimensions]).toEqual(['text-embedding-3-large', 3072]);
       expect(st).not.toHaveProperty('mismatches');
       const rows = (await (await s.api.get('/api/pipelines')).json()) as PipelineRowView[];
-      expect(rows.find((r) => r.pipelineId === 'md_filter')?.readiness).toBe('準備済み');
+      expect(rows.find((r) => r.pipelineId === 'md_filter')?.readiness).toBe('利用可');
       expect((await askOn(small)).sources.length).toBeGreaterThan(0);
       expect((await askOn(large)).sources.length).toBeGreaterThan(0);
       fs.writeFileSync(path.join(s.dir, 'corpus', '新しいお知らせ.txt'), '新しいお知らせ\n総務課\n\nテストで足した文書です。\n');

@@ -9,7 +9,7 @@ export type SplitMode = 'para' | 'heading' | 'pc' | 'tree' | 'raptor' | 'graph' 
 export type ChunkSize = 200 | 500 | 1000 | 1500;
 export type CollectionKind = 'chroma' | 'fts5' | 'docstore' | 'chroma_docstore' | 'sqlite_tables' | 'chroma_sqlite';
 export type NodeKind = 'chunk' | 'parent' | 'leaf' | 'section' | 'chapter' | 'summary' | 'representation' | 'community';
-export type Readiness = '準備済み' | 'コレクション未作成';
+export type Readiness = '利用可' | 'コレクション未作成';
 export type QuestionCategory =
   | 'A 手順' | 'B 条件・例外' | 'C 版・時点' | 'D 広さの違い' | 'E 言い換え' | 'F 表の読み取り'
   | 'G 番号・名前' | 'H 表の条件検索' | 'I 横断のまとめ' | 'J 関係' | 'K 未記載' | 'L 食い違い';

@@ -41,7 +41,7 @@ function readinessOf(p: PipelineDef): { readiness: Readiness; reason: string | n
   if (missing.length) {
     return { readiness: 'コレクション未作成', reason: p.id === 'router' ? MSG.E21(p.name, missing.map((m) => m.id).join('・')) : MSG.E22(missing[0].id) };
   }
-  return { readiness: '準備済み', reason: null };
+  return { readiness: '利用可', reason: null };
 }
 
 /** パイプラインとコレクションの組み合わせを確かめる（BR-13・BR-24） */

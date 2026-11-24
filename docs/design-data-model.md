@@ -493,7 +493,7 @@ export type SplitMode = 'para' | 'heading' | 'pc' | 'tree' | 'raptor' | 'graph' 
 export type ChunkSize = 200 | 500 | 1000 | 1500;
 export type CollectionKind = 'chroma' | 'fts5' | 'docstore' | 'chroma_docstore' | 'sqlite_tables' | 'chroma_sqlite';
 export type NodeKind = 'chunk' | 'parent' | 'leaf' | 'section' | 'chapter' | 'summary' | 'representation' | 'community';
-export type Readiness = '準備済み' | 'コレクション未作成';
+export type Readiness = '利用可' | 'コレクション未作成';
 export type QuestionCategory =
   | 'A 手順' | 'B 条件・例外' | 'C 版・時点' | 'D 広さの違い' | 'E 言い換え' | 'F 表の読み取り'
   | 'G 番号・名前' | 'H 表の条件検索' | 'I 横断のまとめ' | 'J 関係' | 'K 未記載' | 'L 食い違い';
@@ -707,7 +707,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 | 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
 | コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。それ以外は「準備済み」 | SC-01・SC-06 |
 | コレクションの埋め込みのモデル（`CollectionView.embeddingModel`） | ベクトルを持つもので、作成済みなら記録した `embeddingModel`、未作成なら名前で決まるモデル（末尾が `_large` なら text-embedding-3-large、それ以外は small）。ベクトルを持たないものは NULL | SC-06（BR-02） |
-| パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかが未作成なら「コレクション未作成」、すべて準備済みなら「準備済み」 | SC-01（BR-10） |
+| パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかが未作成なら「コレクション未作成」、すべて準備済みなら「利用可」 | SC-01（BR-10） |
 | 正答率（`accuracy`） | 正答の数 ÷ 評価セットの問題数 × 100。種類ごとはその種類の正答の数 ÷ その種類の問題数 × 100、基礎の問は基礎の正答の数 ÷ 基礎の問の数 × 100（corpus_golden_set では 48・4・12） | SC-01〜SC-03 |
 | 根拠の取得率（`recall`） | 1 問ごとに、正解の根拠のうち答えに使った根拠と重なった数 ÷ 正解の根拠の数。全体は K 以外の質問の平均 × 100 | SC-02・SC-03 |
 | 根拠の順位（`mrr`） | 1 問ごとに、正解の根拠と最初に重なった根拠の順位の逆数（重ならなければ 0）。全体は K 以外の質問の平均 | SC-02・SC-03 |

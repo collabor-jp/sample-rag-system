@@ -6,7 +6,7 @@ export function Pill({ cls, children, testId, mono, title }: { cls: string; chil
 }
 
 const READY_CLS: Record<string, string> = {
-  '準備済み': 'b-ok', 'コレクション未作成': 'b-warn', '未作成': 'b-mute',
+  '利用可': 'b-ok', '準備済み': 'b-ok', 'コレクション未作成': 'b-warn', '未作成': 'b-mute',
 };
 export function readyCls(r: string): string { return READY_CLS[r] ?? 'b-mute'; }
 
