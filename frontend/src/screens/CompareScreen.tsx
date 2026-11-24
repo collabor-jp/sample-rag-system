@@ -206,7 +206,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
                 {cv.chart.map((g) => { const [l, n] = g.category.split(' '); return <div key={g.category} style={{ textAlign: 'center', fontSize: 11, lineHeight: 1.35, color: '#433B32', padding: '0 2px' }}><strong>{l}</strong><br /><span style={{ color: '#5E554A' }}>{n}</span></div>; })}
               </div>
             </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>golden_set では各質問の種類が 4 問なので、正答率は 0・25・50・75・100% のどれかになります。評価セットによって、質問の種類ごとの問題数は違います。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
+            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>corpus_golden_set では各質問の種類が 4 問なので、正答率は 0・25・50・75・100% のどれかになります。評価セットによって、質問の種類ごとの問題数は違います。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
           </div>
         )}
       </div>

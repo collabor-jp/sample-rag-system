@@ -10,7 +10,7 @@ flowchart LR
     be["バックエンド<br/>Express + TypeScript<br/>127.0.0.1:3001<br/>（処理の実行も同じプロセス）"]
     db[("data/rag.db<br/>SQLite3<br/>（データの正）")]
     vdb[("Chroma<br/>127.0.0.1:8000<br/>data/vectordb/")]
-    files[/"data/corpus/（文書・読むだけ）<br/>data/eval/golden_set.csv（読むだけ）<br/>data/converted/（Markdown 変換）"/]
+    files[/"data/corpus/（文書・読むだけ）<br/>data/eval/corpus_golden_set.csv（読むだけ）<br/>data/converted/（Markdown 変換）"/]
   end
   ai["OpenAI（埋め込み）<br/>Anthropic（LLM：Claude）"]
   fe -->|"/api/...<br/>Vite の proxy"| be
@@ -24,7 +24,7 @@ flowchart LR
 - 業務ルールの判定と、ID から名称を引く処理、指標の計算は、バックエンドだけで行う。フロントエンドは表示と入力の形の検査だけを行う
 - 開発時は、Vite の proxy が `/api` をバックエンドに転送する。オリジンが 1 つになるので、CORS の設定はしない
 - データの正はデータベース `data/rag.db`（SQLite3）。チャンクの本文・位置・見出しのパス・親は SQLite3 の文書ストア（`nodes`）に置き、Chroma はチャンクの ID・ベクトル・検索に使うメタデータだけを持つ（画面イメージのデータ管理の説明「Chroma は本文を持たず、ここから引く」）。1 つの操作で複数の表を変えても、途中の失敗でデータが食い違わない
-- 文書（`data/corpus/`）と評価セット（`data/eval/golden_set.csv`）は、取り込み元として読むだけで、アプリから書き換えない（BR-06）。Markdown 変換の結果は `data/converted/` に書き、データ管理で見られるようにする。Excel は文書の 1 つとして読み、B-09 では表を SQLite3 のテーブルにも読み込む。アプリのデータの置き場としては使わない（企画書 6.）
+- 文書（`data/corpus/`）と評価セット（`data/eval/corpus_golden_set.csv`）は、取り込み元として読むだけで、アプリから書き換えない（BR-06）。Markdown 変換の結果は `data/converted/` に書き、データ管理で見られるようにする。Excel は文書の 1 つとして読み、B-09 では表を SQLite3 のテーブルにも読み込む。アプリのデータの置き場としては使わない（企画書 6.）
 - 処理（投入・作成・再計算・評価）は、バックエンドの同じプロセスの中で、1 件ずつ順に実行する（BR-04）。処理は `jobs` に記録してから実行するので、画面は処理の進み具合を API で読む
 - 採らなかった案：
   - 処理を別のプロセス（ワーカー）で動かす … 1 人・1 台で使い、処理は 1 件ずつなので、同じプロセスで足りる。プロセスが増えると起動と停止の手順が増える
@@ -120,7 +120,7 @@ sequenceDiagram
 1. ［評価を実行］（SC-02。SC-03 の評価セットの行からも。FR-101）で、選んだ評価セット（省くと既定のもの）を確かめる：確定していなければ断り（MSG-E59）、根拠を照らして要確認の質問があれば断る（MSG-E60。BR-33）。処理「評価」（全体は評価セットの問題数。処理の `questionSetId` に記録）を受け付ける。始めるときに `eval_runs` に実行を「実行中」で作る（`runId` = 最大値 + 1、そのときの文書の組の指紋 `corpusDigest` と `questionSetId` を記録する）
 2. 評価セットの質問（`questions`）を読み、1 問ずつ、そのパイプラインとコレクションで質問の処理（上と同じ）を呼ぶ（回答の LLM 1 回〜）
 3. 採点の LLM を 1 回呼び、回答が「回答の要点」（`|` で区切った項目）をすべて満たすかを判定し、正答／誤答と採点の理由を得る。K（未記載）は「情報がありません」と答えたら正答【推測：画面イメージの「LLM が採点する正答率」と評価セットの列から推測】
-4. 忠実性の LLM を 1 回呼び、回答の主張のうち根拠に書かれているものの割合を得る（ここまでで 1 問あたり約 3 回、golden_set の 48 問で約 140 回）
+4. 忠実性の LLM を 1 回呼び、回答の主張のうち根拠に書かれているものの割合を得る（ここまでで 1 問あたり約 3 回、corpus_golden_set の 48 問で約 140 回）
 5. 根拠の取得率と根拠の順位を計算する（LLM を使わない）。重なりは、同じ文書のチャンクで、正解の根拠の抜き出し文を空白を除いて含むもの【推測：「正解の根拠」の形 `corpus/文書#抜き出し文` から推測】
 6. 1 問ごとに `eval_results` に記録し、進み具合を +1。すべての質問が終わったら集計を `eval_runs` に書いて完了にする。途中で失敗したら、その実行を「失敗」にして、集計には使わない（記録は消さない。BR-05）
 
@@ -250,7 +250,7 @@ sequenceDiagram
 | 11 | `POST /api/pipelines/:pipelineId/evaluations` | 選んだ評価セット（省くと既定のもの）で評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422（MSG-E59・E60） |
 | 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの「パイプラインの評価を比較」（選んだ評価セット・今の文書の組の実行だけ。BR-32） | `?keys=flat_500:flat_500,parent_child:pc_child&questionSetId=1`（keys は 1〜6 個。省くと既定の選択。評価セットは確定したもの。省くと既定のもの） | 200 `ComparisonView` | 400（MSG-E25）・404 |
 | 12a | `GET /api/question-sets` | 評価セットの一覧・件数・評価で選べるもの（FR-35。`options` は確定したものすべてで、`evaluated` が真のものだけを SC-03 のセレクトに出す。B-061） | — | 200 `QuestionSetListView` | — |
-| 12b | `POST /api/question-sets/import` | CSV を確定した評価セットとして取り込む（FR-36） | `{ "path": "/Users/…/golden_set.csv" }`（`BROWSE_ROOT` の下の .csv） | 201 `QuestionSetDetailView` | 400（MSG-E02・E56）・403・422（MSG-E61） |
+| 12b | `POST /api/question-sets/import` | CSV を確定した評価セットとして取り込む（FR-36） | `{ "path": "/Users/…/corpus_golden_set.csv" }`（`BROWSE_ROOT` の下の .csv） | 201 `QuestionSetDetailView` | 400（MSG-E02・E56）・403・422（MSG-E61） |
 | 12c | `POST /api/question-sets/generate` | 質問の作成を受け付ける（FR-38） | `GenerateInput` | 202 `JobAccepted` | 400（MSG-E48・E65）・403・404・409（MSG-E66） |
 | 12d | `GET /api/question-sets/:id` | 評価セットの明細（FR-39） | — | 200 `QuestionSetDetailView` | 404 |
 | 12e | `DELETE /api/question-sets/:id` | 評価に使っていない評価セットを削除する | — | 204 | 403・404・422（MSG-E58・E62） |
@@ -261,7 +261,7 @@ sequenceDiagram
 | 12j | `DELETE /api/question-sets/:id/questions/:questionId` | 下書きの質問を消す | — | 200 `QuestionSetDetailView` | 403・404・422（MSG-E57） |
 | 12k | `POST /api/question-sets/:id/questions/:questionId/k-confirm` | K 未記載の要確認を、担当が「書かれていない」と確かめたものにする | — | 200 `QuestionSetDetailView` | 403・404・422（MSG-E57） |
 | 12l | `GET /api/question-sets/:id/questions/:questionId/context` | 正解の根拠（`evidence=0` などの番号）か、K の答えがありそうな箇所（`evidence=k`）の前後を、文書の今の中身から返す | `?evidence=0` | 200 `ContextView` | 404 |
-| 12m | `GET /api/question-sets/:id/export` | 評価セットを golden_set.csv と同じ列・UTF-8（BOM 付き）の CSV で返す（FR-100。`Content-Disposition: attachment`、ファイル名「〈名前〉_v〈版〉.csv」。サーバーのファイルには書かない） | — | 200 `text/csv` | 404 |
+| 12m | `GET /api/question-sets/:id/export` | 評価セットを corpus_golden_set.csv と同じ列・UTF-8（BOM 付き）の CSV で返す（FR-100。`Content-Disposition: attachment`、ファイル名「〈名前〉_v〈版〉.csv」。サーバーのファイルには書かない） | — | 200 `text/csv` | 404 |
 | 12n | `POST /api/question-sets/:id/evaluations` | その評価セットで評価を受け付ける（FR-101）。`pipelineId` は 1 つのパイプライン（既定のコレクション）、`all: true` は評価できる（必要なコレクションが準備済みの）既定と独自のパイプラインすべてを、1 件ずつ受け付ける（BR-04） | `{ "pipelineId": "flat_500" }` か `{ "all": true }` | 202 `EvaluationsAccepted` | 400（MSG-E02）・403・404・409（MSG-E05）・422（MSG-E21・E22・E12・E59・E60・E68） |
 | 13 | `GET /api/jobs` | 処理の一覧 | `?kind=評価&pipelineId=` | 200 `JobView[]` | 400・404 |
 | 13b | `GET /api/jobs/:jobId/logs` | 処理のログ（FR-73） | `?after=12`（この番号より後の行だけ。省くと最初から） | 200 `JobLogView[]` | 400・404 |

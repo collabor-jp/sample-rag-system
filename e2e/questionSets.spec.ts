@@ -41,9 +41,9 @@ test.describe('評価セット', () => {
     const s = await new Stack('qs-api', 3209, 8209).start();
     const B = path.join(s.dir, 'browse');
     try {
-      // AC-103 初めて起動すると golden_set 版 1（CSV・確定・48 問）がある
+      // AC-103 初めて起動すると corpus_golden_set 版 1（CSV・確定・48 問）がある
       let l = await list(s);
-      expect(l.sets.map((x) => [x.label, x.origin, x.status, x.questionCount])).toEqual([['golden_set 版 1', 'CSV', '確定', 48]]);
+      expect(l.sets.map((x) => [x.label, x.origin, x.status, x.questionCount])).toEqual([['corpus_golden_set 版 1', 'CSV', '確定', 48]]);
       await prepare(s);
       l = await list(s);
       expect(l.sets[0].checkCount).toBe(0);
@@ -60,24 +60,24 @@ test.describe('評価セット', () => {
       // 評価の実行には評価セットと文書の組が記録される
       await evaluate(s, {});
       let ev = (await (await s.api.get('/api/pipelines/flat_500/evaluation')).json()) as EvaluationView;
-      expect(ev.runs[0].questionSetLabel).toBe('golden_set 版 1');
+      expect(ev.runs[0].questionSetLabel).toBe('corpus_golden_set 版 1');
       expect(ev.runs[0].isCurrentCorpus).toBe(true);
       expect(ev.questions).toHaveLength(48);
 
       // AC-104 CSV のインポート。列が足りない CSV は断り、同じ名前は次の版。CSV は変わらない
       fs.writeFileSync(path.join(B, '列が足りない.csv'), '質問ID,質問の種類,質問\nA1,A 手順,どうする？\n');
-      fs.copyFileSync(path.join(s.dir, 'eval', 'golden_set.csv'), path.join(B, 'golden_set.csv'));
-      const before = hashDir(B)['golden_set.csv'];
+      fs.copyFileSync(path.join(s.dir, 'eval', 'corpus_golden_set.csv'), path.join(B, 'corpus_golden_set.csv'));
+      const before = hashDir(B)['corpus_golden_set.csv'];
       const fsv = (await (await s.api.get(`/api/fs?kind=csv&path=${encodeURIComponent(B)}`)).json()) as FsListView;
-      expect(fsv.files.map((f) => f.name).sort()).toEqual(['golden_set.csv', '列が足りない.csv']);
+      expect(fsv.files.map((f) => f.name).sort()).toEqual(['corpus_golden_set.csv', '列が足りない.csv']);
       let r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, '列が足りない.csv') } });
       expect(r.status()).toBe(422);
       expect(await errorOf(r)).toBe('CSV をインポートできません：列「基礎の単元で答えられるか」がありません／列「正解の根拠」がありません／列「回答の要点」がありません／列「備考」がありません');
-      r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, 'golden_set.csv') } });
+      r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, 'corpus_golden_set.csv') } });
       expect(r.status(), await r.text()).toBe(201);
       const g2 = (await r.json()) as QuestionSetDetailView;
-      expect([g2.label, g2.status, g2.questionCount]).toEqual(['golden_set 版 2', '確定', 48]);
-      expect(hashDir(B)['golden_set.csv']).toBe(before);
+      expect([g2.label, g2.status, g2.questionCount]).toEqual(['corpus_golden_set 版 2', '確定', 48]);
+      expect(hashDir(B)['corpus_golden_set.csv']).toBe(before);
 
       // AC-105 質問の作成：名前が空は断る。24 問で 12 の種類が 2 問ずつ、使った文書に corpus が入らない
       r = await s.api.post('/api/question-sets/generate', { data: { name: ' ', total: 24 } });
@@ -155,7 +155,7 @@ test.describe('評価セット', () => {
       expect(cv.questionSet?.label).toBe('下期 版 1');
       ev = (await (await s.api.get(`/api/pipelines/flat_500/evaluation?questionSetId=${id}`)).json()) as EvaluationView;
       expect(ev.questions).toHaveLength(24);
-      expect(ev.runs.map((x) => x.questionSetLabel)).toEqual(['下期 版 1', 'golden_set 版 1']);
+      expect(ev.runs.map((x) => x.questionSetLabel)).toEqual(['下期 版 1', 'corpus_golden_set 版 1']);
 
       // AC-102 正解の根拠の文書を削除すると要確認になり、その評価セットでは評価できない。文書の組も変わる
       expect((await s.api.delete(`/api/documents/${encodeURIComponent('corpus/様式集.pdf')}`)).status()).toBe(200);
@@ -163,7 +163,7 @@ test.describe('評価セット', () => {
       expect(gd.questions.filter((q) => q.check === '要確認').map((q) => q.questionId)).toEqual(['A2', 'G2']);
       r = await s.api.post('/api/pipelines/flat_500/evaluations', { data: { questionSetId: golden } });
       expect(r.status()).toBe(422);
-      expect(await errorOf(r)).toContain('評価セット「golden_set 版 1」に、要確認の質問が 2 問あります（A2・G2）');
+      expect(await errorOf(r)).toContain('評価セット「corpus_golden_set 版 1」に、要確認の質問が 2 問あります（A2・G2）');
       cv = (await (await s.api.get(`/api/comparison?questionSetId=${golden}`)).json()) as ComparisonView;
       expect(cv.all).toHaveLength(0);
       // 入れ直すと文書の組が戻り、前の実行がまた比べられる
@@ -181,21 +181,21 @@ test.describe('評価セット', () => {
       r = await s.api.post('/api/question-sets/generate', { data: { name: 'x', docIds: [], counts: { 'A 手順': 1 } } });
       expect(r.status()).toBe(400);
 
-      // AC-108 エクスポート：golden_set.csv と同じ列の CSV がダウンロードで返り、それをインポートすると同じ 48 問ができる。下書きもエクスポートできる
+      // AC-108 エクスポート：corpus_golden_set.csv と同じ列の CSV がダウンロードで返り、それをインポートすると同じ 48 問ができる。下書きもエクスポートできる
       r = await s.api.get(`/api/question-sets/${golden}/export`);
       expect(r.status()).toBe(200);
       expect(r.headers()['content-type']).toContain('text/csv');
-      expect(r.headers()['content-disposition']).toBe("attachment; filename*=UTF-8''golden_set_v1.csv");
+      expect(r.headers()['content-disposition']).toBe("attachment; filename*=UTF-8''corpus_golden_set_v1.csv");
       const out = await r.body();
       expect([...out.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
       const lines = out.toString('utf8').slice(1).trim().split('\r\n');
       expect(lines[0]).toBe('質問ID,質問の種類,基礎の単元で答えられるか,質問,正解の根拠,回答の要点,備考');
       expect(lines).toHaveLength(49);
-      fs.writeFileSync(path.join(B, 'golden_set_v1.csv'), out);
-      r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, 'golden_set_v1.csv') } });
+      fs.writeFileSync(path.join(B, 'corpus_golden_set_v1.csv'), out);
+      r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, 'corpus_golden_set_v1.csv') } });
       expect(r.status(), await r.text()).toBe(201);
       const rt = (await r.json()) as QuestionSetDetailView;
-      expect([rt.label, rt.status, rt.questionCount]).toEqual(['golden_set_v1 版 1', '確定', 48]);
+      expect([rt.label, rt.status, rt.questionCount]).toEqual(['corpus_golden_set_v1 版 1', '確定', 48]);
       const cols = (x: QuestionSetDetailView) => x.questions.map((q) => [q.questionId, q.category, q.isBasic, q.question, q.points, q.evidence, q.note]);
       expect(cols(rt)).toEqual(cols(await detail(s, golden)));
       expect((await s.api.get(`/api/question-sets/${m.questionSetId}/export`)).status()).toBe(200);
@@ -225,9 +225,9 @@ test.describe('評価セット', () => {
       expect(out.status, out.stderr).toBe(0);
       await s.startBackend();
       const l = await list(s);
-      expect(l.sets.map((x) => [x.label, x.runCount])).toEqual([['golden_set 版 1', 1]]);
+      expect(l.sets.map((x) => [x.label, x.runCount])).toEqual([['corpus_golden_set 版 1', 1]]);
       const ev = (await (await s.api.get('/api/pipelines/flat_500/evaluation')).json()) as EvaluationView;
-      expect(ev.runs[0].questionSetLabel).toBe('golden_set 版 1');
+      expect(ev.runs[0].questionSetLabel).toBe('corpus_golden_set 版 1');
       expect(ev.questions).toHaveLength(48);
     } finally {
       await s.stop();
@@ -241,13 +241,13 @@ test.describe('評価セットの画面', () => {
     const s = await new Stack('qs-ui', 3210, 8210, 5277).start();
     try {
       await prepare(s);
-      fs.copyFileSync(path.join(s.dir, 'eval', 'golden_set.csv'), path.join(s.dir, 'browse', '追加.csv'));
+      fs.copyFileSync(path.join(s.dir, 'eval', 'corpus_golden_set.csv'), path.join(s.dir, 'browse', '追加.csv'));
       const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
       await page.goto('/');
       await expect(page.getByTestId('tab-compare')).toHaveText('パイプラインの評価');
       await tab(page, 'compare');
       await expect(page.getByTestId('qs-row')).toHaveCount(1);
-      await expect(page.getByTestId('qs-row').first()).toHaveAttribute('data-label', 'golden_set 版 1');
+      await expect(page.getByTestId('qs-row').first()).toHaveAttribute('data-label', 'corpus_golden_set 版 1');
       await expect(page.getByTestId('cmp-qs')).toBeVisible();
 
       // 質問を作る：名前を入れると受け付けられ、LLM の呼び出しの目安が出る
@@ -312,22 +312,22 @@ test.describe('評価セットの画面', () => {
       await expect(cmpQs).toHaveValue(String(sid));
       await expect(page.locator('[data-testid="compare-all-row"][data-key="flat_500:flat_500"]')).toBeVisible();
       // AC-109 ［すべてのパイプラインで実行］は、評価できるパイプラインの数だけ処理を受け付け、すべて完了する
-      const goldenRow = page.locator('[data-testid="qs-row"][data-label="golden_set 版 1"]');
+      const goldenRow = page.locator('[data-testid="qs-row"][data-label="corpus_golden_set 版 1"]');
       await goldenRow.getByTestId('qs-run').click();
       const allBtn = page.getByTestId('qs-run-all');
       // パイプラインの一覧を読み終えるまでは「（0 件）」で押せない
       await expect(allBtn).toBeEnabled();
       const ready = Number(/（(\d+) 件）/.exec(await allBtn.innerText())![1]);
       expect(ready).toBeGreaterThan(0);
-      const before = (await byLabel(s, 'golden_set 版 1'))!.runCount;
+      const before = (await byLabel(s, 'corpus_golden_set 版 1'))!.runCount;
       await allBtn.click();
-      await expect(page.getByTestId('footer-message')).toContainText(`「golden_set 版 1」で ${ready} 件のパイプラインの評価を受け付けました`);
+      await expect(page.getByTestId('footer-message')).toContainText(`「corpus_golden_set 版 1」で ${ready} 件のパイプラインの評価を受け付けました`);
       await waitIdle(s.api);
       const jobs = (await (await s.api.get(`/api/jobs?kind=${encodeURIComponent('評価')}`)).json()) as JobView[];
-      const goldenId = (await byLabel(s, 'golden_set 版 1'))!.questionSetId;
+      const goldenId = (await byLabel(s, 'corpus_golden_set 版 1'))!.questionSetId;
       expect(jobs.filter((j) => j.questionSetId === goldenId).map((j) => j.status)).toEqual(Array(ready).fill('完了'));
-      expect((await byLabel(s, 'golden_set 版 1'))!.runCount).toBe(before + ready);
-      await expect(cmpQs.locator('option:not([disabled])')).toHaveText(['golden_set（版 1・48 問）', '下期（版 1・24 問）']);
+      expect((await byLabel(s, 'corpus_golden_set 版 1'))!.runCount).toBe(before + ready);
+      await expect(cmpQs.locator('option:not([disabled])')).toHaveText(['corpus_golden_set（版 1・48 問）', '下期（版 1・24 問）']);
       await cmpQs.selectOption({ label: '下期（版 1・24 問）' });
       await tab(page, 'method');
       await page.getByTestId('pipeline-toggle-flat_500').click();

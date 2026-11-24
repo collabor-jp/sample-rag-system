@@ -24,8 +24,8 @@ const isPair = (c: QuestionCategory) => ['I 横断のまとめ', 'J 関係', 'L 
 /** 既定の読み込み元（FR-09）。自動で選ぶ文書からは外す（質問は業務データから作る） */
 const DEFAULT_SOURCE_FOLDER = 'corpus';
 
-/** 既定の評価セットの CSV（環境変数 EVAL_PATH。既定は data/eval/golden_set.csv） */
-export const EVAL_PATH = path.resolve(process.env.EVAL_PATH ?? path.join(ROOT, 'data/eval/golden_set.csv'));
+/** 既定の評価セットの CSV（環境変数 EVAL_PATH。既定は data/eval/corpus_golden_set.csv） */
+export const EVAL_PATH = path.resolve(process.env.EVAL_PATH ?? path.join(ROOT, 'data/eval/corpus_golden_set.csv'));
 export const evalFileName = () => `eval/${path.basename(EVAL_PATH)}`;
 
 type NewQuestion = Omit<QuestionRecord, 'questionSetId' | 'seq'>;
@@ -84,7 +84,7 @@ export function csvQuestionList(): { id: string; category: string; isBasic: bool
   }
 }
 
-/** 初めて起動したとき、golden_set.csv を「golden_set」版 1 として取り込み、それまでの評価の実行を結び付ける（FR-37） */
+/** 初めて起動したとき、corpus_golden_set.csv を「corpus_golden_set」版 1 として取り込み、それまでの評価の実行を結び付ける（FR-37） */
 export function ensureDefaultQuestionSet(): void {
   if (!D.questionSetsTableIsNew || D.listQuestionSets().length || !fs.existsSync(EVAL_PATH)) return;
   const { questions, problems } = parseQuestionCsv(fs.readFileSync(EVAL_PATH, 'utf8'));
@@ -112,7 +112,7 @@ export async function importCsv(raw: unknown): Promise<QuestionSetDetailView> {
 /** CSV の 1 つの欄（, " 改行を含むときは引用符で囲む） */
 const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
-/** 評価セットを golden_set.csv と同じ列の CSV にする（FR-100）。ファイルには書かず、ダウンロードの中身だけを返す */
+/** 評価セットを corpus_golden_set.csv と同じ列の CSV にする（FR-100）。ファイルには書かず、ダウンロードの中身だけを返す */
 export function exportCsv(rawId: unknown): { fileName: string; body: string } {
   const s = getSet(rawId);
   const rows = D.questionsOf(s.questionSetId).map((q) => [

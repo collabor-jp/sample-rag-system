@@ -25,7 +25,7 @@
 - 問い合わせ対応記録や引継ぎメモにある社員の氏名は、伏せずにそのまま扱う（担当 1 人が自分の PC で使うため。企画書 6.）。社員本人にも使わせるときは扱いを見直す【推測】（`docs/PRD.md`「未決事項」）
 - 社員の氏名を含みうる、質問・回答・根拠の抜粋・チャンクの本文を、ログに出力しない（AC-66）。API キーもログ・画面・API の応答に出さない（BR-16。データ管理の `.env` は伏せ字）
 - 質問と回答は保存しない（`docs/質疑の記録.md` Q3）。評価の回答と根拠は、評価の記録（`eval_results`）にだけ残る
-- 実データを Git に入れない。動作確認には架空のサンプルデータ（`data/corpus/`・`data/business/`・`data/eval/golden_set.csv`）を使う。`data/rag.db`・`data/vectordb/`・`data/converted/` は Git に入れない
+- 実データを Git に入れない。動作確認には架空のサンプルデータ（`data/corpus/`・`data/business/`・`data/eval/corpus_golden_set.csv`）を使う。`data/rag.db`・`data/vectordb/`・`data/converted/` は Git に入れない
 
 ## 7.4. データの保全
 

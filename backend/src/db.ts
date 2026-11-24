@@ -224,7 +224,7 @@ CREATE TABLE IF NOT EXISTS graph_relations (
 `;
 // 読み込み元の表を初めて作るとき（新しいデータベースか、B-056 より前のもの）だけ、既定の読み込み元を入れる（FR-09）
 export const sourcesTableIsNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sources'").get();
-// 評価セットの表を初めて作るときだけ、既定の評価セット（golden_set）を取り込む（FR-37）
+// 評価セットの表を初めて作るときだけ、既定の評価セット（corpus_golden_set）を取り込む（FR-37）
 export const questionSetsTableIsNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'question_sets'").get();
 /** SCHEMA の定義で表を作り直し、共通の列を写す（CHECK を変えるため。記録は残す） */
 function rebuildTable(name: string): void {

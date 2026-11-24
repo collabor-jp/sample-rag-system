@@ -38,7 +38,7 @@ const evaluate = async (pipelineId: string, collectionId?: string): Promise<numb
 test.beforeAll(async ({ playwright }) => {
   api = await playwright.request.newContext({ baseURL: BASE });
   corpusHashes = hashDir(MAIN.corpus);
-  evalHash = hashDir(path.dirname(MAIN.evalPath))['golden_set.csv'];
+  evalHash = hashDir(path.dirname(MAIN.evalPath))['corpus_golden_set.csv'];
 });
 test.afterAll(async () => { await api.dispose(); });
 
@@ -338,7 +338,7 @@ test('AC-21 存在しないパイプライン・コレクション・文書・�
   }
 });
 
-test('AC-12 golden_set.csv を読むのは questionSets.ts だけで、評価セットの表は評価・評価セットの処理だけが参照し、pipelines/ は参照しない', async () => {
+test('AC-12 corpus_golden_set.csv を読むのは questionSets.ts だけで、評価セットの表は評価・評価セットの処理だけが参照し、pipelines/ は参照しない', async () => {
   const files: { rel: string; text: string }[] = [];
   const walk = (dir: string) => {
     for (const f of fs.readdirSync(dir)) {
@@ -348,7 +348,7 @@ test('AC-12 golden_set.csv を読むのは questionSets.ts だけで、評価セ
     }
   };
   walk(path.join(ROOT, 'backend/src'));
-  expect(files.filter((f) => f.text.includes('golden_set.csv')).map((f) => f.rel)).toEqual(['questionSets.ts']);
+  expect(files.filter((f) => f.text.includes('corpus_golden_set.csv')).map((f) => f.rel)).toEqual(['questionSets.ts']);
   const tables = files.filter((f) => /question_sets|questionsOf|evidenceJson|pointsJson/.test(f.text)).map((f) => f.rel).sort();
   expect(tables).toEqual(['db.ts', 'eval.ts', 'questionSets.ts', 'store.ts']);
   expect(files.filter((f) => f.rel.startsWith('pipelines/') && /questionSets|question_sets|questionsOf/.test(f.text))).toEqual([]);
@@ -565,7 +565,7 @@ test('AC-63 チャンク約 2,000 件・評価の実行 50 回のデータで、
 
 test('AC-06 投入・削除・評価の前後で、文書と評価セットの内容が変わらない', async () => {
   expect(hashDir(MAIN.corpus)).toEqual(corpusHashes);
-  expect(hashDir(path.dirname(MAIN.evalPath))['golden_set.csv']).toBe(evalHash);
+  expect(hashDir(path.dirname(MAIN.evalPath))['corpus_golden_set.csv']).toBe(evalHash);
   // data/ 本体とも一致する
   expect(hashDir(path.join(ROOT, 'data', 'corpus'))).toEqual(corpusHashes);
 });
@@ -644,7 +644,7 @@ test.describe('別の構成で起動するもの', () => {
       await waitIdle(s.api);
       for (const c of ['flat_500', 'files_500']) expect((await s.api.post(`/api/collections/${c}/rebuild`)).status()).toBe(202);
       await waitIdle(s.api);
-      // golden_set の正解の根拠に使われていない文書を消す（使われている文書を消すと、評価が要確認で断られるため。BR-33）
+      // corpus_golden_set の正解の根拠に使われていない文書を消す（使われている文書を消すと、評価が要確認で断られるため。BR-33）
       const del = ['引継ぎメモ_東京工場.txt', 'お知らせ_年次棚卸の実施日程.txt'];
       for (const n of del) expect((await s.api.delete(`/api/documents/${encodeURIComponent(`corpus/${n}`)}`)).status()).toBe(200);
       const countsBefore = await (await s.api.get('/api/collections/chunk-counts')).json();

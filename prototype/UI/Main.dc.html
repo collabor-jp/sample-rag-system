@@ -611,7 +611,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <div style="flex: 0 0 auto; display: flex; gap: 8px">
 <button class="btn btn-primary" onClick="{{openGen}}" title="データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで、質問の下書き（評価セット）を作ります。評価は、登録した文書の全量で行います">質問を作る</button>
-<button class="btn btn-primary" onClick="{{importCsv}}" title="CSV（golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
+<button class="btn btn-primary" onClick="{{importCsv}}" title="CSV（corpus_golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
 </div>
 </div>
 <div class="tblbox">
@@ -632,7 +632,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div style="display: inline-flex; gap: 6px">
 <button class="btn btn-sm" onClick="{{r.open}}" aria-label="{{r.openLabel}}">開く</button>
 <button class="btn btn-sm" onClick="{{r.newVer}}" disabled="{{r.cannotNewVer}}" title="{{r.newVerTip}}">編集</button>
-<button class="btn btn-sm" onClick="{{r.exportCsv}}" aria-label="{{r.exportLabel}}" title="golden_set.csv と同じ列の CSV に書き出します">エクスポート</button>
+<button class="btn btn-sm" onClick="{{r.exportCsv}}" aria-label="{{r.exportLabel}}" title="corpus_golden_set.csv と同じ列の CSV に書き出します">エクスポート</button>
 <button class="btn btn-sm btn-danger" onClick="{{r.askDel}}" disabled="{{r.cannotDel}}" title="{{r.delTip}}">削除</button>
 <span aria-hidden="true" style="align-self: center; color: #CFC6B8">|</span>
 <button class="btn btn-sm btn-primary" onClick="{{r.askRun}}" disabled="{{r.cannotRun}}" title="{{r.runTip}}" aria-label="{{r.runLabel}}">評価を実行</button>
@@ -757,7 +757,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-for list="{{cmpChart}}" as="g" hint-placeholder-count="12"><div style="text-align: center; font-size: 11px; line-height: 1.35; color: #433B32; padding: 0 2px"><strong>{{g.letter}}</strong><br><span style="color: #5E554A">{{g.name}}</span></div></sc-for>
 </div>
 </div>
-<p style="margin: 0; font-size: 12px; color: #5E554A">golden_set では各質問の種類が 4 問なので、正答率は 0・25・50・75・100% のどれかになります。評価セットによって、質問の種類ごとの問題数は違います。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
+<p style="margin: 0; font-size: 12px; color: #5E554A">corpus_golden_set では各質問の種類が 4 問なので、正答率は 0・25・50・75・100% のどれかになります。評価セットによって、質問の種類ごとの問題数は違います。棒にポインターを合わせると値が出ます。数値は表の表示でも確かめられます。</p>
 </div>
 </sc-if>
 </div>
@@ -1014,7 +1014,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div role="radiogroup" aria-labelledby="qg-total-l" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{qg.totals}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" role="radio" aria-checked="{{t.checked}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
-<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">12 の質問の種類に同じ数ずつ割り当てます（golden_set と同じ形にして、質問の種類ごとの正答率を比べやすくするため）。</p>
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">12 の質問の種類に同じ数ずつ割り当てます（corpus_golden_set と同じ形にして、質問の種類ごとの正答率を比べやすくするため）。</p>
 </div>
 <sc-if value="{{qg.isAuto}}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 8px; background: #F7F4EE">
@@ -1332,7 +1332,7 @@ function virt(base, cid) {
 var COLL_AT0 = { flat_200: '2026-10-26 10:06', flat_500: '2026-10-26 10:06', flat_1500: '2026-10-26 10:06', files_500: '2026-10-30 09:12', md_500: '2026-11-02 13:40', md_500_fts: '2026-11-04 09:05', pc_child: '2026-11-07 10:20', pc_parent: '2026-11-07 10:20' };
 // [name, fmt, size(500字単位), flat counts for txt]
 // 読み込み元（B-056）と文書。文書の ID は「フォルダー名/ファイル名」
-// corpus は初めて起動したときに入る既定の読み込み元（FR-09。評価セット golden_set の根拠）、ほかは data/business の業務データ（8 フォルダー・60 ファイル）
+// corpus は初めて起動したときに入る既定の読み込み元（FR-09。評価セット corpus_golden_set の根拠）、ほかは data/business の業務データ（8 フォルダー・60 ファイル）
 var CORPUS_DOCS = [
   ['お知らせ_2026年度からの貸出規程の改訂.txt', 'txt', 3, [6, 3, 1]], ['お知らせ_ノートPCを持ち出すときの注意.txt', 'txt', 2, [5, 2, 1]],
   ['お知らせ_購入の承認権限の変更.txt', 'txt', 2, [4, 2, 1]], ['お知らせ_年次棚卸の実施日程.txt', 'txt', 2, [4, 2, 1]],
@@ -1370,7 +1370,7 @@ function fsList(p) {
   return { dirs: [], files: [] };
 }
 // CSV をインポートするとき（B-057）は、同じダイアログで csv だけを出す
-var CSV_DIR = {}; CSV_DIR[PROJ + '/data/eval'] = ['golden_set.csv', '追加の質問_24問.csv', '列が足りない.csv'];
+var CSV_DIR = {}; CSV_DIR[PROJ + '/data/eval'] = ['corpus_golden_set.csv', '追加の質問_24問.csv', '列が足りない.csv'];
 function csvList(p) { return { dirs: fsList(p).dirs, files: CSV_DIR[p] || [] }; }
 var SOURCES0 = [{ kind: 'folder', name: 'corpus', folder: 'corpus', path: CORPUS_PATH }].concat(Object.keys(BIZ_DIRS).map(function (k) { return { kind: 'folder', name: k, folder: k, path: BASE + '/' + k }; }))
   .sort(function (a, b) { return a.path < b.path ? -1 : 1; });
@@ -1425,7 +1425,7 @@ var PRESETS = [
     ] }
 ];
 var GOLD = {"A1":["社内の申請フォーム | 利用開始の3営業日前まで","corpus/よくある問い合わせと回答.txt#利用開始の3営業日前までに申請していただければ","txt の FAQ の 1 か所で答えられる"],"A2":["様式第1号（備品購入申請書） | 所属長の承認 | 拠点の備品管理担当に出す","corpus/様式集.pdf#様式第1号 備品購入申請書 | corpus/備品取得要領.docx#所属長の承認を得た申請書を、拠点の備品管理担当に出す","要領と様式集の 2 か所"],"A3":["気づいてから 1 時間以内 | 情報システム課に電話","corpus/よくある問い合わせと回答.txt#気づいてから1時間以内に情報システム課に電話","txt の FAQ"],"A4":["異動先へ持っていく | 異動元の総務課が移管として備品台帳を直す","corpus/入社・異動・退職時の貸与と回収の手順.docx#ノートPCは、異動する者が異動先へ持っていく","Word の手順の 1 か所"],"B1":["同じ拠点の同じ備品に、この 1 週間に不成立が出ている | 名古屋物流センターの物流機器を繁忙期に借りている | 前回延滞し、その返却から 1 か月たっていない","corpus/備品貸出規程（第3版）.docx#次のどれかに当たるときは、延長できない","条の中の箇条書きの条件"],"B2":["東京工場は対象外 | 上限は 14 日","corpus/お知らせ_2026年度からの貸出規程の改訂.txt#東京工場のハンディターミナルとラベルプリンターは対象外です","例外の対象外"],"B3":["個人貸与のノートPCを自宅でテレワークに使うとき | 社用スマートフォンを持ち歩くとき","corpus/情報機器取扱細則.docx#次のときは、前項の申請を省いてよい","「ただし」にあたる項"],"B4":["繁忙期だけ使う予備機 | 他の拠点が購入する代わりに移す候補として管理責任者が残すと決めたもの","corpus/廃棄・売却要領.docx#次のときは、遊休でも残してよい","例外の条件"],"C1":["14 日","corpus/備品貸出規程（第3版）.docx#貸出期間の上限は、備品のカテゴリごとに次のとおりとする","旧版（第2版）は 30 日。旧版で答えないか"],"C2":["管理部長","corpus/承認権限表_2026年度.xlsx#10 万円以上 50 万円未満","2025年度の表では管理本部長。古い表で答えないか"],"C3":["1 回 | 最長 7 日","corpus/備品貸出規程（第3版）.docx#1 回に限り、最長 7 日延長できる","旧版（第2版）は 2 回まで"],"C4":["前年度の 3 月 15 日まで | 生産管理部がまとめて申請 | 2 回に分けて","corpus/備品貸出規程（第3版）.docx#前年度の 3 月 15 日までにまとめて申請する","旧版（第2版）は 3 月 31 日"],"D1":["付属品がそろっているか | 外観に破損・汚れがないか | 電源が入り正しく動くか | ファイルとログインの情報が消されているか","corpus/備品貸出規程（第3版）.docx#返却を受けたら、備品管理アプリに返却を登録する前に、次を確かめる","1 つの条の表で答える狭い質問"],"D2":["初期設定とアカウント | 使用と持ち出し | 返却・初期化・データの消去 | 紛失・盗難の事故","corpus/情報機器取扱細則.docx#初期設定とアカウント | corpus/情報機器取扱細則.docx#使用と持ち出し | corpus/情報機器取扱細則.docx#返却・初期化・データの消去 | corpus/情報機器取扱細則.docx#第5章 事故","文書全体をまとめる広い質問"],"D3":["総務課が送る伝票 | 着払いで送らない","corpus/よくある問い合わせと回答.txt#総務課が送る伝票を使ってください","txt の 1 文で答える狭い質問"],"D4":["3 営業日前に棚卸しの表を作る | 2 人 1 組で数える | 差異の原因を調べる | 10 営業日以内に報告する","corpus/棚卸実施要領.docx#棚卸しの 3 営業日前に | corpus/棚卸実施要領.docx#2 人 1 組で行う | corpus/棚卸実施要領.docx#次の順に原因を調べる | corpus/棚卸実施要領.docx#棚卸しの日から 10 営業日以内に","節をまたいでまとめる広い質問"],"E1":["自分に貸与されたノートPCなら申請は要らない | 共用のノートPCを持ち出すなら持ち出しの申請が要る","corpus/お知らせ_ノートPCを持ち出すときの注意.txt#自分に貸与されているノートPCを、自宅でのテレワークで使うときは、申請はいりません","口語。「持ち出しの申請」と書き方が違う"],"E2":["翌営業日 | 繁忙期は当日","corpus/引継ぎメモ_名古屋物流センター.txt#代わりのものは翌営業日、繁忙期は当日に届けてくれる","口語。「代替機」と書き方が違う"],"E3":["情報システム課が業者に委託する | 物理的に破壊する | 証明書を 5 年間保管する","corpus/廃棄・売却要領.docx#データ消去の業者による物理的な破壊","口語。「データの消去」と書き方が違う"],"E4":["在宅勤務が週 1 日以上ならテレワーク機器の貸与で借りられる | 年度末まで（更新できる）","corpus/テレワーク機器貸与要領.docx#在宅勤務を週 1 日以上認められた社員とする | corpus/テレワーク機器貸与要領.docx#貸与の期間は、年度の末（3 月 31 日）までとする","「テレワーク機器の貸与」と書き方が違う"],"F1":["ヘッドセット | 3 年","corpus/備品区分・耐用年数・更新基準表.xlsx#社内の更新の目安（年）","表の行どうしを比べる"],"F2":["購入単価の 60% | 108,000 円","corpus/紛失・盗難・破損時の対応要領.docx#2 年以上 3 年未満","表の行を選んで計算する"],"F3":["5 万円以上 10 万円未満","corpus/全社説明会_2026年度からの変更点.pptx#5 万円以上 10 万円未満","2 つの列を比べる"],"F4":["区分 A の PC | 区分 C-1 のモニター","corpus/廃棄方法の区分表.xlsx#PC はできる | corpus/廃棄方法の区分表.xlsx#PC のモニター","表の列で行を選ぶ"],"G1":["名古屋物流センター | 物流機器","corpus/よくある問い合わせと回答.txt#最初の2文字が拠点","番号の読み方"],"G2":["備品移管申請書 | 総務課長","corpus/様式集.pdf#様式第2号 備品移管申請書","様式の番号で探す"],"G3":["東海物流システム株式会社 | 名古屋物流センターのハンディターミナル・ラベルプリンターの保守","corpus/保守・リース契約一覧.xlsx#C-2025-03","契約番号で探す"],"G4":["ラベルプリンター | 区分 B","corpus/備品管理アプリ 利用マニュアル（第3版）.docx#QL-820NWB | corpus/備品区分・耐用年数・更新基準表.xlsx#ラベルプリンター","型番から備品名をたどる"],"H1":["ノートPC | デスクトップPC | ラベルプリンター | ハンディターミナル | 社用スマートフォン | タブレット | モバイルWi-Fiルーター | 複合機","corpus/備品区分・耐用年数・更新基準表.xlsx#データの消去の要否","表の列の条件で行を集める"],"H2":["ノートPC | デスクトップPC | ハンディターミナル | AED","corpus/備品区分・耐用年数・更新基準表.xlsx#標準の購入単価","数値の条件"],"H3":["C-2024-01 | L-2022-02 | U-2025-01 | U-2024-04 | W-2024-02","corpus/保守・リース契約一覧.xlsx#終了日","日付の範囲の条件"],"H4":["50 万円以上の購入 | 一括償却資産・固定資産の廃棄 | 売却","corpus/承認権限表_2026年度.xlsx#承認の前に確認する部署","文字列の条件"],"I1":["遊休を確かめてから様式第1号で購入を申請し承認を得る | 検収と情報システム課の初期設定 | 5 営業日以内に備品台帳に登録してラベルを貼る | 様式第3号で廃棄を申請しデータを消去する","corpus/備品取得要領.docx#他の拠点の、同じ備品の遊休 | corpus/備品取得要領.docx#情報システム課が初期設定をしてから使用者に渡す | corpus/備品管理規程（第4版）.docx#受け取った日から 5 営業日以内に、備品台帳に登録する | corpus/廃棄・売却要領.docx#様式第3号「備品廃棄・売却申請書」","4 つの文書をまたぐ"],"I2":["人事部は 3 営業日以内に連絡 | 総務課は 5 営業日前までに返却するものの一覧を渡す | 情報システム課は翌営業日にアカウントを止め、5 営業日以内に初期化する","corpus/入社・異動・退職時の貸与と回収の手順.docx#退職が決まった日から 3 営業日以内 | corpus/入社・異動・退職時の貸与と回収の手順.docx#最終出社日の 5 営業日前まで | corpus/入社・異動・退職時の貸与と回収の手順.docx#最終出社日の翌営業日","部署ごとにまとめる"],"I3":["ハンディターミナルとラベルプリンターが対象になった | 持ち出しを 1 か月分まとめて申請できる | 情報システム課への連絡が 1 時間以内に | 報告書の期限が 3 営業日に","corpus/情報機器取扱細則.docx#ハンディターミナルとラベルプリンターを対象に追加 | corpus/紛失・盗難・破損時の対応要領.docx#「気づいた日のうち」から「1 時間以内」に","2 つの文書の改訂の履歴をまたぐ"],"I4":["申請の期限が 3 営業日前に | PC・周辺機器の上限が 14 日に | 延長が 1 回だけに","corpus/お知らせ_2026年度からの貸出規程の改訂.txt#3営業日前までで大丈夫です | corpus/お知らせ_2026年度からの貸出規程の改訂.txt#4月からは最長14日になります | corpus/お知らせ_2026年度からの貸出規程の改訂.txt#4月からは1回だけ、最長7日です","txt のお知らせの中をまとめる"],"J1":["拠点の備品管理担当に出す | 固定資産・一括償却資産なら経理部が除却の手続きをする","corpus/紛失・盗難・破損時の対応要領.docx#所属長の確認を得て、拠点の備品管理担当に出す | corpus/紛失・盗難・破損時の対応要領.docx#除却の手続きをする","報告書 → 部署の対応をたどる"],"J2":["メーカーの修理の窓口（保守契約がない） | 3 日を過ぎても戻る見込みがなければ、別の保管場所・他の拠点・レンタルの順に代替機を手配する","corpus/修理・保守の手順.docx#メーカーの修理の窓口（保守契約なし） | corpus/修理・保守の手順.docx#修理に出して 3 日を過ぎても戻る見込みが立たないときは","拠点 → 契約の有無 → 依頼先をたどる"],"J3":["株式会社セキュアイレース | メールで申込書を送る | 通常 5 営業日","corpus/保守・リース契約一覧.xlsx#株式会社セキュアイレース | corpus/データ消去サービス 利用案内.pdf#申し込みから引き取りまでは、通常 5 営業日です","契約一覧 → 業者の案内をたどる"],"J4":["区分 A | 物理的に破壊して小型家電として再資源化 | 株式会社セキュアイレース","corpus/備品区分・耐用年数・更新基準表.xlsx#タブレット | corpus/廃棄方法の区分表.xlsx#ディスクのある情報機器","備品 → 区分 → 処分の方法をたどる"],"K1":["情報がありません","","どの文書にも書かれていない（社用車は備品管理規程の対象外）"],"K2":["情報がありません","","交換を頼むことは書かれているが、金額は書かれていない"],"K3":["情報がありません","","大阪に拠点はない"],"K4":["情報がありません","","契約の一覧にリース料は書かれていない"],"L1":["原則としてその日のうちに返却する | 翌朝の返却は認められない","corpus/問い合わせ対応記録_2026年1-3月.txt#会議室Bの予約と重なるので、その日のうちに返却をお願いします","引継ぎメモの「翌朝 9 時まで」は前任の運用"],"L2":["借りられない | 繁忙期は 3 日までで延長もできない","corpus/問い合わせ対応記録_2026年1-3月.txt#4月の第3版からは規程どおり3日でお願いします","引継ぎメモの「物流部の分は 5 日まで」は正式に認められていない"],"L3":["総務課長（2026年度から）","corpus/全社説明会_2026年度からの変更点.pptx#拠点の間の移管の承認も、管理部長から総務課長に変わる | corpus/お知らせ_購入の承認権限の変更.txt#管理部長から総務課長に変わります","名古屋の引継ぎメモと 2025年度の承認権限表は管理部長"],"L4":["出してはいけない | 区分 B で、情報システム課が初期化してから株式会社セキュアイレースに出す","corpus/廃棄方法の区分表.xlsx#ハンディターミナルとラベルプリンターを区分 C-2 から区分 B に移した","2025年9月より前のやり方と食い違う"]};
-// 評価セット（B-057）。golden_set は data/eval/golden_set.csv を初めて起動したときに取り込んだもの（デモの値）
+// 評価セット（B-057）。corpus_golden_set は data/eval/corpus_golden_set.csv を初めて起動したときに取り込んだもの（デモの値）
 var STALE = ['延長は 2 回まで、それぞれ 5 営業日までできます', '貸出の申請は、利用する日の3日前までに行うこと'];
 function trimS(x) { return x.trim(); }
 function qOf(id, cat, q, points, ev, note, basic) { return { id: id, cat: cat, q: q, points: points, ev: ev.map(function (e) { return { doc: e[0], quote: e[1] }; }), note: note || '', basic: !!basic }; }
@@ -1455,7 +1455,7 @@ function copyQs(qs) { return qs.map(function (q) { return Object.assign({}, q, {
 function QSETS0() {
   var lend = lendQs();
   return [
-    { key: 'golden_set@1', name: 'golden_set', ver: 1, how: 'CSV', st: '確定', at: '2026-10-26 10:00', from: 'data/eval/golden_set.csv（初めて起動したときに取り込み）', qs: goldQs() },
+    { key: 'corpus_golden_set@1', name: 'corpus_golden_set', ver: 1, how: 'CSV', st: '確定', at: '2026-10-26 10:00', from: 'data/eval/corpus_golden_set.csv（初めて起動したときに取り込み）', qs: goldQs() },
     { key: '貸出と返却@1', name: '貸出と返却', ver: 1, how: 'LLM', st: '確定', at: '2026-11-06 15:20', from: '業務データの文書 3 本から作成', docs: ['02_要領・手順/備品貸出要領（第2版）.docx', '08_問い合わせ記録/よくある質問（FAQ）.txt', '07_拠点の運用メモ/引継ぎメモ_大阪支店.txt'], qs: lend },
     { key: '貸出と返却@2', name: '貸出と返却', ver: 2, how: 'LLM', st: '下書き', at: '2026-11-08 09:30', from: '「貸出と返却」版 1 から', qs: copyQs(lend) }
   ];
@@ -1487,7 +1487,7 @@ var RUNS0 = [
   { no: 7, at: '2026-11-02 16:44', m: 'md_filter' }, { no: 8, at: '2026-11-04 10:31', m: 'hybrid' },
   { no: 9, at: '2026-11-05 14:15', m: 'hybrid_rerank' }, { no: 10, at: '2026-11-07 11:03', m: 'parent_child' }
 ];
-RUNS0.forEach(function (r) { r.qs = 'golden_set@1'; r.dg = 0; });
+RUNS0.forEach(function (r) { r.qs = 'corpus_golden_set@1'; r.dg = 0; });
 function J(id, kind, target, m, status, done, total, created, start, end, msg) { return { id: id, kind: kind, target: target, m: m, status: status, done: done, total: total, created: created, start: start, end: end, msg: msg || '' }; }
 var JOBS0 = [
   J(27, '再計算', 'flat_200', 'flat_200', '完了', 1, 1, '2026-11-08 09:10:02', '09:10:02', '09:10:02'),
@@ -1515,7 +1515,7 @@ function sampleLog(j) {
     return a;
   }
   if (j.kind === '評価') {
-    a.push(L(t0, 'INFO', '評価セット 48 問（data/eval/golden_set.csv）'));
+    a.push(L(t0, 'INFO', '評価セット 48 問（data/eval/corpus_golden_set.csv）'));
     a.push(L(t0, 'INFO', '[1/48] Q-001 回答 3.1 秒・LLM 2 回・根拠 5 件 → 正答'));
     a.push(L(t0, 'INFO', '[2/48] Q-002 回答 2.8 秒・LLM 2 回・根拠 5 件 → 誤答'));
     a.push(L(t0, 'INFO', '…'));
@@ -1577,7 +1577,7 @@ class Component extends DCLogic {
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {}, fixed1500: false,
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
       conn: { emb: 'unchecked', llm: 'unchecked' }, collEmb: {}, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embTo: '', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '',
-      qsets: QSETS0(), qsSel: 'golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', qRun: null, docVer: 0
+      qsets: QSETS0(), qsSel: 'corpus_golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', qRun: null, docVer: 0
     };
   }
   componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
@@ -1738,7 +1738,7 @@ class Component extends DCLogic {
   importCsv(p) {
     if (p.sel === '列が足りない.csv') { this.setState({ picker: Object.assign({}, p, { err: '「列が足りない.csv」を取り込めません：1 行目に列「正解の根拠」「回答の要点」がありません。列は 質問ID・質問の種類・基礎の単元で答えられるか・質問・正解の根拠・回答の要点・備考 が必要です。' }) }); return; }
     var name = p.sel.replace(/\.csv$/, ''), ver = this.nextVer(name);
-    var qs = name === 'golden_set' ? goldQs() : goldQs().filter(function (q) { return /[34]$/.test(q.id); });
+    var qs = name === 'corpus_golden_set' ? goldQs() : goldQs().filter(function (q) { return /[34]$/.test(q.id); });
     this.setState({ picker: null, qsets: this.state.qsets.concat([{ key: name + '@' + ver, name: name, ver: ver, how: 'CSV', st: '確定', at: stamp().slice(0, 16), from: p.path.replace(HOME, '~') + '/' + p.sel, qs: qs }]),
       status: '「' + p.sel + '」を、評価セット「' + name + '」版 ' + ver + '（' + qs.length + ' 問・確定）としてインポートしました。CSV のファイルは変えていません。' });
   }
@@ -1773,7 +1773,7 @@ class Component extends DCLogic {
         chk: n ? '要確認 ' + n : 'なし', chkCls: n ? 'badge b-err' : 'badge b-mute', runs: rc, at: x.at, openLabel: x.name + ' 版 ' + x.ver + ' を開く',
         open: function () { self.setState({ qsOpen: x.key }); },
         cannotNewVer: !fixed, newVerTip: fixed ? '次の版の下書きを作って直します。この版と評価の記録は残ります' : '下書きは、そのまま直せます', newVer: function () { self.newVersion(x.key); },
-        exportLabel: x.name + ' 版 ' + x.ver + ' をエクスポート', exportCsv: function () { self.setState({ status: '評価セット「' + x.name + '」版 ' + x.ver + '（' + x.qs.length + ' 問）を「' + x.name + '_v' + x.ver + '.csv」にエクスポートしました（列は golden_set.csv と同じ）。' }); },
+        exportLabel: x.name + ' 版 ' + x.ver + ' をエクスポート', exportCsv: function () { self.setState({ status: '評価セット「' + x.name + '」版 ' + x.ver + '（' + x.qs.length + ' 問）を「' + x.name + '_v' + x.ver + '.csv」にエクスポートしました（列は corpus_golden_set.csv と同じ）。' }); },
         cannotDel: rc > 0 || busyEval, delTip: rc > 0 ? '評価に使った評価セットは削除できません（BR-31）' : busyEval ? '評価の実行中・待ちのあいだは削除できません' : '',
         askDel: function () { self.setState({ qDel: x.key }); },
         cannotRun: !fixed || n > 0, runTip: !fixed ? '下書きでは評価できません。［確定する］で確定してください' : n > 0 ? '要確認の質問があるため評価できません。［編集］で直してください' : '選んだパイプラインか、すべてのパイプラインを、この評価セットで評価します',
@@ -1990,7 +1990,7 @@ class Component extends DCLogic {
       var nFiles = ls.files.length;
       return { on: true, entries: entries, empty: !entries.length, path: p.path, atHome: p.path === HOME, err: p.err,
         title: isCsv ? 'インポート（CSV）' : isFolder ? 'フォルダーを追加' : 'ファイルを追加',
-        hint: isCsv ? 'インポートする CSV を選んで、［この CSV をインポート］を押します。評価セットの行が 1 つ増えます。列は golden_set.csv と同じ（質問ID・質問の種類・基礎の単元で答えられるか・質問・正解の根拠・回答の要点・備考）で、問題数は 1〜200 問です。取り込んだ評価セットは「確定」になり、名前はファイル名から付けます（同じ名前があれば次の版）。CSV のファイルは書き換えません（BR-06）。' : isFolder ? '追加するフォルダーを開いて、［このフォルダーを追加］を押します。読むのはフォルダーの直下のファイル（txt・docx・xlsx・pptx・pdf）だけで、サブフォルダーの中は読みません。' : '追加するファイルを選んで、［このファイルを追加］を押します。読み込めるファイル（txt・docx・xlsx・pptx・pdf）だけを表示します。',
+        hint: isCsv ? 'インポートする CSV を選んで、［この CSV をインポート］を押します。評価セットの行が 1 つ増えます。列は corpus_golden_set.csv と同じ（質問ID・質問の種類・基礎の単元で答えられるか・質問・正解の根拠・回答の要点・備考）で、問題数は 1〜200 問です。取り込んだ評価セットは「確定」になり、名前はファイル名から付けます（同じ名前があれば次の版）。CSV のファイルは書き換えません（BR-06）。' : isFolder ? '追加するフォルダーを開いて、［このフォルダーを追加］を押します。読むのはフォルダーの直下のファイル（txt・docx・xlsx・pptx・pdf）だけで、サブフォルダーの中は読みません。' : '追加するファイルを選んで、［このファイルを追加］を押します。読み込めるファイル（txt・docx・xlsx・pptx・pdf）だけを表示します。',
         okLabel: isCsv ? 'この CSV をインポート' : isFolder ? 'このフォルダーを追加' : 'このファイルを追加',
         cannotOk: isFolder ? !nFiles : !p.sel,
         selText: isCsv ? (p.sel ? 'インポートする CSV：' + p.sel + ' → 評価セット「' + p.sel.replace(/\.csv$/, '') + '」版 ' + self.nextVer(p.sel.replace(/\.csv$/, '')) : 'CSV を選んでください。') : isFolder ? (nFiles ? '追加するフォルダー：' + folderName + '（直下のファイル ' + nFiles + ' 件）' : 'このフォルダーの直下には、読み込めるファイルがありません。') : (p.sel ? '追加するファイル：' + folderName + '/' + p.sel : 'ファイルを選んでください。'),
@@ -2269,7 +2269,7 @@ class Component extends DCLogic {
     var tree = [
       { store: 'ファイル', path: 'data/', groups: [
         { label: '読み込み元の文書', items: [IT('file:corpus', 'ファイル', '読み込み元の文書', '読み込み元', String(shownDocs.length), 'データのタブで追加したフォルダー・ファイルの下の文書（B-056）。アプリからは書き換えない（BR-06）。', fileCorpus)] },
-        { label: '評価セット', items: [IT('file:eval', 'ファイル', '評価セット', 'eval/golden_set.csv', '48', '評価に使う 48 問。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。', fileEval)] },
+        { label: '評価セット', items: [IT('file:eval', 'ファイル', '評価セット', 'eval/corpus_golden_set.csv', '48', '評価に使う 48 問。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。', fileEval)] },
         { label: 'パースした文書', items: [IT('file:converted', 'ファイル', 'パースした文書', 'converted/', '22', 'txt 以外の文書をパースした Markdown（B-01）。アプリが作る。', fileConv)] }
       ] },
       { store: 'SQLite3', path: 'data/rag.db', groups: [

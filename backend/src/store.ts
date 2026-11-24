@@ -799,7 +799,7 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
     }
     if (name === evalFileName()) {
       const qs = csvQuestionList();
-      return { ...base, kind: '評価セット', rows: qs.length, description: '初めて起動したときに「golden_set」版 1 としてインポートした CSV（FR-37）。評価に使うのはデータベースの評価セット（question_sets・questions）。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。',
+      return { ...base, kind: '評価セット', rows: qs.length, description: '初めて起動したときに「corpus_golden_set」版 1 としてインポートした CSV（FR-37）。評価に使うのはデータベースの評価セット（question_sets・questions）。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。',
         columns: ['質問ID', '質問の種類', '基礎の単元で答えられるか', '質問'], data: qs.map((q) => [q.id, q.category, q.isBasic ? 'はい' : 'いいえ', cut(q.question)]) };
     }
     if (name === 'converted/') {

@@ -38,7 +38,7 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
       a.download = fileName;
       a.click();
       URL.revokeObjectURL(a.href);
-      ctx.ok(`評価セット「${name}」版 ${version}（${n} 問）を「${fileName}」にエクスポートしました（列は golden_set.csv と同じ）。`);
+      ctx.ok(`評価セット「${name}」版 ${version}（${n} 問）を「${fileName}」にエクスポートしました（列は corpus_golden_set.csv と同じ）。`);
     } catch (e) { ctx.err(e); }
   };
   const newVersion = async (id: number) => {
@@ -66,7 +66,7 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
           <button type="button" className="btn btn-primary" onClick={() => setGen(true)} data-testid="qs-generate"
             title="データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで、質問の下書き（評価セット）を作ります。評価は、登録した文書の全量で行います">質問を作る</button>
           <button type="button" className="btn btn-primary" onClick={() => setCsv(true)} data-testid="qs-import"
-            title="CSV（golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
+            title="CSV（corpus_golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
         </div>
       </div>
       <div className="tblbox">
@@ -90,7 +90,7 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
                   <div style={{ display: 'inline-flex', gap: 6 }}>
                     <button type="button" className="btn btn-sm" onClick={() => open(r.questionSetId)} aria-label={`${r.label} を開く`} data-testid="qs-open">開く</button>
                     <button type="button" className="btn btn-sm" disabled={!r.canNewVersion} title={r.canNewVersion ? '次の版の下書きを作って直します。この版と評価の記録は残ります' : '下書きは、そのまま直せます'} onClick={() => { void newVersion(r.questionSetId); }} data-testid="qs-new-version">編集</button>
-                    <button type="button" className="btn btn-sm" onClick={() => { void exportCsv(r.questionSetId, r.name, r.version, r.questionCount); }} aria-label={`${r.label} をエクスポート`} title="golden_set.csv と同じ列の CSV に書き出します" data-testid="qs-export">エクスポート</button>
+                    <button type="button" className="btn btn-sm" onClick={() => { void exportCsv(r.questionSetId, r.name, r.version, r.questionCount); }} aria-label={`${r.label} をエクスポート`} title="corpus_golden_set.csv と同じ列の CSV に書き出します" data-testid="qs-export">エクスポート</button>
                     <button type="button" className="btn btn-sm btn-danger" disabled={!r.canDelete} title={r.deleteReason ?? undefined}
                       onClick={() => setDel({ id: r.questionSetId, label: r.label, n: r.questionCount })} data-testid="qs-delete">削除</button>
                     <span aria-hidden="true" style={{ alignSelf: 'center', color: '#CFC6B8' }}>|</span>
@@ -210,7 +210,7 @@ function GenerateDialog({ ctx, onClose, onDone }: { ctx: Ctx; onClose: () => voi
               <button key={n} type="button" role="radio" aria-checked={total === n} className={total === n ? 'seg seg-on' : 'seg'} onClick={() => pickTotal(n)} data-testid={`qg-total-${n}`}>{n} 問（各種類 {n / 12} 問）</button>
             ))}
           </div>
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>12 の質問の種類に同じ数ずつ割り当てます（golden_set と同じ形にして、質問の種類ごとの正答率を比べやすくするため）。</p>
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>12 の質問の種類に同じ数ずつ割り当てます（corpus_golden_set と同じ形にして、質問の種類ごとの正答率を比べやすくするため）。</p>
         </div>
         {!adv && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '12px 14px', borderRadius: 8, background: '#F7F4EE' }}>
