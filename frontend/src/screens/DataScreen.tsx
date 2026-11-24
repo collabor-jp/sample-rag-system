@@ -82,8 +82,8 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
             </div>
           </div>
           <div style={{ flex: '0 0 auto', display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-primary" onClick={() => setPicker('folder')} data-testid="add-folder">フォルダーを追加</button>
-            <button type="button" className="btn btn-primary" onClick={() => setPicker('file')} data-testid="add-file">ファイルを追加</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setPicker('folder')} data-testid="add-folder">フォルダーを追加</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setPicker('file')} data-testid="add-file">ファイルを追加</button>
           </div>
         </div>
         {list && !sources.length && (

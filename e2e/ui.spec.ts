@@ -49,6 +49,10 @@ test('AC-22 読み込み元「corpus」の 30 文書が一覧に出て、件数�
   const first = page.getByTestId('doc-row').first();
   await expect(first).toContainText('txt');
   await expect(first).toContainText('不要');
+  // 見出しの行のボタンは、表の明細のボタンと同じ大きさ
+  const h = async (id: string) => (await page.getByTestId(id).first().boundingBox())?.height;
+  expect(await h('add-folder')).toBe(await h('source-ingest'));
+  expect(await h('add-file')).toBe(await h('source-ingest'));
 });
 
 test('AC-91 データの一覧の列が「読み込み元・文書・形式・Markdown変換・利用状態・投入日時」の順に並び、利用状態が利用中・利用中（要再登録）・未登録のどれかになる／AC-98 読み込み元の名前で文書の行が開き、閉じる', async ({ page }) => {
@@ -165,6 +169,13 @@ test('AC-52 コレクションを追加すると名前が「md_1500（＋md_1500
   await page.getByTestId('coll-add-size').selectOption('1500');
   await expect(page.getByTestId('coll-add-error')).toHaveText('「md_1500」はすでにあります。');
   await expect(page.getByTestId('coll-create')).toBeDisabled();
+  // 入力エラーは、見出しの行の［作成する］の左に出る
+  const err = await page.getByTestId('coll-add-error').boundingBox();
+  const btn = await page.getByTestId('coll-create').boundingBox();
+  const title = await page.getByRole('heading', { name: 'コレクションを追加' }).boundingBox();
+  expect(err!.x + err!.width).toBeLessThanOrEqual(btn!.x);
+  expect(Math.abs((err!.y + err!.height / 2) - (btn!.y + btn!.height / 2))).toBeLessThan(4);
+  expect(Math.abs((title!.y + title!.height / 2) - (btn!.y + btn!.height / 2))).toBeLessThan(4);
 });
 
 test('AC-28 15 行が出て、前提と違うセルに色が付き、ステータスと正答率が出る', async ({ page }) => {
@@ -568,6 +579,10 @@ test('AC-51 コレクションの一覧と、文書ストアの chunk の件数�
   const shown = Number((await page.getByTestId('node-kind-chunk').innerText()).replace(/[^\d]/g, ''));
   expect(shown).toBe(chunkSum);
   await expect(page.getByText('OpenAI / text-embedding-3-small · 1536 次元')).toBeVisible();
+  // 埋め込みのモデルと［再計算］の説明は、表の上の注ではなくツールチップで出す
+  await expect(page.getByText('同じモデルで中身を作り直します')).toHaveCount(0);
+  await expect(page.locator('th', { hasText: '埋め込みのモデル' })).toHaveAttribute('title', /設定のタブで変えても変わりません/);
+  await expect(page.getByTestId('coll-rebuild-flat_500')).toHaveAttribute('title', '同じモデルで中身を作り直します');
 });
 
 test('AC-54 チャンク数の合計の行が一覧の保存件数と一致し、flat_500 の列で txt 以外は「—」', async ({ page }) => {

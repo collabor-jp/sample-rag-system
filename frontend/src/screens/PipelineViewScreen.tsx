@@ -59,7 +59,7 @@ function AskPane({ ctx, dm }: { ctx: Ctx; dm: PipelineDetailView }) {
             onChange={(e) => setQ(e.target.value)} placeholder="例: ノートPCをなくしたら最初に何をする？" data-testid="ask-input" />
           {inputErr && <span className="err-text" style={{ fontSize: 12 }} data-testid="ask-input-error">{inputErr}</span>}
         </div>
-        <button type="button" className="btn btn-primary" style={{ minHeight: 44, alignSelf: 'flex-start' }} disabled={busy} onClick={() => { void ask(q); }} data-testid="ask-button">質問する</button>
+        <button type="button" className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => { void ask(q); }} data-testid="ask-button">質問する</button>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid #E9E3D9' }}>
           <span className="lbl">質問の例</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -151,7 +151,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
         <p style={{ margin: '0 auto 0 0', flex: '1 1 320px', fontSize: 13, color: '#5E554A', lineHeight: 1.6 }} data-testid="eval-lead">
           {sel ? `「${sel.label}」の ${n} 問すべてで測り、同じ評価セット・今の文書の組で評価した前提のパイプラインの最新の結果と比べます。1 回の評価で LLM を約 ${n * 3} 回呼び出します。` : '確定した評価セットがありません。パイプラインの評価のタブで評価セットを作るか取り込んでください。'}
         </p>
-        <button type="button" className="btn btn-primary" style={{ minHeight: 44 }} disabled={busy || blocked} onClick={() => { void run(); }} data-testid="run-eval">評価を実行</button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy || blocked} onClick={() => { void run(); }} data-testid="run-eval">評価を実行</button>
       </div>
       {sel && sel.checkCount > 0 && (
         <p role="alert" style={{ margin: 0, padding: '10px 12px', borderRadius: 8, background: '#F6E1D9', color: '#9A3418', fontSize: 13, lineHeight: 1.6 }} data-testid="eval-blocked">

@@ -68,7 +68,11 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
         </div>
       </div>
       <div className="card" style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', gap: '12px 16px', alignItems: 'flex-end' }}>
-        <h3 style={{ margin: 0, fontSize: 15, flex: '1 0 100%' }}>コレクションを追加</h3>
+        <div style={{ flex: '1 0 100%', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>コレクションを追加</h3>
+          {preview?.error && <span style={{ fontSize: 12, color: '#7E2A12' }} data-testid="coll-add-error">{preview.error}</span>}
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !preview || !!preview.error} onClick={() => { void create(); }} data-testid="coll-create">作成する</button>
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><label className="lbl" htmlFor="nc-load">読み込み</label>
           <select id="nc-load" className="field" style={{ minHeight: 40 }} value={form.load} onChange={(ev) => setForm({ ...form, load: ev.target.value as LoadMode })} data-testid="coll-add-load">
             <option value="txt">txt のみ</option><option value="converted">txt＋Markdown 変換</option></select></div>
@@ -88,15 +92,12 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
           </>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginLeft: 'auto', alignItems: 'flex-end' }}>
-          <span style={{ fontSize: 12, color: '#5E554A' }}>名前 <strong className="mono" style={{ color: '#2B2620' }} data-testid="coll-add-name">{preview ? `${preview.name}${preview.ftsName ? `（＋${preview.ftsName}）` : ''}` : '—'}</strong></span>
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy || !preview || !!preview.error} onClick={() => { void create(); }} data-testid="coll-create">作成する</button>
+          <span style={{ fontSize: 12, color: '#5E554A', minHeight: 40, display: 'inline-flex', alignItems: 'center' }}>名前 <strong className="mono" style={{ color: '#2B2620', marginLeft: 4 }} data-testid="coll-add-name">{preview ? `${preview.name}${preview.ftsName ? `（＋${preview.ftsName}）` : ''}` : '—'}</strong></span>
         </div>
-        {preview?.error && <p style={{ margin: 0, flex: '1 0 100%', fontSize: 12, color: '#7E2A12' }} data-testid="coll-add-error">{preview.error}</p>}
       </div>
-      <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>「埋め込みのモデル」は、そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません。［再計算］は、同じモデルで中身を作り直します。</p>
       <div className="card tblbox">
         <table className="tbl">
-          <thead><tr><th>コレクション</th><th>種類</th><th>パイプライン</th><th className="num">保存件数</th><th>準備</th><th>埋め込みのモデル</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
+          <thead><tr><th>コレクション</th><th>種類</th><th>パイプライン</th><th className="num">保存件数</th><th>準備</th><th title="そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません">埋め込みのモデル</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
           <tbody>
             {(list?.collections ?? []).map((c) => {
               const made = c.builtAt !== null;
@@ -113,7 +114,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>データ参照</button>}
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void rebuild(c.collectionId); }}
-                      aria-label={`${c.collectionId} を${made ? '再計算' : '作成'}`} data-testid={`coll-rebuild-${c.collectionId}`}>{made ? '再計算' : '作成'}</button>
+                      aria-label={`${c.collectionId} を${made ? '再計算' : '作成'}`} title={made ? '同じモデルで中身を作り直します' : undefined} data-testid={`coll-rebuild-${c.collectionId}`}>{made ? '再計算' : '作成'}</button>
                   </td>
                 </tr>
               );

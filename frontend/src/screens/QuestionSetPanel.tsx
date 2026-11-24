@@ -63,9 +63,9 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
           </div>}
         </div>
         <div style={{ flex: '0 0 auto', display: 'flex', gap: 8 }}>
-          <button type="button" className="btn btn-primary" onClick={() => setGen(true)} data-testid="qs-generate"
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setGen(true)} data-testid="qs-generate"
             title="データのタブで業務データの全量を読み込み元に登録してから、その一部の文書を選んで、質問の下書き（評価セット）を作ります。評価は、登録した文書の全量で行います">質問を作る</button>
-          <button type="button" className="btn btn-primary" onClick={() => setCsv(true)} data-testid="qs-import"
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setCsv(true)} data-testid="qs-import"
             title="CSV（corpus_golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
         </div>
       </div>
@@ -320,11 +320,11 @@ export function QuestionSetDetail({ ctx, id, onChanged }: { ctx: Ctx; id: number
         <span style={{ fontSize: 13, color: '#5E554A' }}>{d.questionCount} 問・{d.source}・作成 {d.createdAt}・評価 {d.runCount} 回</span>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           {d.canEdit && <>
-            <button type="button" className="btn" onClick={() => { setEditErr(''); setEdit({ questionId: '', category: 'A 手順', question: '', points: '', evidence: '', note: '', isNew: true, orig: '' }); }} data-testid="qs-add">質問を足す</button>
-            <button type="button" className="btn btn-primary" disabled={!d.canConfirm || busy} title={d.confirmReason ?? undefined}
+            <button type="button" className="btn btn-sm" onClick={() => { setEditErr(''); setEdit({ questionId: '', category: 'A 手順', question: '', points: '', evidence: '', note: '', isNew: true, orig: '' }); }} data-testid="qs-add">質問を足す</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!d.canConfirm || busy} title={d.confirmReason ?? undefined}
               onClick={() => { void act(() => api.post(`${base}/confirm`), (v) => `「${v.label}」を確定しました。評価セットの行の［評価を実行］か、パイプラインの明細の［評価を実行］で評価できます。これからは変えられません。`); }} data-testid="qs-confirm">確定する</button>
           </>}
-          {d.canNewVersion && <button type="button" className="btn btn-primary" onClick={() => { void act(() => api.post(`${base}/versions`), (v) => `「${v.label}」の下書きを作りました。もとの版と、その評価の記録は変わりません。`).then((v) => { if (v) ctx.setNav({ questionSetOpen: v.questionSetId }); }); }} data-testid="qs-detail-new-version">編集</button>}
+          {d.canNewVersion && <button type="button" className="btn btn-primary btn-sm" onClick={() => { void act(() => api.post(`${base}/versions`), (v) => `「${v.label}」の下書きを作りました。もとの版と、その評価の記録は変わりません。`).then((v) => { if (v) ctx.setNav({ questionSetOpen: v.questionSetId }); }); }} data-testid="qs-detail-new-version">編集</button>}
         </div>
       </div>
       <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: '#433B32' }}>
