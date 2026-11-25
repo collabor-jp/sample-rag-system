@@ -2204,7 +2204,8 @@ class Component extends DCLogic {
     var qaShown = qaRows.filter(function (r) { return !s.qaHide[r.key]; });
     var setHide = function (o) { self.setState({ qaHide: o }); };
     var qaAllOpen = qaShown.length > 0 && qaShown.every(function (r) { return s.qaOpen[r.key]; });
-    var qv = {
+    // 名前を qv にしない：先頭の qv（評価セットの表示。qsView）を上書きして、パイプラインの評価のタブが出なくなるため
+    var askV = {
       // 表に出すパイプライン（ピル）。新しく質問すると、すべて表示に戻る
       answerCount: qaRows.length, shownCount: qaShown.length, allShown: qaShown.length === qaRows.length, noneShown: !qaShown.length,
       hasRows: qaShown.length > 0, noRows: qaRows.length > 0 && !qaShown.length,
@@ -2451,7 +2452,7 @@ class Component extends DCLogic {
       viewLabel: '評価の結果',
       openEvalView: function () { self.setState({ view: true, sub: 'eval' }); },
       closeView: function () { self.setState({ view: false }); },
-      isCompare: s.tab === 'compare', isAsk: s.tab === 'ask', qv: qv, isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
+      isCompare: s.tab === 'compare', isAsk: s.tab === 'ask', qv: askV, isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
       // データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）。パイプラインの一覧は見出しと番号・パイプライン名の列を固定する（.tbl-freeze）
       mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' || (s.tab === 'method' && !(s.view && dMethod && dMethod.st)) ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
       runningJob: !!runningJob, runningLabel: runningJob ? '処理中: ' + runningJob.kind + ' ' + runningJob.target + ' ' + runningJob.done + '/' + runningJob.total : '',
