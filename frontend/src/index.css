@@ -71,6 +71,9 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .bar>div{height:100%;background:#2F5B57}
 .bar-err>div{background:#B04A2A}
 .tblbox{overflow-x:auto}
+.tblbox.sticky-head{overflow-x:clip}
+.sticky-head>.tbl{border-collapse:separate;border-spacing:0}
+.sticky-head>.tbl>thead th{position:sticky;top:0;z-index:1}
 .tbl-freeze{border-collapse:separate;border-spacing:0}
 .tbl-freeze thead{position:sticky;top:0;z-index:2}
 .tbl-freeze .fz1,.tbl-freeze .fz2{position:sticky;z-index:1}

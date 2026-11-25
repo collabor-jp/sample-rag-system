@@ -85,6 +85,31 @@ test('AC-91 データの一覧の列が「読み込み元・文書・形式・Ma
   await expect(page.getByTestId('doc-row').first().locator('td').nth(3).getByTestId('doc-status')).toHaveCount(1);
 });
 
+test('データ・コレクション・パイプラインの評価・処理の表は、下にスクロールしても見出しが本文の上端に残り、表は枠の幅に収まる', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await openSource(page);
+  // 本文の枠（縦に送る領域）をいちばん下まで送ると、見出しは枠の上端に残る
+  const th = page.locator('.sticky-head > .tbl > thead th').first();
+  const top = await th.evaluate((el) => {
+    let p = el.parentElement;
+    while (p && getComputedStyle(p).overflowY !== 'auto') p = p.parentElement;
+    p!.scrollTop = p!.scrollHeight;
+    return p!.getBoundingClientRect().top;
+  });
+  expect(Math.abs((await th.boundingBox())!.y - top)).toBeLessThan(3);
+  // 対象のタブの表はすべて見出しが固定され、横にはみ出さない（はみ出しは見えなくなるため）
+  for (const k of ['data', 'coll', 'compare', 'jobs']) {
+    await tab(page, k);
+    const boxes = page.locator('.tblbox.sticky-head');
+    await expect(boxes.first()).toBeVisible();
+    for (const b of await boxes.all()) {
+      expect(await b.locator(':scope > .tbl > thead th').first().evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+      expect(await b.evaluate((el) => el.querySelector(':scope > .tbl')!.getBoundingClientRect().width <= el.clientWidth + 1)).toBe(true);
+    }
+  }
+});
+
 test('AC-26 ［削除する］でチャンクが消えて「未登録」になり、［キャンセル］では何も変わらず、未登録の［削除］は押せない／AC-61 投入の受付と完了のメッセージがフッターに 1 件だけ出る', async ({ page }) => {
   const name = 'お知らせ_購入の承認権限の変更.txt';
   await page.goto('/');

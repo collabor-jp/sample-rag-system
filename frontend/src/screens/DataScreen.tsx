@@ -92,7 +92,7 @@ export function DataScreen({ ctx }: { ctx: Ctx }) {
           </p>
         )}
         {sources.length > 0 && (
-          <div className="tblbox">
+          <div className="tblbox sticky-head">
             <table className="tbl">
               <thead><tr><th>読み込み元・文書</th><th>形式</th><th>Markdown変換</th><th>利用状態</th><th>投入日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
               <tbody>

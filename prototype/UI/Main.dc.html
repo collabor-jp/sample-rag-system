@@ -63,6 +63,9 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .bar>div{height:100%;background:#2F5B57}
 .bar-err>div{background:#B04A2A}
 .tblbox{overflow-x:auto}
+.tblbox.sticky-head{overflow-x:clip}
+.sticky-head>.tbl{border-collapse:separate;border-spacing:0}
+.sticky-head>.tbl>thead th{position:sticky;top:0;z-index:1}
 .tbl-freeze{border-collapse:separate;border-spacing:0}
 .tbl-freeze thead{position:sticky;top:0;z-index:2}
 .tbl-freeze .fz1,.tbl-freeze .fz2{position:sticky;z-index:1}
@@ -165,7 +168,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <p style="margin: 16px; padding: 16px; border-radius: 8px; background: #F7F4EE; font-size: 14px; color: #5E554A">読み込み元がありません。［フォルダーを追加］か［ファイルを追加］で、文書のあるフォルダー・ファイルを選んでください。</p>
 </sc-if>
 <sc-if value="{{hasSources}}" hint-placeholder-val="{{ true }}">
-<div class="tblbox">
+<div class="tblbox sticky-head">
 <table class="tbl">
 <thead><tr><th>読み込み元・文書</th><th>形式</th><th>Markdown変換</th><th>利用状態</th><th>投入日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
@@ -232,7 +235,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <sc-if value="{{dataChunks}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
-<div class="card tblbox">
+<div class="card tblbox sticky-head">
 <table class="tbl">
 <thead><tr><th>文書</th><th>形式</th><sc-for list="{{chunkCols}}" as="c" hint-placeholder-count="8"><th class="num mono">{{c}}</th></sc-for></tr></thead>
 <tbody>
@@ -270,7 +273,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <span style="font-size: 12px; color: #5E554A; min-height: 40px; display: inline-flex; align-items: center">名前 <strong class="mono" style="color: #2B2620; margin-left: 4px">{{newColl.name}}</strong></span>
 </div>
 </div>
-<div class="card tblbox">
+<div class="card tblbox sticky-head">
 <table class="tbl">
 <thead><tr><th>コレクション・保存先</th><th>種類</th><th>パイプライン</th><th class="num">保存件数</th><th>準備</th><th title="そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません">埋め込みのモデル</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
@@ -590,7 +593,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <button class="btn btn-primary btn-sm" onClick="{{importCsv}}" title="CSV（corpus_golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
 </div>
 </div>
-<div class="tblbox">
+<div class="tblbox sticky-head">
 <table class="tbl">
 <thead><tr><th>評価セット</th><th class="num">版</th><th>作り方</th><th title="評価に使えるのは「確定」の評価セットだけです。確定した評価セットは変えず、［編集］で次の版の下書きを作って直します">状態</th><th class="num">問題数</th><th title="正解の根拠の文が、登録した文書の今の中身に見つからない質問の数です。残っていると評価・確定ができません">要確認</th><th class="num">評価</th><th>作成日時</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
@@ -630,7 +633,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 </div>
 <sc-if value="{{evIsTable}}" hint-placeholder-val="{{ true }}">
-<div class="tblbox">
+<div class="tblbox sticky-head">
 <table class="tbl">
 <thead><tr><th>番号</th><th>パイプライン</th><th>埋め込みのモデル</th><th class="num">正答率</th><th class="num">基礎の問</th><th class="num">根拠の取得率</th><th class="num">MRR</th><th class="num">忠実性</th><th class="num">応答時間</th><th class="num">LLM 呼び出し</th><th class="num">トークン数</th></tr></thead>
 <tbody>
@@ -695,7 +698,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 
 <sc-if value="{{cmpIsTable}}" hint-placeholder-val="{{ true }}">
-<div class="tblbox" style="border: 1px solid #DDD6CA; border-radius: 10px">
+<div class="tblbox sticky-head" style="border: 1px solid #DDD6CA; border-radius: 10px">
 <table class="tbl">
 <thead><tr><th>指標</th><sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><th class="num"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span><br><span class="mono" style="font-size: 11px; font-weight: 400; color: #5E554A">{{c.emb}}</span></th></sc-for></tr></thead>
 <tbody>
@@ -774,7 +777,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <span class="lbl" style="margin-right: 4px">質問の種類ごとの問題数</span>
 <sc-for list="{{qd.cats}}" as="c" hint-placeholder-count="12"><span class="{{c.cls}}">{{c.label}} <strong class="num">{{c.n}}</strong></span></sc-for>
 </div>
-<div class="card tblbox">
+<div class="card tblbox sticky-head">
 <table class="tbl">
 <thead><tr><th>ID</th><th>質問</th><th>回答の要点</th><th>正解の根拠</th><th>照合</th><th><span style="position: absolute; left: -9999px">操作</span></th></tr></thead>
 <tbody>
@@ -809,7 +812,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <!-- ============ 処理状況・件数 ============ -->
 <sc-if value="{{isJobs}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 20px">
-<div class="card tblbox">
+<div class="card tblbox sticky-head">
 <div style="padding: 16px 20px 8px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
 <h3 style="margin: 0 auto 0 0; font-size: 15px">処理の一覧（{{jobCount}} 件）</h3>
 <div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="jk">種類</label>

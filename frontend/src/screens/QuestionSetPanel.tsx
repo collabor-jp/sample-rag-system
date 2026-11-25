@@ -70,7 +70,7 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
             title="CSV（corpus_golden_set.csv と同じ列）を取り込みます。インポートすると、確定の評価セットの行が 1 つ増えます">インポート</button>
         </div>
       </div>
-      <div className="tblbox">
+      <div className="tblbox sticky-head">
         <table className="tbl">
           <thead><tr><th>評価セット</th><th className="num">版</th><th>作り方</th><th title="評価に使えるのは「確定」の評価セットだけです。確定した評価セットは変えず、［編集］で次の版の下書きを作って直します">状態</th><th className="num">問題数</th><th title={CHECK_TIP}>要確認</th><th className="num">評価</th><th>作成日時</th><th><span style={{ position: 'absolute', left: -9999 }}>操作</span></th></tr></thead>
           <tbody>
@@ -374,7 +374,7 @@ export function QuestionSetDetail({ ctx, id, onChanged }: { ctx: Ctx; id: number
         <span className="lbl" style={{ marginRight: 4 }}>質問の種類ごとの問題数</span>
         {d.categories.map((c) => <Pill key={c.category} cls={c.count ? 'b-info' : 'b-mute'}>{c.category} <strong className="num">{c.count}</strong></Pill>)}
       </div>
-      <div className="card tblbox">
+      <div className="card tblbox sticky-head">
         <table className="tbl">
           <thead><tr><th>ID</th><th>質問</th><th>回答の要点</th><th>正解の根拠</th><th>照合</th><th><span style={{ position: 'absolute', left: -9999 }}>操作</span></th></tr></thead>
           <tbody>

@@ -22,7 +22,7 @@ export function JobsScreen({ ctx }: { ctx: Ctx }) {
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div className="card tblbox">
+      <div className="card tblbox sticky-head">
         <div style={{ padding: '16px 20px 8px', display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
           <h3 style={{ margin: '0 auto 0 0', fontSize: 15 }}>処理の一覧（<span data-testid="jobs-count">{jobs.length}</span> 件）</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><label className="lbl" htmlFor="jk">種類</label>

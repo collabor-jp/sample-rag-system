@@ -95,7 +95,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
           <span style={{ fontSize: 12, color: '#5E554A', minHeight: 40, display: 'inline-flex', alignItems: 'center' }}>名前 <strong className="mono" style={{ color: '#2B2620', marginLeft: 4 }} data-testid="coll-add-name">{preview ? `${preview.name}${preview.ftsName ? `（＋${preview.ftsName}）` : ''}` : '—'}</strong></span>
         </div>
       </div>
-      <div className="card tblbox">
+      <div className="card tblbox sticky-head">
         <table className="tbl">
           <thead><tr><th>コレクション</th><th>種類</th><th>パイプライン</th><th className="num">保存件数</th><th>準備</th><th title="そのコレクションの投入・再計算・質問に使うモデルです。名前の末尾が _large なら text-embedding-3-large、それ以外は text-embedding-3-small で、設定のタブで変えても変わりません">埋め込みのモデル</th><th>作成日時</th><th><span className="sr-only-x">操作</span></th></tr></thead>
           <tbody>
@@ -135,7 +135,7 @@ function ChunkCounts({ ctx }: { ctx: Ctx }) {
   useEffect(() => { api.get<ChunkCountView>('/api/collections/chunk-counts').then(setCc).catch(ctx.err); }, [ctx.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="card tblbox">
+      <div className="card tblbox sticky-head">
         <table className="tbl" data-testid="chunk-table">
           <thead><tr><th>文書</th><th>形式</th>{(cc?.columns ?? []).map((c) => <th key={c} className="num mono">{c}</th>)}</tr></thead>
           <tbody>

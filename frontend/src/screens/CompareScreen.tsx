@@ -92,7 +92,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
         </div>
         {all.length === 0 && <p style={{ margin: 0, padding: '16px 20px', fontSize: 13, color: '#5E554A' }} data-testid="compare-empty">この評価セットと今の文書の組で評価したパイプラインは、まだありません。</p>}
         {evView === 'table' && all.length > 0 && (
-          <div className="tblbox">
+          <div className="tblbox sticky-head">
             <table className="tbl">
               <thead><tr><th>番号</th><th>パイプライン</th><th>埋め込みのモデル</th><th>LLM</th><th className="num">正答率</th><th className="num">基礎の問</th><th className="num">根拠の取得率</th><th className="num">MRR</th><th className="num">忠実性</th><th className="num">応答時間</th><th className="num">LLM 呼び出し</th><th className="num">トークン数</th></tr></thead>
               <tbody>
@@ -163,7 +163,7 @@ export function CompareScreen({ ctx }: { ctx: Ctx }) {
         </div>
         {cmpView === 'table' && selOk && cv && cv.selected.length > 0 && (
           <>
-            <div className="tblbox" style={{ border: '1px solid #DDD6CA', borderRadius: 10 }}>
+            <div className="tblbox sticky-head" style={{ border: '1px solid #DDD6CA', borderRadius: 10 }}>
               <table className="tbl" data-testid="compare-table">
                 <thead><tr><th>指標</th>{cv.selected.map((c, i) => <th key={keyOf(c)} className="num"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: colorOf(i) }} aria-hidden="true" />{c.name}</span><br /><span className="mono" style={{ fontSize: 11, fontWeight: 400, color: '#5E554A' }} data-testid="compare-col-embedding">{c.embeddingModel ?? '—'}</span></th>)}</tr></thead>
                 <tbody>
