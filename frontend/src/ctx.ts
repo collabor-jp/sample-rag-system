@@ -3,7 +3,7 @@ import type { Tab } from './components/Header';
 export interface Nav {
   /** SC-01・SC-07・SC-02：開いている明細 */
   detail: string | null;
-  view: null | 'eval' | 'ask';
+  view: null | 'eval';
   /** SC-04 の絞り込み */
   jobKind: string;
   jobPipeline: string;

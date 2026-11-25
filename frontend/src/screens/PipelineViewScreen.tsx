@@ -1,107 +1,25 @@
 import { useEffect, useState } from 'react';
-import type { AskResult, EvaluationView, JobAccepted, PipelineDetailView, QuestionSetListView } from '../../../shared/types';
+import type { EvaluationView, JobAccepted, PipelineDetailView, QuestionSetListView } from '../../../shared/types';
 import { api, qs } from '../api';
-import { Pill, Segment, deltaCls } from '../components/ui';
+import { Pill, deltaCls } from '../components/ui';
 import type { Ctx } from '../ctx';
 import { dec2, dt, pct } from '../format';
 
-// 質問の例（画面の定数。評価セットからは読まない。BR-12）
-const PRESETS = [
-  'ノートPCをなくしたら最初に何をする？',
-  '社用車を借りられる期間は？',
-  '東京工場で、プロジェクターを夕方に借りて翌朝に返してもいいですか。',
-  '東京工場のハンディターミナルも、12月は3日までしか借りられませんか。',
-];
-const MAX_QUESTION = 1000;
-
-/** SC-02 パイプラインの評価・質問（Main.dc.html 404〜547 行） */
+/** SC-02 パイプラインの評価の結果（Main.dc.html 429〜516 行）。質問は SC-09（AskScreen） */
 export function PipelineViewScreen({ ctx, detail: dm, backLabel, onChanged }: { ctx: Ctx; detail: PipelineDetailView; backLabel: string; onChanged: () => void }) {
-  const view = ctx.nav.view ?? 'eval';
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-testid="pipeline-view">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#5E554A' }}>
         <button type="button" className="btn-link" onClick={() => ctx.setNav({ view: null })} data-testid="breadcrumb-pipelines">{backLabel}</button>
-        <span aria-hidden="true">›</span><span>{dm.name}</span><span aria-hidden="true">›</span><span>{view === 'ask' ? '質問する' : '評価'}</span>
+        <span aria-hidden="true">›</span><span>{dm.name}</span><span aria-hidden="true">›</span><span>評価の結果</span>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 12px', alignItems: 'center' }}>
         <h2 style={{ margin: 0, fontSize: 20 }} data-testid="view-title">{dm.name}</h2>
         <span className="badge b-mute mono">{dm.no} · {dm.pipelineId}</span>
         <span style={{ fontSize: 13, color: '#5E554A' }}>前提 <strong className="mono">{dm.baseId ?? '—'}</strong></span>
       </div>
-      <Segment label="パイプラインの画面" items={[['eval', '評価'], ['ask', '質問する']]} value={view} onChange={(v) => ctx.setNav({ view: v })} testId="view-seg" />
-      {view === 'ask' ? <AskPane ctx={ctx} dm={dm} /> : <EvalPane ctx={ctx} dm={dm} onChanged={onChanged} />}
+      <EvalPane ctx={ctx} dm={dm} onChanged={onChanged} />
     </section>
-  );
-}
-
-function AskPane({ ctx, dm }: { ctx: Ctx; dm: PipelineDetailView }) {
-  const [q, setQ] = useState('');
-  const [inputErr, setInputErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<AskResult | null>(null);
-
-  const ask = async (question: string) => {
-    const t = question.trim();
-    if (!t) { setInputErr('質問を入力してください。'); return; }
-    if (t.length > MAX_QUESTION) { setInputErr('質問は 1,000 字までで入力してください。'); return; }
-    setInputErr(''); setBusy(true);
-    try {
-      setRes(await api.post<AskResult>(`/api/pipelines/${encodeURIComponent(dm.pipelineId)}/ask`, { question: t, collectionId: dm.collectionId }));
-    } catch (e) { ctx.err(e); } finally { setBusy(false); }
-  };
-
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
-      <div className="card" style={{ flex: '1 1 380px', padding: 20, display: 'flex', flexDirection: 'column', gap: 14, boxSizing: 'border-box' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label className="lbl" htmlFor="q">質問 *</label>
-          <textarea id="q" className="field" rows={4} style={{ resize: 'vertical', lineHeight: 1.6 }} value={q}
-            onChange={(e) => setQ(e.target.value)} placeholder="例: ノートPCをなくしたら最初に何をする？" data-testid="ask-input" />
-          {inputErr && <span className="err-text" style={{ fontSize: 12 }} data-testid="ask-input-error">{inputErr}</span>}
-        </div>
-        <button type="button" className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => { void ask(q); }} data-testid="ask-button">質問する</button>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid #E9E3D9' }}>
-          <span className="lbl">質問の例</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {PRESETS.map((p) => <button key={p} type="button" className="chip" disabled={busy} onClick={() => { setQ(p); void ask(p); }} data-testid="ask-preset">{p}</button>)}
-          </div>
-        </div>
-      </div>
-      <div style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {!res && <div className="card" style={{ padding: '40px 24px', textAlign: 'center', color: '#5E554A', fontSize: 14 }}>{busy ? '回答を作っています…' : '質問を入力して［質問する］を押すと、このパイプラインでの回答と根拠がここに出ます。'}</div>}
-        {res && (
-          <>
-            <div className="card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
-                <h3 style={{ margin: 0, fontSize: 15, marginRight: 'auto' }}>回答</h3>
-                {res.route && <span style={{ fontSize: 13, color: '#5E554A' }} data-testid="answer-route">振り分け <strong style={{ color: '#2B2620' }}>{res.route}</strong></span>}
-                <span style={{ fontSize: 13, color: '#5E554A' }}>応答時間 <strong className="num" style={{ color: '#2B2620' }} data-testid="answer-latency">{res.latencySec.toFixed(1)} 秒</strong></span>
-                <span style={{ fontSize: 13, color: '#5E554A' }}>LLM の呼び出し <strong className="num" style={{ color: '#2B2620' }} data-testid="answer-calls">{res.llmCalls} 回</strong></span>
-              </div>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.85, whiteSpace: 'pre-line' }} data-testid="answer">{res.answer}</p>
-              {res.isNoInfo && <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>根拠に答えがないため「情報がありません」と答えています（BR-01）。</p>}
-            </div>
-            <div className="card tblbox">
-              <table className="tbl">
-                <thead><tr><th className="num">順位</th><th>文書</th><th>見出しのパス</th><th>抜粋（200 字）</th><th className="num">スコア</th></tr></thead>
-                <tbody>
-                  {res.sources.map((s) => (
-                    <tr key={s.rank} data-testid="source-row">
-                      <td className="num" style={{ verticalAlign: 'top', fontWeight: 700 }}>{s.rank}</td>
-                      <td style={{ verticalAlign: 'top', minWidth: 170, fontWeight: 500 }}>{s.docName}</td>
-                      <td style={{ verticalAlign: 'top', color: '#5E554A', minWidth: 150, lineHeight: 1.6 }} data-testid="source-heading">{s.headingPath || '—'}</td>
-                      <td style={{ verticalAlign: 'top', lineHeight: 1.7, minWidth: 260 }}>{s.excerpt}</td>
-                      <td className="num" style={{ verticalAlign: 'top' }}>{s.score.toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p style={{ margin: 0, fontSize: 12, color: '#5E554A' }}>{res.headingNote}</p>
-          </>
-        )}
-      </div>
-    </div>
   );
 }
 

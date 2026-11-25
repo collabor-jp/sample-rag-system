@@ -67,7 +67,7 @@ export function PipelineScreen({ ctx }: { ctx: Ctx }) {
             empty: customs ? 'まだ独自のパイプラインはありません。［独自のパイプラインを作る］で、既定のパイプラインを複製して作ります。' : undefined },
         ]}
         onToggle={(id) => ctx.setNav({ detail: detail === id ? null : id, view: null })}
-        onEval={() => ctx.setNav({ view: 'eval' })} onAsk={() => ctx.setNav({ view: 'ask' })} onDelete={() => setDeleting(dm)} />
+        onEval={() => ctx.setNav({ view: 'eval' })} onDelete={() => setDeleting(dm)} />
       {deleting && <ConfirmDialog title="独自のパイプラインを削除しますか" body={`「${deleting.name}」を一覧から削除します。まだ評価していないので、評価の記録は消えません。`}
         okLabel="削除する" busy={busy} onOk={() => { void remove(); }} onCancel={() => setDeleting(null)} />}
     </section>

@@ -27,9 +27,9 @@ function GroupRow({ g }: { g: PipelineGroup }) {
  * 左の番号・パイプライン名と右のステータス・正答率は固定し、横に送って動くのは蓄積フェーズと推論フェーズだけ。
  * 明細は表の見えている幅に固定する（.stick-l）。必要なコレクションと［削除］は独自のパイプラインの明細だけに出す
  */
-export function PipelineTable({ groups, detail, dm, onToggle, onEval, onAsk, onDelete }: {
+export function PipelineTable({ groups, detail, dm, onToggle, onEval, onDelete }: {
   groups: PipelineGroup[]; detail: string | null; dm: PipelineDetailView | null; onToggle: (id: string) => void;
-  onEval: () => void; onAsk: () => void; onDelete: () => void;
+  onEval: () => void; onDelete: () => void;
 }) {
   return (
     <div className="card tblbox" style={{ flex: '1 1 0', minHeight: 0, overflow: 'auto' }} data-testid="pipeline-table-box">
@@ -88,7 +88,6 @@ export function PipelineTable({ groups, detail, dm, onToggle, onEval, onAsk, onD
                           <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
                               <button type="button" className="btn btn-sm" onClick={onEval} data-testid="open-eval">評価の結果</button>
-                              <button type="button" className="btn btn-sm" onClick={onAsk} data-testid="open-ask">質問する</button>
                               {custom && dm.canDelete && <button type="button" className="btn btn-sm btn-danger" onClick={onDelete} data-testid="delete-pipeline">削除</button>}
                             </div>
                             {dm.blockedReason && <span style={{ fontSize: 12, color: '#7E2A12', maxWidth: 420, lineHeight: 1.5, textAlign: 'right' }} data-testid="blocked-reason">{dm.blockedReason}</span>}

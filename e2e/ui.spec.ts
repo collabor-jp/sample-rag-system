@@ -279,7 +279,7 @@ test('パイプラインの表を下・右にスクロールしても、見出�
   expect(lb.y + lb.height).toBeLessThanOrEqual(b.y + b.height + 1);
 });
 
-test('AC-29 パイプライン名で明細が開閉し、準備ができていないと理由が出る／AC-82 既定のパイプラインの明細は［評価の結果］［質問する］だけ', async ({ page }) => {
+test('AC-29 パイプライン名で明細が開閉し、準備ができていないと理由が出る／AC-82 既定のパイプラインの明細は［評価の結果］だけ', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'method');
   await page.getByTestId('pipeline-toggle-md_filter').click();
@@ -287,7 +287,7 @@ test('AC-29 パイプライン名で明細が開閉し、準備ができてい�
   await expect(detail).toHaveCount(1);
   await expect(detail).toContainText('文書の施行日・廃止日');
   await expect(detail.getByTestId('base-pill')).toHaveText('前提 flat_md');
-  await expect(detail.locator('button')).toHaveText(['評価の結果', '質問する']);
+  await expect(detail.locator('button')).toHaveText(['評価の結果']);
   for (const t of ['use-pipeline', 'open-jobs', 'open-coll', 'delete-pipeline', 'needed-collections']) await expect(detail.getByTestId(t)).toHaveCount(0);
   await expect(detail).not.toContainText('前提までの積み上げ');
   await expect(detail).not.toContainText('必要なコレクション');
@@ -468,34 +468,110 @@ test('AC-71（再起動）LLM のモデルは、バックエンドを再起動�
   }
 });
 
-test('AC-32 質問すると回答・根拠の表・応答時間・呼び出し回数が出る。空なら MSG-E01', async ({ page }) => {
+/** 質問のタブで、選んだパイプラインだけで答えるようにする（AC-117） */
+async function pickPipelines(page: Page, ids: string[]) {
+  await page.getByTestId('ask-mode-pick').click();
+  for (const id of ids) await page.locator(`[data-testid="ask-pipe"][data-id="${id}"] input`).check();
+}
+
+test('AC-32 質問タブで質問すると、パイプラインごとの行に回答・応答時間・呼び出し回数が出て、根拠は開いたときだけ出る。空なら MSG-E01', async ({ page }) => {
   await page.goto('/');
-  await tab(page, 'method');
-  await page.getByTestId('pipeline-toggle-flat_md').click();
-  await page.getByTestId('open-ask').click();
-  await expect(page.getByTestId('pipeline-view')).toBeVisible();
+  await tab(page, 'ask');
+  await expect(page.getByTestId('ask-screen')).toBeVisible();
+  await pickPipelines(page, ['flat_md', 'flat_500']);
   await page.getByTestId('ask-button').click();
   await expect(page.getByTestId('ask-input-error')).toHaveText('質問を入力してください。');
+  await expect(page.getByTestId('answer-row')).toHaveCount(0);
   await page.getByTestId('ask-input').fill('東京工場のハンディターミナルも、12月は3日までしか借りられませんか。');
   await page.getByTestId('ask-button').click();
-  await expect(page.getByTestId('answer')).not.toBeEmpty();
-  await expect(page.getByTestId('source-row').first()).toBeVisible();
-  expect(await page.getByTestId('source-row').count()).toBeGreaterThan(0);
-  await expect(page.getByTestId('answer-latency')).toHaveText(/^\d+\.\d 秒$/);
-  await expect(page.getByTestId('answer-calls')).toHaveText(/^\d+ 回$/);
-  await expect(page.locator('thead').filter({ hasText: '抜粋（200 字）' })).toHaveCount(1);
+  const rows = page.getByTestId('answer-row');
+  await expect(rows).toHaveCount(2);
+  // 並び順はパイプラインのタブと同じ（flat_500 が flat_md より先）
+  await expect(rows.nth(0)).toHaveAttribute('data-id', 'flat_500');
+  for (const id of ['flat_500', 'flat_md']) {
+    const row = page.locator(`[data-testid="answer-row"][data-id="${id}"]`);
+    await expect(row.getByTestId('answer')).not.toBeEmpty();
+    await expect(row.getByTestId('answer-latency')).toHaveText(/^\d+\.\d 秒$/);
+    await expect(row.getByTestId('answer-calls')).toHaveText(/^\d+ 回$/);
+    await expect(row.getByTestId('source-toggle')).toHaveText(/^根拠 \d+ 件$/);
+  }
+  // 根拠は初めは閉じていて、開くと根拠の数だけ行が出て、閉じると消える
+  const md = page.locator('[data-testid="answer-row"][data-id="flat_md"]');
+  await expect(md.getByTestId('source-row')).toHaveCount(0);
+  await expect(md.getByTestId('source-docs')).not.toBeEmpty();
+  const n = Number((await md.getByTestId('source-toggle').textContent())!.match(/\d+/)![0]);
+  expect(n).toBeGreaterThan(0);
+  await md.getByTestId('source-toggle').click();
+  await expect(md.getByTestId('source-row')).toHaveCount(n);
+  await expect(md.getByTestId('source-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await md.getByTestId('source-toggle').click();
+  await expect(md.getByTestId('source-row')).toHaveCount(0);
+  // ［すべての根拠を開く］でまとめて開く
+  await page.getByTestId('ask-toggle-all').click();
+  await expect(page.locator('[data-testid="answer-row"][data-id="flat_500"]').getByTestId('source-row').first()).toBeVisible();
+  await expect(page.getByTestId('ask-toggle-all')).toHaveText('すべての根拠を閉じる');
+  await expect(page.locator('thead').filter({ hasText: '根拠（開くと、順位・文書と見出しのパス・抜粋・スコア）' })).toHaveCount(1);
 });
 
-test('AC-33 「質問の例」を押すとその質問が欄に入り、回答が出る', async ({ page }) => {
+test('AC-33 「質問の例」を押すとその質問が欄に入り、選んだパイプラインの回答が表に出る', async ({ page }) => {
   await page.goto('/');
-  await tab(page, 'method');
-  await page.getByTestId('pipeline-toggle-flat_500').click();
-  await page.getByTestId('open-ask').click();
+  await tab(page, 'ask');
+  await pickPipelines(page, ['flat_500']);
   const preset = page.getByTestId('ask-preset').filter({ hasText: '社用車を借りられる期間は？' });
   await preset.click();
   await expect(page.getByTestId('ask-input')).toHaveValue('社用車を借りられる期間は？');
-  await expect(page.getByTestId('answer')).not.toBeEmpty();
+  await expect(page.getByTestId('answer-row')).toHaveCount(1);
+  await expect(page.getByTestId('answer-row').getByTestId('answer')).not.toBeEmpty();
   await expect(page.getByTestId('ask-preset')).toHaveCount(4);
+});
+
+test('AC-117 ［すべて］は準備のできたパイプラインがすべて行になり、［選ぶ］は選んだものだけ。準備ができていないものは選べず、0 件では質問できない', async ({ page }) => {
+  const all = [
+    ...((await (await api.get('/api/pipelines')).json()) as PipelineRowView[]),
+    ...((await (await api.get('/api/custom-pipelines')).json()) as PipelineRowView[]),
+  ];
+  const ready = all.filter((p) => p.readiness === '利用可');
+  await page.goto('/');
+  await tab(page, 'ask');
+  await expect(page.getByTestId('ask-mode-all')).toHaveText(`すべて（${ready.length} 件）`);
+  await expect(page.getByTestId('ask-button')).toHaveText(`質問する（${ready.length} 件）`);
+  await page.getByTestId('ask-input').fill('社用車を借りられる期間は？');
+  await page.getByTestId('ask-button').click();
+  await expect(page.getByTestId('answer-row')).toHaveCount(ready.length);
+  await expect(page.getByTestId('answer-wait')).toHaveCount(0, { timeout: 60_000 });
+  // ［選ぶ］に切り替えた直後は何も選んでいないので、質問できない
+  await page.getByTestId('ask-mode-pick').click();
+  await expect(page.getByTestId('ask-sel-count')).toHaveText('0 件を選択中');
+  await expect(page.getByTestId('ask-button')).toBeDisabled();
+  await expect(page.getByTestId('ask-note')).toContainText('回答するパイプラインを 1 つ以上選んでください。');
+  for (const p of all.filter((x) => x.readiness !== '利用可')) await expect(page.locator(`[data-testid="ask-pipe"][data-id="${p.pipelineId}"] input`)).toBeDisabled();
+  await page.locator('[data-testid="ask-pipe"][data-id="flat_500"] input').check();
+  await page.locator('[data-testid="ask-pipe"][data-id="flat_md"] input').check();
+  await expect(page.getByTestId('ask-button')).toHaveText('質問する（2 件）');
+  await page.getByTestId('ask-button').click();
+  await expect(page.getByTestId('answer-row')).toHaveCount(2);
+});
+
+test('AC-118 回答した後にピルで表に出す行を切り替え、［すべて隠す］で案内の文が出る', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'ask');
+  await pickPipelines(page, ['flat_500', 'flat_md']);
+  await page.getByTestId('ask-input').fill('社用車を借りられる期間は？');
+  await page.getByTestId('ask-button').click();
+  await expect(page.getByTestId('answer-row')).toHaveCount(2);
+  await expect(page.getByTestId('ask-shown-count')).toHaveText('表示するパイプライン（2 / 2 件）');
+  const pill = page.locator('[data-testid="ask-pill"][data-id="flat_md"] input');
+  await pill.uncheck();
+  await expect(page.getByTestId('answer-row')).toHaveCount(1);
+  await expect(page.locator('[data-testid="answer-row"][data-id="flat_md"]')).toHaveCount(0);
+  await expect(page.getByTestId('ask-shown-count')).toHaveText('表示するパイプライン（1 / 2 件）');
+  await pill.check();
+  await expect(page.getByTestId('answer-row')).toHaveCount(2);
+  await page.getByTestId('ask-hide-all').click();
+  await expect(page.getByTestId('answer-row')).toHaveCount(0);
+  await expect(page.getByTestId('ask-none-shown')).toBeVisible();
+  await page.getByTestId('ask-show-all').click();
+  await expect(page.getByTestId('answer-row')).toHaveCount(2);
 });
 
 test('AC-34 ［評価を実行］で受け付けられ、完了すると実行が足されて MSG-22 が出る／AC-60 実行中はヘッダーに「処理中: 評価 … n/48」', async ({ page }) => {
@@ -949,7 +1025,7 @@ test('AC-88 埋め込みのモデルを変えても確認ダイアログは出�
 test('AC-62 幅 1280px で、各画面の一覧・入力欄が横にはみ出さない', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
-  for (const k of ['data', 'method', 'compare', 'jobs', 'db', 'coll', 'conn']) {
+  for (const k of ['data', 'method', 'compare', 'ask', 'jobs', 'db', 'coll', 'conn']) {
     await tab(page, k);
     await sleep(400);
     const w = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -957,7 +1033,15 @@ test('AC-62 幅 1280px で、各画面の一覧・入力欄が横にはみ出さ
   }
   await tab(page, 'method');
   await page.getByTestId('pipeline-toggle-hybrid').click();
-  await page.getByTestId('open-ask').click();
+  await page.getByTestId('open-eval').click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+  // 質問タブの回答の表は、根拠を開いても表の中で横に送り、画面ははみ出さない
+  await tab(page, 'ask');
+  await pickPipelines(page, ['hybrid']);
+  await page.getByTestId('ask-input').fill('社用車を借りられる期間は？');
+  await page.getByTestId('ask-button').click();
+  await page.getByTestId('source-toggle').click();
+  await expect(page.getByTestId('source-row').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
 

@@ -6,6 +6,7 @@ import type { Ctx, Nav } from './ctx';
 import { DataScreen } from './screens/DataScreen';
 import { PipelineScreen } from './screens/PipelineScreen';
 import { CompareScreen } from './screens/CompareScreen';
+import { AskScreen } from './screens/AskScreen';
 import { JobsScreen } from './screens/JobsScreen';
 import { StoreScreen } from './screens/StoreScreen';
 import { CollectionScreen } from './screens/CollectionScreen';
@@ -136,6 +137,7 @@ export default function App() {
           {tab === 'data' && <DataScreen ctx={ctx} />}
           {tab === 'method' && <PipelineScreen ctx={ctx} />}
           {tab === 'compare' && <CompareScreen ctx={ctx} />}
+          {tab === 'ask' && <AskScreen ctx={ctx} />}
           {tab === 'jobs' && <JobsScreen ctx={ctx} />}
           {tab === 'db' && <StoreScreen ctx={ctx} />}
           {tab === 'coll' && <CollectionScreen ctx={ctx} />}

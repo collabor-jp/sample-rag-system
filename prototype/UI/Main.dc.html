@@ -371,7 +371,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <div style="flex: none; display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
 <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end">
-<sc-if value="{{dm.impl}}" hint-placeholder-val="{{ true }}"><button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button><button class="btn btn-sm" onClick="{{openAskView}}">質問する</button></sc-if>
+<sc-if value="{{dm.impl}}" hint-placeholder-val="{{ true }}"><button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button></sc-if>
 </div>
 <sc-if value="{{dm.blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #7E2A12; max-width: 420px; line-height: 1.5; text-align: right">{{dm.reason}}</span></sc-if>
 </div>
@@ -410,7 +410,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </div>
 <div style="flex: none; display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
 <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end">
-<button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button><button class="btn btn-sm" onClick="{{openAskView}}">質問する</button>
+<button class="btn btn-sm" onClick="{{openEvalView}}">評価の結果</button>
 <sc-if value="{{dm.canDel}}" hint-placeholder-val="{{ false }}"><button class="btn btn-sm btn-danger" onClick="{{dm.del}}">削除</button></sc-if>
 </div>
 <sc-if value="{{dm.blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #7E2A12; max-width: 420px; line-height: 1.5; text-align: right">{{dm.reason}}</span></sc-if>
@@ -426,7 +426,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </section>
 </sc-if>
 
-<!-- ============ パイプラインの評価・質問 ============ -->
+<!-- ============ パイプラインの評価の結果 ============ -->
 <sc-if value="{{isMethodView}}" hint-placeholder-val="{{ false }}">
 <section style="display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5E554A">
@@ -437,67 +437,6 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <span class="badge b-mute mono">{{dm.no}} · {{dm.id}}</span>
 <span style="font-size: 13px; color: #5E554A">前提 <strong class="mono">{{dm.baseId}}</strong></span>
 </div>
-<div role="tablist" aria-label="パイプラインの画面" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
-<sc-for list="{{subTabs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
-</div>
-
-<!-- 質問する -->
-<sc-if value="{{subAsk}}" hint-placeholder-val="{{ false }}">
-<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
-<div class="card" style="flex: 1 1 380px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box">
-<div style="display: flex; flex-direction: column; gap: 6px">
-<label class="lbl" for="q">質問</label>
-<textarea id="q" class="field" rows="4" style="resize: vertical; line-height: 1.6" value="{{question}}" onChange="{{onQuestion}}" placeholder="例: ノートPCをなくしたら最初に何をする？"></textarea>
-</div>
-<button class="btn btn-primary btn-sm" style="align-self: flex-start" onClick="{{ask}}">質問する</button>
-<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid #E9E3D9">
-<span class="lbl">質問の例</span>
-<div style="display: flex; flex-wrap: wrap; gap: 8px">
-<sc-for list="{{presets}}" as="p" hint-placeholder-count="4"><button class="chip" onClick="{{p.pick}}">{{p.q}}</button></sc-for>
-</div>
-</div>
-</div>
-<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
-<sc-if value="{{noAnswer}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 40px 24px; text-align: center; color: #5E554A; font-size: 14px">質問を入力して［質問する］を押すと、このパイプラインでの回答と根拠がここに出ます。</div>
-</sc-if>
-<sc-if value="{{unknownQ}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 16px 20px; font-size: 14px; color: #5E554A">プロトタイプでは、左の「質問の例」の質問にだけ回答を用意しています。</div>
-</sc-if>
-<sc-if value="{{hasAnswer}}" hint-placeholder-val="{{ false }}">
-<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
-<h3 style="margin: 0; font-size: 15px; margin-right: auto">回答</h3>
-<span style="font-size: 13px; color: #5E554A">応答時間 <strong class="num" style="color: #2B2620">{{result.lat}} 秒</strong></span>
-<span style="font-size: 13px; color: #5E554A">LLM の呼び出し <strong class="num" style="color: #2B2620">{{result.calls}} 回</strong></span>
-</div>
-<p style="margin: 0; font-size: 15px; line-height: 1.85; white-space: pre-line">{{result.answer}}</p>
-<sc-if value="{{result.isNone}}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0; font-size: 12px; color: #5E554A">根拠に答えがないため「情報がありません」と答えています（BR-01）。</p>
-</sc-if>
-</div>
-<div class="card tblbox">
-<table class="tbl">
-<thead><tr><th class="num">順位</th><th>文書</th><th>見出しのパス</th><th>抜粋（200 字）</th><th class="num">スコア</th></tr></thead>
-<tbody>
-<sc-for list="{{result.sources}}" as="s" hint-placeholder-count="3">
-<tr>
-<td class="num" style="vertical-align: top; font-weight: 700">{{s.rank}}</td>
-<td style="vertical-align: top; min-width: 170px; font-weight: 500">{{s.doc}}</td>
-<td style="vertical-align: top; color: #5E554A; min-width: 150px; line-height: 1.6">{{s.heading}}</td>
-<td style="vertical-align: top; line-height: 1.7; min-width: 260px">{{s.excerpt}}</td>
-<td class="num" style="vertical-align: top">{{s.score}}</td>
-</tr>
-</sc-for>
-</tbody>
-</table>
-</div>
-<p style="margin: 0; font-size: 12px; color: #5E554A">{{result.note}}</p>
-</sc-if>
-</div>
-</div>
-</sc-if>
-
 <!-- 評価 -->
 <sc-if value="{{subEval}}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; gap: 16px">
@@ -805,6 +744,123 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 </table>
 </div>
 </div>
+</sc-if>
+</section>
+</sc-if>
+
+<!-- ============ 質問（1 つの質問に、すべてか選んだパイプラインで回答する） ============ -->
+<sc-if value="{{isAsk}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div class="card" style="padding: 20px; display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: flex-start">
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label class="lbl" for="q">質問</label>
+<textarea id="q" class="field" rows="4" style="resize: vertical; line-height: 1.6" value="{{question}}" onChange="{{onQuestion}}" placeholder="例: ノートPCをなくしたら最初に何をする？"></textarea>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span class="lbl">質問の例</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{qv.presets}}" as="p" hint-placeholder-count="4"><button class="chip" onClick="{{p.pick}}">{{p.q}}</button></sc-for>
+</div>
+</div>
+</div>
+<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<span class="lbl" id="qa-pipes">回答するパイプライン</span>
+<div role="tablist" aria-label="回答するパイプライン" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
+<sc-for list="{{qv.modes}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+</div>
+<sc-if value="{{qv.isPick}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="font-size: 12px; color: #5E554A">{{qv.selCount}} 件を選択中</span>
+<div style="display: flex; align-items: center; gap: 4px">
+<button class="btn-link" onClick="{{qv.pickAll}}" disabled="{{qv.cannotAll}}">すべて選ぶ</button>
+<span style="color: #CFC7B9" aria-hidden="true">|</span>
+<button class="btn-link" onClick="{{qv.pickNone}}" disabled="{{qv.cannotRun}}">選択を解除</button>
+</div>
+</div>
+<div role="group" aria-labelledby="qa-pipes" style="max-height: 260px; overflow-y: auto; border: 1px solid #DDD6CA; border-radius: 8px; padding: 4px">
+<sc-for list="{{qv.pipes}}" as="o" hint-placeholder-count="15">
+<label style="{{o.rowStyle}}">
+<input type="checkbox" checked="{{o.on}}" disabled="{{o.disabled}}" onChange="{{o.toggle}}" style="width: 18px; height: 18px; margin: 0; flex: none">
+<span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><span class="mono" style="color: #5E554A">{{o.no}}</span> {{o.name}}</span>
+<sc-if value="{{o.disabled}}" hint-placeholder-val="{{ false }}"><span class="badge b-mute" title="{{o.tip}}">準備ができていません</span></sc-if>
+</label>
+</sc-for>
+</div>
+</sc-if>
+<p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">{{qv.note}}</p>
+<button class="btn btn-primary btn-sm" style="align-self: flex-start" onClick="{{qv.run}}" disabled="{{qv.cannotRun}}">{{qv.runLabel}}</button>
+</div>
+</div>
+
+<sc-if value="{{qv.none}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 40px 24px; text-align: center; color: #5E554A; font-size: 14px">質問を入力して［質問する］を押すと、選んだパイプラインの回答と根拠が、パイプラインごとにここに並びます。</div>
+</sc-if>
+<sc-if value="{{qv.unknown}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 16px 20px; font-size: 14px; color: #5E554A">プロトタイプでは、「質問の例」の質問にだけ回答を用意しています。</div>
+</sc-if>
+<sc-if value="{{qv.has}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline">
+<div style="flex: 1 1 480px; min-width: 0">
+<h2 style="margin: 0 0 4px; font-size: 18px; line-height: 1.5">{{qv.q}}</h2>
+<p style="margin: 0; font-size: 12px; color: #5E554A">{{qv.lead}}</p>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center">
+<span class="lbl" id="qa-show">表示するパイプライン（{{qv.shownCount}} / {{qv.answerCount}} 件）</span>
+<button class="btn-link" onClick="{{qv.showAll}}" disabled="{{qv.allShown}}">すべて表示</button>
+<span style="color: #CFC7B9" aria-hidden="true">|</span>
+<button class="btn-link" onClick="{{qv.showNone}}" disabled="{{qv.noneShown}}">すべて隠す</button>
+<button class="btn-link" style="margin-left: auto" onClick="{{qv.toggleAll}}" disabled="{{qv.noneShown}}">{{qv.toggleAllLabel}}</button>
+</div>
+<div role="group" aria-labelledby="qa-show" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{qv.pills}}" as="o" hint-placeholder-count="10">
+<label style="{{o.style}}">
+<input type="checkbox" checked="{{o.on}}" onChange="{{o.toggle}}" style="width: 18px; height: 18px; margin: 0">
+<span class="mono" style="font-weight: 700">{{o.no}}</span>{{o.name}}</label>
+</sc-for>
+</div>
+<sc-if value="{{qv.noRows}}" hint-placeholder-val="{{ false }}">
+<div class="card" style="padding: 16px 20px; font-size: 14px; color: #5E554A">表示するパイプラインがありません。上のピルで、表に出すパイプラインを選んでください。</div>
+</sc-if>
+<sc-if value="{{qv.hasRows}}" hint-placeholder-val="{{ true }}">
+<div class="card tblbox sticky-head">
+<table class="tbl">
+<thead><tr><th>番号</th><th>パイプライン</th><th>回答</th><th class="num">応答時間</th><th class="num">LLM の呼び出し</th><th>根拠（開くと、順位・文書と見出しのパス・抜粋・スコア）</th></tr></thead>
+<tbody>
+<sc-for list="{{qv.answers}}" as="a" hint-placeholder-count="4">
+<tr>
+<td class="mono" style="vertical-align: top; white-space: nowrap"><strong>{{a.no}}</strong></td>
+<td style="vertical-align: top; min-width: 170px"><div style="font-weight: 500">{{a.name}}</div><div class="mono" style="margin-top: 2px; font-size: 12px; color: #5E554A">{{a.coll}}</div></td>
+<td style="vertical-align: top; min-width: 340px; font-size: 14px; line-height: 1.75"><div style="white-space: pre-line">{{a.answer}}</div><sc-if value="{{a.isNone}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 4px; font-size: 12px; color: #5E554A">根拠に答えがないため「情報がありません」と答えています（BR-01）。</div></sc-if></td>
+<td class="num" style="vertical-align: top; white-space: nowrap">{{a.lat}} 秒</td>
+<td class="num" style="vertical-align: top; white-space: nowrap">{{a.calls}} 回</td>
+<td style="vertical-align: top; min-width: 600px; padding-top: 4px; padding-bottom: 4px">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 36px; min-width: 0">
+<button class="btn-link" style="flex: none; padding: 0; display: inline-flex; align-items: center; gap: 6px" onClick="{{a.toggle}}" aria-expanded="{{a.expandedStr}}" aria-label="{{a.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{a.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{a.srcLabel}}</button>
+<sc-if value="{{a.closed}}" hint-placeholder-val="{{ true }}"><span style="min-width: 0; font-size: 12px; color: #5E554A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="{{a.docList}}">{{a.docList}}</span></sc-if>
+</div>
+<sc-if value="{{a.open}}" hint-placeholder-val="{{ false }}">
+<ol style="margin: 0; padding: 0; list-style: none; border-top: 1px solid #E9E3D9">
+<sc-for list="{{a.sources}}" as="s" hint-placeholder-count="3">
+<li style="{{s.rowStyle}}">
+<strong class="num" style="text-align: left">{{s.rank}}</strong>
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500; overflow-wrap: anywhere">{{s.doc}}</span><span style="font-size: 12px; color: #5E554A">{{s.heading}}</span></div>
+<span style="min-width: 0; color: #433B32">{{s.excerpt}}</span>
+<span class="num">{{s.score}}</span>
+</li>
+</sc-for>
+</ol>
+</sc-if>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</sc-if>
 </sc-if>
 </section>
 </sc-if>
@@ -1572,7 +1628,7 @@ class Component extends DCLogic {
     this.done = {};
     this.state = {
       tab: 'data', dataSub: 'coll', jobKind: '', jobMethod: '', detail: '', sub: 'overview', active: '',
-      question: '', result: null, unknown: false, onlyChanged: true,
+      question: '', qa: null, qaHide: {}, qaOpen: {}, askMode: 'all', askSel: [], onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {},
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
       conn: { emb: 'unchecked', llm: 'unchecked' }, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '', openDbRow: {}, dbMetaOpen: false,
@@ -1649,23 +1705,26 @@ class Component extends DCLogic {
   }
   // エラーのメッセージは statusErr に同じ文を入れる。status が statusErr と同じときだけ、フッターをエラーの背景にする
   errState(msg) { return { status: msg, statusErr: msg }; }
-  doAsk(mid) {
-    var m = M(mid), q = (this.state.question || '').trim();
-    if (!q) { this.setState(this.errState('質問を入力してください。')); return; }
-    var p = PRESETS.filter(function (x) { return x.q === q; })[0];
-    if (!p) { this.setState({ result: null, unknown: true }); return; }
+  // 1 つのパイプラインでの回答（プロトタイプでは、質問の例にだけ回答を用意している）
+  answerOf(m, p) {
     var srcs = p.src.filter(function (s) { return !s.p || m.parsed; }).map(function (s) { return { s: m.parsed ? s.sp : s.s, x: s }; });
     srcs.sort(function (a, b) { return b.s - a.s; });
-    var calls = m.st.calls;
-    this.setState({
-      unknown: false,
-      result: {
-        answer: m.parsed && p.answerP ? p.answerP : p.answer, isNone: !!p.none,
-        lat: Math.max(1.5, m.st.lat + p.lat).toFixed(1), calls: calls,
-        note: m.md ? '見出しのパスは、チャンクと根拠の先頭に付けた [文書の題名 > 見出しのパス] です（txt は見出しがないため題名だけ）。' : 'このパイプラインのチャンクには見出しを付けないため、見出しのパスは空です（B-02 で付きます）。',
-        sources: srcs.map(function (o, i) { return { rank: i + 1, doc: o.x.doc, heading: m.md ? o.x.h : '—', excerpt: o.x.ex, score: o.s.toFixed(2) }; })
-      }
-    });
+    return {
+      key: m.key, no: m.no, name: m.name, coll: m.coll || '—',
+      answer: m.parsed && p.answerP ? p.answerP : p.answer, isNone: !!p.none,
+      lat: Math.max(1.5, m.st.lat + p.lat).toFixed(1), calls: m.st.calls,
+      note: m.md ? '見出しのパスは、チャンクと根拠の先頭に付けた [文書の題名 > 見出しのパス] です（txt は見出しがないため題名だけ）。' : 'このパイプラインのチャンクには見出しを付けないため、見出しのパスは空です（B-02 で付きます）。',
+      sources: srcs.map(function (o, i) { return { rank: i + 1, doc: o.x.doc, heading: m.md ? o.x.h : '—', excerpt: o.x.ex, score: o.s.toFixed(2) }; })
+    };
+  }
+  // 1 つの質問に、選んだパイプラインそれぞれで答える（処理にせず、その場で答える。保存しない）
+  doAsk(keys) {
+    var self = this, q = (this.state.question || '').trim();
+    if (!q) { this.setState(this.errState('質問を入力してください。')); return; }
+    if (!keys.length) { this.setState(this.errState('回答するパイプラインを 1 つ以上選んでください。')); return; }
+    var p = PRESETS.filter(function (x) { return x.q === q; })[0];
+    if (!p) { this.setState({ qa: { q: q, unknown: true, rows: [] } }); return; }
+    this.setState({ qaHide: {}, qaOpen: {}, qa: { q: q, unknown: false, at: stamp().slice(11, 16), rows: keys.map(function (k) { return self.answerOf(M(k), p); }) } });
   }
   // key を渡すと、その評価セットで評価する（評価セットの行の［評価を実行］）。base は、まとめて積むときの処理の一覧
   doEval(mid, key, base) {
@@ -1898,7 +1957,7 @@ class Component extends DCLogic {
     var openM = function (key) { return function () {
       var parts = String(key).split('@'), pk = Object.assign({}, self.state.pick);
       if (parts[1]) pk[parts[0]] = parts[1];
-      self.setState({ tab: 'method', detail: parts[0], pick: pk, view: false, sub: 'eval', result: null, unknown: false, question: '' }); }; };
+      self.setState({ tab: 'method', detail: parts[0], pick: pk, view: false, sub: 'eval' }); }; };
     var effOf = function (m) { var c = s.pick[m.id]; return c && c !== m.colls[0] ? M(m.id + '@' + c) : m; };
     // タブの説明は、マウスを載せたときのツールチップ（title）で出す。タブの中には見出しと説明を出さない
     var tabs = [
@@ -1906,6 +1965,7 @@ class Component extends DCLogic {
       ['method', 'パイプライン','パイプラインは、質問を受けてから回答するまでの処理の組み合わせです。各列の中身（読み込み・分割・索引・振り分け・検索）が、それぞれの段階の手法です。パイプライン名を押すと、その行の下に明細が開きます。上段の既定のパイプラインは RAG の手法の見本で、変えられません。下段の独自のパイプラインは、既定か独自のパイプラインを複製し、コレクションと推論フェーズの手法を選び直して作ったものです。'],
       ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先。パイプラインごとに必要なものが決まっていて、複数のパイプラインで共有することもあります。'],
       ['compare', 'パイプラインの評価', '評価セット（質問と想定回答）を作って管理し、選んだ評価セットで評価したパイプラインの最新の結果を並べて、選んだパイプラインどうしを質問の種類ごとに比べます。'],
+      ['ask', '質問', '1 つの質問に、すべてか選んだパイプラインで答え、回答と根拠をパイプラインごとに並べて見比べます。処理にせず、その場で答えます（保存しません）。'],
       ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
       ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
       ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。']]
@@ -2133,9 +2193,53 @@ class Component extends DCLogic {
       dm.accD = dd ? '前提（' + b.key + '）との差 ' + dd.t : (sm && sm.hasRun ? (b ? '前提が未評価' : '前提のパイプラインなし') : 'まだ評価していません');
       dm.accDCls = dd ? dd.c : 'dzero';
     }
-    var subTabs = [['eval', '評価'], ['ask', '質問する']].map(function (t) {
-      return { label: t[1], cls: s.sub === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ sub: t[0] }); } };
-    });
+    // ---- 質問：1 つの質問に、すべてか選んだパイプラインで回答する。並び順はパイプラインのタブと同じ（既定 → 独自）
+    var askRows = METHODS.filter(function (m) { return m.st; }).map(function (m0) { var m = effOf(m0); return { m: m, ok: self.readyOf(m) === 'ok' }; });
+    var askReady = askRows.filter(function (x) { return x.ok; }).map(function (x) { return x.m.key; });
+    var askPick = s.askMode === 'pick';
+    var askSel = askPick ? s.askSel.filter(function (k) { return askReady.indexOf(k) >= 0; }) : askReady;
+    var setAskSel = function (v) { self.setState({ askSel: v }); };
+    var askCalls = sum(askRows.filter(function (x) { return askSel.indexOf(x.m.key) >= 0; }).map(function (x) { return x.m.st.calls; }));
+    var askOut = askRows.length - askReady.length, qa = s.qa, qaRows = qa && !qa.unknown ? qa.rows : [];
+    var qaShown = qaRows.filter(function (r) { return !s.qaHide[r.key]; });
+    var setHide = function (o) { self.setState({ qaHide: o }); };
+    var qaAllOpen = qaShown.length > 0 && qaShown.every(function (r) { return s.qaOpen[r.key]; });
+    var qv = {
+      // 表に出すパイプライン（ピル）。新しく質問すると、すべて表示に戻る
+      answerCount: qaRows.length, shownCount: qaShown.length, allShown: qaShown.length === qaRows.length, noneShown: !qaShown.length,
+      hasRows: qaShown.length > 0, noRows: qaRows.length > 0 && !qaShown.length,
+      showAll: function () { setHide({}); },
+      showNone: function () { var o = {}; qaRows.forEach(function (r) { o[r.key] = true; }); setHide(o); },
+      pills: qaRows.map(function (r) { var on = !s.qaHide[r.key];
+        return { no: r.no, name: r.name, on: on,
+          style: 'display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; font-size: 13px; cursor: pointer; border: 1px solid ' + (on ? '#2F5B57' : '#CFC7B9') + '; background: ' + (on ? '#E3ECEA' : '#FFFDF9') + '; color: ' + (on ? '#2B2620' : '#5E554A'),
+          toggle: function () { var o = Object.assign({}, self.state.qaHide); o[r.key] = on; setHide(o); } }; }),
+      modes: [['all', 'すべて（' + askReady.length + ' 件）'], ['pick', '選ぶ']].map(function (t) { return { label: t[1], cls: s.askMode === t[0] ? 'seg seg-on' : 'seg', pick: function () { self.setState({ askMode: t[0] }); } }; }),
+      isPick: askPick, selCount: askSel.length,
+      pipes: askRows.map(function (x) { var on = askSel.indexOf(x.m.key) >= 0;
+        return { no: x.m.no, name: x.m.name, on: on, disabled: !x.ok, tip: self.blockMsg(x.m),
+          rowStyle: 'display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px; border-radius: 6px; font-size: 13px; cursor: ' + (x.ok ? 'pointer' : 'not-allowed') + '; color: ' + (x.ok ? '#2B2620' : '#8A8174') + '; background: ' + (on ? '#E3ECEA' : 'transparent'),
+          toggle: function () { setAskSel(on ? askSel.filter(function (k) { return k !== x.m.key; }) : askSel.concat([x.m.key])); } }; }),
+      cannotAll: askSel.length === askReady.length, cannotRun: !askSel.length,
+      pickAll: function () { setAskSel(askReady.slice()); }, pickNone: function () { setAskSel([]); },
+      note: askSel.length ? (askPick ? '選んだ ' : '準備のできたすべての ') + askSel.length + ' 件のパイプラインで答えます。LLM の呼び出しは合計で約 ' + askCalls + ' 回です（費用がかかります）。' + (!askPick && askOut ? '準備ができていない ' + askOut + ' 件（コレクションが未作成など）は除きます。' : '') : '回答するパイプラインを 1 つ以上選んでください。準備ができていないもの（コレクションが未作成など）は選べません。',
+      runLabel: '質問する（' + askSel.length + ' 件）',
+      run: function () { self.doAsk(askSel); },
+      presets: PRESETS.map(function (p) { return { q: p.q, pick: function () { self.setState({ question: p.q }, function () { self.doAsk(askSel); }); } }; }),
+      none: !qa, unknown: !!(qa && qa.unknown), has: !!(qa && !qa.unknown),
+      q: qa ? qa.q : '', lead: qa && !qa.unknown ? qaRows.length + ' 件のパイプラインの回答（' + qa.at + ' に質問。保存しません）。並び順はパイプラインのタブと同じです。' : '',
+      // 根拠は、回答の行の「根拠」の列の中に、根拠の数だけ行を重ねる（順位・文書と見出しのパス・抜粋・スコア）
+      // 根拠は初めは閉じ、件数と文書の名前を 1 行で出す。開くと、回答の行の「根拠」の列の中に根拠の数だけ行を重ねる
+      toggleAllLabel: qaAllOpen ? 'すべての根拠を閉じる' : 'すべての根拠を開く',
+      toggleAll: function () { var o = {}; if (!qaAllOpen) qaShown.forEach(function (r) { o[r.key] = true; }); self.setState({ qaOpen: o }); },
+      answers: qaShown.map(function (r) { var open = !!s.qaOpen[r.key];
+        return Object.assign({}, r, { open: open, closed: !open, expandedStr: open ? 'true' : 'false', iconPath: open ? 'M2 3.5l3 3 3-3' : 'M3.5 2l3 3-3 3',
+          srcLabel: '根拠 ' + r.sources.length + ' 件', toggleLabel: r.name + ' の根拠を' + (open ? '閉じる' : '開く'),
+          docList: r.sources.map(function (x) { return x.doc; }).join('・'),
+          toggle: function () { var o = Object.assign({}, self.state.qaOpen); o[r.key] = !open; self.setState({ qaOpen: o }); },
+          sources: r.sources.map(function (x, i) { return Object.assign({}, x, {
+          rowStyle: 'display: grid; grid-template-columns: 20px 230px minmax(0, 1fr) 40px; gap: 12px; align-items: start; padding: 6px 0; font-size: 13px; line-height: 1.6' + (i ? '; border-top: 1px solid #E9E3D9' : '') }); }) }); })
+    };
 
     // ---- compare
     var evKeys = [];
@@ -2338,18 +2442,16 @@ class Component extends DCLogic {
         rowCls: open ? 'row-on' : '', rowStyle: has ? 'cursor: pointer' : '', text: r.tip, textLen: (r.tip || '').length.toLocaleString(),
         toggle: has ? function () { var o = Object.assign({}, self.state.openDbRow); o[key] = !o[key]; self.setState({ openDbRow: o }); } : null };
     });
-    var res = s.result;
     return Object.assign({
       tabs: tabs,
       isData: s.tab === 'data', isMethodList: s.tab === 'method' && !(s.view && dMethod && dMethod.st), isMethodView: s.tab === 'method' && !!(s.view && dMethod && dMethod.st),
       customRows: customRows, hasCustoms: customRows.length > 0, noCustoms: customRows.length === 0,
       viewBack: 'パイプライン',
       openBuild: function () { var bs = SAMPLE_SET.parent_child; self.setState({ build: { base: 'parent_child', name: '', coll: bs.coll, filter: bs.filter, retrieve: bs.retrieve, rerank: bs.rerank, context: bs.context }, detail: '' }); },
-      viewLabel: s.sub === 'ask' ? '質問する' : '評価',
+      viewLabel: '評価の結果',
       openEvalView: function () { self.setState({ view: true, sub: 'eval' }); },
-      openAskView: function () { self.setState({ view: true, sub: 'ask', result: null, unknown: false, question: '' }); },
       closeView: function () { self.setState({ view: false }); },
-      isCompare: s.tab === 'compare', isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
+      isCompare: s.tab === 'compare', isAsk: s.tab === 'ask', qv: qv, isJobs: s.tab === 'jobs', isDb: s.tab === 'db',
       // データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール）。パイプラインの一覧は見出しと番号・パイプライン名の列を固定する（.tbl-freeze）
       mainStyle: 'width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; ' + (s.tab === 'db' || (s.tab === 'method' && !(s.view && dMethod && dMethod.st)) ? 'flex: 1 1 0; min-height: 520px' : 'flex: none'),
       runningJob: !!runningJob, runningLabel: runningJob ? '処理中: ' + runningJob.kind + ' ' + runningJob.target + ' ' + runningJob.done + '/' + runningJob.total : '',
@@ -2413,12 +2515,9 @@ class Component extends DCLogic {
       confirmDelete: function () { var nm = self.state.deleteTarget, docs = Object.assign({}, self.state.docs); docs[nm] = { status: '未登録', on: false, at: '' }; self.setState({ docs: docs, docVer: self.state.docVer + 1, deleteTarget: '', status: '「' + nm + '」を、すべてのコレクションから削除しました。' }); },
       methodRows: methodRows,
       backToList: function () { self.setState({ detail: '' }); },
-      dm: dm, subTabs: subTabs,
-      subOverview: false, subAsk: s.sub === 'ask' && !!(dMethod && dMethod.st), subEval: s.sub === 'eval' && !!(dMethod && dMethod.st), subJobs: s.sub === 'jobs',
+      dm: dm,
+      subOverview: false, subEval: s.sub === 'eval' && !!(dMethod && dMethod.st), subJobs: s.sub === 'jobs',
       question: s.question, onQuestion: function (e) { self.setState({ question: e.target.value }); },
-      ask: function () { self.doAsk(dMethod ? dMethod.key : s.detail); },
-      presets: PRESETS.map(function (p) { return { q: p.q, pick: function () { var k = dMethod ? dMethod.key : s.detail; self.setState({ question: p.q }, function () { self.doAsk(k); }); } }; }),
-      noAnswer: !res && !s.unknown, hasAnswer: !!res, unknownQ: s.unknown, result: res || { sources: [] },
       runEval: function () { self.doEval(dMethod ? dMethod.key : s.detail); },
       onlyChanged: s.onlyChanged, toggleChanged: function () { self.setState({ onlyChanged: !self.state.onlyChanged }); },
       allRows: allRows, evaluatedOptions: evaluatedOptions, cmpA: s.cmpA, cmpB: s.cmpB,
