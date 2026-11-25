@@ -155,7 +155,7 @@ sequenceDiagram
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1158〜1198 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1177〜1217 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -263,7 +263,8 @@ sequenceDiagram
 | 12k | `POST /api/question-sets/:id/questions/:questionId/k-confirm` | K 未記載の要確認を、担当が「書かれていない」と確かめたものにする | — | 200 `QuestionSetDetailView` | 403・404・422（MSG-E57） |
 | 12l | `GET /api/question-sets/:id/questions/:questionId/context` | 正解の根拠（`evidence=0` などの番号）か、K の答えがありそうな箇所（`evidence=k`）の前後を、文書の今の中身から返す | `?evidence=0` | 200 `ContextView` | 404 |
 | 12m | `GET /api/question-sets/:id/export` | 評価セットを corpus_golden_set.csv と同じ列・UTF-8（BOM 付き）の CSV で返す（FR-100。`Content-Disposition: attachment`、ファイル名「〈名前〉_v〈版〉.csv」。サーバーのファイルには書かない） | — | 200 `text/csv` | 404 |
-| 12n | `POST /api/question-sets/:id/evaluations` | その評価セットで評価を受け付ける（FR-101）。`pipelineId` は 1 つのパイプライン（既定のコレクション）、`all: true` は評価できる（必要なコレクションが準備済みの）既定と独自のパイプラインすべてを、1 件ずつ受け付ける（BR-04） | `{ "pipelineId": "flat_500" }` か `{ "all": true }` | 202 `EvaluationsAccepted` | 400（MSG-E02）・403・404・409（MSG-E05）・422（MSG-E21・E22・E12・E59・E60・E68） |
+| 12n | `POST /api/question-sets/:id/evaluations` | その評価セットで評価を受け付ける（FR-101）。`pipelineIds` に選んだパイプライン（1 つ以上・重ならない）を、それぞれ既定のコレクションで、パイプラインの一覧の順（既定・独自）に 1 件ずつ受け付ける（BR-04）。1 つでも評価できないものがあれば、どれも受け付けない | `{ "pipelineIds": ["flat_500", "parent_child"] }` | 202 `EvaluationsAccepted` | 400（MSG-E02）・403・404・409（MSG-E05）・422（MSG-E21・E22・E12・E59・E60） |
+| 12o | `GET /api/question-sets/:id/evaluation-targets` | 評価を実行のダイアログの一覧（FR-101・B-067）。既定と独自のパイプラインごとに、評価できるか（できないときは理由）と、この評価セットでの評価の状態（今の文書の組で評価した最新の実行があれば「評価済み」とその日時・正答率、前の文書の組でだけ評価していれば「文書が変わった後は未評価」、なければ「未評価」）を返す | — | 200 `SetEvaluationTargetView[]` | 404 |
 | 13 | `GET /api/jobs` | 処理の一覧 | `?kind=評価&pipelineId=` | 200 `JobView[]` | 400・404 |
 | 13b | `GET /api/jobs/:jobId/logs` | 処理のログ（FR-73） | `?after=12`（この番号より後の行だけ。省くと最初から） | 200 `JobLogView[]` | 400・404 |
 | 14 | `GET /api/collections` | コレクションの一覧・文書ストアの件数・埋め込みの設定 | — | 200 `CollectionListView` | — |

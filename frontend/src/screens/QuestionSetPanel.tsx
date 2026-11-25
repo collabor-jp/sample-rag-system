@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type {
-  ContextView, DocumentListView, EvaluationsAccepted, GenerateInput, JobAccepted, PipelineRowView, QuestionCategory, QuestionInput, QuestionSetDetailView, QuestionSetListView,
-  QuestionSetRowView, QuestionView, SetEvaluationInput,
+  ContextView, DocumentListView, EvaluationsAccepted, GenerateInput, JobAccepted, QuestionCategory, QuestionInput, QuestionSetDetailView, QuestionSetListView,
+  QuestionSetRowView, QuestionView, SetEvaluationInput, SetEvaluationTargetView,
 } from '../../../shared/types';
 import { api, errorMessage } from '../api';
+import { pct } from '../format';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SourcePicker } from '../components/SourcePicker';
 import { Pill } from '../components/ui';
@@ -95,7 +96,7 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
                       onClick={() => setDel({ id: r.questionSetId, label: r.label, n: r.questionCount })} data-testid="qs-delete">削除</button>
                     <span aria-hidden="true" style={{ alignSelf: 'center', color: '#CFC6B8' }}>|</span>
                     <button type="button" className="btn btn-sm btn-primary" disabled={!r.canRun} onClick={() => setRunFor(r)} aria-label={`${r.label} で評価を実行`}
-                      title={r.runReason ?? '選んだパイプラインか、すべてのパイプラインを、この評価セットで評価します'} data-testid="qs-run">評価を実行</button>
+                      title={r.runReason ?? '選んだパイプラインを、この評価セットで評価・再評価します'} data-testid="qs-run">評価を実行</button>
                   </div>
                 </td>
               </tr>
@@ -113,25 +114,30 @@ export function QuestionSetCard({ ctx, list, reload }: { ctx: Ctx; list: Questio
   );
 }
 
-/** 評価セットの行の［評価を実行］（FR-101）。評価できるかはバックエンドが返す準備の状態で決め、「すべて」の対象もバックエンドが決める */
+/** 評価セットの行の［評価を実行］（FR-101・B-067）。評価できるか・評価の状態はバックエンドが返す。開いたときは、評価できて評価済みでないものを選んでおく */
 function RunDialog({ ctx, set, onClose, onDone }: { ctx: Ctx; set: QuestionSetRowView; onClose: () => void; onDone: () => void }) {
-  const [pipes, setPipes] = useState<PipelineRowView[] | null>(null);
-  const [pick, setPick] = useState('');
+  const [rows, setRows] = useState<SetEvaluationTargetView[] | null>(null);
+  const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    Promise.all([api.get<PipelineRowView[]>('/api/pipelines'), api.get<PipelineRowView[]>('/api/custom-pipelines')]).then(([a, b]) => {
-      const all = [...a, ...b];
-      setPipes(all);
-      setPick(all.find((p) => p.readiness === '利用可')?.pipelineId ?? '');
+    api.get<SetEvaluationTargetView[]>(`/api/question-sets/${set.questionSetId}/evaluation-targets`).then((r) => {
+      setRows(r);
+      setSel(r.filter((x) => !x.reason && x.state !== '評価済み').map((x) => x.pipelineId));
     }).catch(ctx.err);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const ready = (pipes ?? []).filter((p) => p.readiness === '利用可').length;
+  const ready = (rows ?? []).filter((x) => !x.reason).map((x) => x.pipelineId);
+  const fresh = (rows ?? []).filter((x) => !x.reason && x.state !== '評価済み').map((x) => x.pipelineId);
+  // 一覧の順に並べて送る（バックエンドも一覧の順に積む）
+  const picked = ready.filter((id) => sel.includes(id));
+  const reN = (rows ?? []).filter((x) => x.state === '評価済み' && picked.includes(x.pipelineId)).length;
   const n = set.questionCount;
-  const submit = async (body: SetEvaluationInput) => {
+  const toggle = (id: string) => setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+  const submit = async () => {
+    const body: SetEvaluationInput = { pipelineIds: picked };
     setBusy(true);
     try {
       const r = await api.post<EvaluationsAccepted>(`/api/question-sets/${set.questionSetId}/evaluations`, body);
-      ctx.ok(body.all ? `「${set.label}」で ${r.jobIds.length} 件のパイプラインの評価を受け付けました。処理のタブで、1 件ずつ順に実行します。` : '処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
+      ctx.ok(r.jobIds.length > 1 ? `「${set.label}」で ${r.jobIds.length} 件のパイプラインの評価を受け付けました。処理のタブで、1 件ずつ順に実行します。` : '処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
       ctx.setNav({ questionSetId: set.questionSetId, compareKeys: null });
       ctx.refreshStatus(); onDone();
     } catch (e) { ctx.err(e); } finally { setBusy(false); }
@@ -142,16 +148,42 @@ function RunDialog({ ctx, set, onClose, onDone }: { ctx: Ctx; set: QuestionSetRo
         <h2 id="dlgqr" style={{ margin: 0, fontSize: 17 }}>評価を実行</h2>
         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7 }}>評価セット「{set.name}」版 {set.version}（{n} 問）で評価します。1 つのパイプラインの評価で LLM を約 {n * 3} 回呼び出します（費用がかかります）。</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label className="lbl" htmlFor="qr-pipe">パイプライン</label>
-          <select id="qr-pipe" className="field" style={{ minHeight: 40 }} value={pick} onChange={(e) => setPick(e.target.value)} data-testid="qs-run-pipeline">
-            {(pipes ?? []).map((p) => <option key={p.pipelineId} value={p.pipelineId} disabled={p.readiness !== '利用可'}>{p.no} {p.name}{p.readiness === '利用可' ? '' : '（準備ができていません）'}</option>)}
-          </select>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span className="lbl" id="qr-pipes" data-testid="qs-run-count">評価するパイプライン（{picked.length} 件を選択中）</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button type="button" className="btn-link" disabled={!fresh.length} onClick={() => setSel(fresh)} data-testid="qs-run-pick-new">未評価を選ぶ</button>
+              <span style={{ color: '#CFC7B9' }} aria-hidden="true">|</span>
+              <button type="button" className="btn-link" disabled={picked.length === ready.length} onClick={() => setSel(ready)} data-testid="qs-run-pick-all">すべて選ぶ</button>
+              <span style={{ color: '#CFC7B9' }} aria-hidden="true">|</span>
+              <button type="button" className="btn-link" disabled={!picked.length} onClick={() => setSel([])} data-testid="qs-run-pick-none">選択を解除</button>
+            </div>
+          </div>
+          <div role="group" aria-labelledby="qr-pipes" style={{ maxHeight: 320, overflowY: 'auto', border: '1px solid #DDD6CA', borderRadius: 8, padding: 4 }}>
+            {(rows ?? []).map((x) => {
+              const ok = !x.reason, on = picked.includes(x.pipelineId);
+              const [st, cls, tip] = !ok ? ['準備ができていません', 'b-mute', x.reason ?? '']
+                : x.state === '評価済み' ? [`評価済み ${x.lastRunAt}・${pct(x.accuracy)}`, 'b-ok', '選ぶと再評価します。前の評価の記録は残ります']
+                : x.state === '文書が変わった後は未評価' ? [x.state, 'b-warn', `前の評価（${x.lastRunAt}）の後に文書が変わりました`]
+                : ['未評価', 'b-warn', 'この評価セットでまだ評価していません'];
+              return (
+                <label key={x.pipelineId} data-testid="qs-run-row" data-pipeline={x.pipelineId}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, padding: '4px 8px', borderRadius: 6, fontSize: 13, cursor: ok ? 'pointer' : 'not-allowed', color: ok ? '#2B2620' : '#8A8174', background: on ? '#E3ECEA' : 'transparent' }}>
+                  <input type="checkbox" checked={on} disabled={!ok} onChange={() => toggle(x.pipelineId)} style={{ width: 18, height: 18, margin: 0, flex: 'none' }} />
+                  <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span className="mono" style={{ color: '#5E554A' }}>{x.no}</span> {x.name}</span>
+                  <span className={`badge ${cls}`} title={tip} data-testid="qs-run-state">{st}</span>
+                </label>
+              );
+            })}
+          </div>
         </div>
-        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>［すべてのパイプラインで実行］は、評価できる {ready} 件（既定と独自。コレクションが準備できていないものは除く）を処理のタブに 1 件ずつ積み、順に実行します。LLM の呼び出しは合計で約 {ready * n * 3} 回です。</p>
+        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>
+          {picked.length
+            ? `選んだ ${picked.length} 件を処理のタブに 1 件ずつ積み、順に実行します。LLM の呼び出しは合計で約 ${picked.length * n * 3} 回です。${reN ? `うち ${reN} 件は評価済みで、再評価になります（前の評価の記録は残ります）。` : ''}`
+            : '評価するパイプラインを 1 つ以上選んでください。準備ができていないもの（コレクションが未作成など）は選べません。'}
+        </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" className="btn" onClick={onClose}>キャンセル</button>
-          <button type="button" className="btn" disabled={busy || !ready} onClick={() => { void submit({ all: true }); }} data-testid="qs-run-all">すべてのパイプラインで実行（{ready} 件）</button>
-          <button type="button" className="btn btn-primary" disabled={busy || !pick} onClick={() => { void submit({ pipelineId: pick }); }} data-testid="qs-run-one">選んだパイプラインで実行</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !picked.length} onClick={() => { void submit(); }} data-testid="qs-run-submit">選んだ {picked.length} 件を評価</button>
         </div>
       </div>
     </div>

@@ -1098,12 +1098,31 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div role="dialog" aria-modal="true" aria-labelledby="dlgqr" class="card" style="width: 100%; max-width: 520px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(43,38,32,0.2)">
 <h2 id="dlgqr" style="margin: 0; font-size: 17px">評価を実行</h2>
 <p style="margin: 0; font-size: 14px; line-height: 1.7">{{qr.lead}}</p>
-<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="qr-pipe">パイプライン</label><select id="qr-pipe" class="field" style="min-height: 40px" value="{{qr.pipe}}" onChange="{{qr.onPipe}}"><sc-for list="{{qr.pipes}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span class="lbl" id="qr-pipes">評価するパイプライン（{{qr.selCount}} 件を選択中）</span>
+<div style="display: flex; align-items: center; gap: 4px">
+<button class="btn-link" onClick="{{qr.pickNew}}" disabled="{{qr.cannotNew}}">未評価を選ぶ</button>
+<span style="color: #CFC7B9" aria-hidden="true">|</span>
+<button class="btn-link" onClick="{{qr.pickAll}}" disabled="{{qr.cannotAll}}">すべて選ぶ</button>
+<span style="color: #CFC7B9" aria-hidden="true">|</span>
+<button class="btn-link" onClick="{{qr.pickNone}}" disabled="{{qr.cannotRun}}">選択を解除</button>
+</div>
+</div>
+<div role="group" aria-labelledby="qr-pipes" style="max-height: 320px; overflow-y: auto; border: 1px solid #DDD6CA; border-radius: 8px; padding: 4px">
+<sc-for list="{{qr.pipes}}" as="o" hint-placeholder-count="15">
+<label style="{{o.rowStyle}}">
+<input type="checkbox" checked="{{o.on}}" disabled="{{o.disabled}}" onChange="{{o.toggle}}" style="width: 18px; height: 18px; margin: 0; flex: none">
+<span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><span class="mono" style="color: #5E554A">{{o.no}}</span> {{o.name}}</span>
+<span class="{{o.stCls}}" title="{{o.stTip}}">{{o.st}}</span>
+</label>
+</sc-for>
+</div>
+</div>
 <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #5E554A">{{qr.note}}</p>
 <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px">
 <button class="btn" onClick="{{qr.cancel}}">キャンセル</button>
-<button class="btn" onClick="{{qr.runAll}}" disabled="{{qr.cannotAll}}">{{qr.allLabel}}</button>
-<button class="btn btn-primary" onClick="{{qr.runOne}}" disabled="{{qr.cannotOne}}">選んだパイプラインで実行</button>
+<button class="btn btn-primary" onClick="{{qr.run}}" disabled="{{qr.cannotRun}}">{{qr.runLabel}}</button>
 </div>
 </div>
 </div>
@@ -1749,7 +1768,7 @@ class Component extends DCLogic {
         cannotDel: rc > 0 || busyEval, delTip: rc > 0 ? '評価に使った評価セットは削除できません（BR-31）' : busyEval ? '評価の実行中・待ちのあいだは削除できません' : '',
         askDel: function () { self.setState({ qDel: x.key }); },
         cannotRun: !fixed || n > 0, runTip: !fixed ? '下書きでは評価できません。［確定する］で確定してください' : n > 0 ? '要確認の質問があるため評価できません。［編集］で直してください' : '選んだパイプラインか、すべてのパイプラインを、この評価セットで評価します',
-        runLabel: x.name + ' 版 ' + x.ver + ' で評価を実行', askRun: function () { self.setState({ qRun: { key: x.key, pipe: '' } }); } };
+        runLabel: x.name + ' 版 ' + x.ver + ' で評価を実行', askRun: function () { self.setState({ qRun: { key: x.key, sel: null } }); } };
     });
     var open = s.qsets.filter(function (x) { return x.key === s.qsOpen; })[0], qd = { cats: [], qrows: [] };
     if (open) {
@@ -1815,16 +1834,30 @@ class Component extends DCLogic {
     }
     var qrun = s.qRun, qrSet = qrun ? s.qsets.filter(function (x) { return x.key === qrun.key; })[0] : null, qr = { pipes: [] };
     if (qrSet) {
-      var ready = METHODS.filter(function (m) { return self.readyOf(m) === 'ok'; });
-      var pipe = qrun.pipe || (ready[0] ? ready[0].id : ''), qn = qrSet.qs.length;
+      // 評価するパイプラインを選ぶ（B-067）。この評価セット・今の文書の組で最後に評価した実行を出す。開いたときは、準備のできた未評価のものを選んでおく
+      var qn = qrSet.qs.length, lastOf = function (id) { var r = null; s.runs.forEach(function (x) { if (x.m === id && x.qs === qrSet.key) r = x; }); return r; };
+      var rows = METHODS.map(function (m) { var r = lastOf(m.id); return { m: m, ok: self.readyOf(m) === 'ok', r: r, cur: !!r && r.dg === s.docVer }; });
+      var readyIds = rows.filter(function (x) { return x.ok; }).map(function (x) { return x.m.id; });
+      var newIds = rows.filter(function (x) { return x.ok && !x.cur; }).map(function (x) { return x.m.id; });
+      var sel = (qrun.sel || newIds).filter(function (id) { return readyIds.indexOf(id) >= 0; });
+      var setSel = function (v) { self.setState({ qRun: { key: qrun.key, sel: v } }); };
+      var reN = rows.filter(function (x) { return x.cur && sel.indexOf(x.m.id) >= 0; }).length;
       qr = { lead: '評価セット「' + qrSet.name + '」版 ' + qrSet.ver + '（' + qn + ' 問）で評価します。1 つのパイプラインの評価で LLM を約 ' + qn * 3 + ' 回呼び出します（費用がかかります）。',
-        pipe: pipe, onPipe: function (ev) { self.setState({ qRun: { key: qrun.key, pipe: ev.target.value } }); },
-        pipes: METHODS.map(function (m) { var ok = self.readyOf(m) === 'ok'; return { v: m.id, label: m.no + ' ' + m.name + (ok ? '' : '（準備ができていません）'), disabled: !ok }; }),
-        note: '［すべてのパイプラインで実行］は、評価できる ' + ready.length + ' 件（既定と独自。コレクションが準備できていないものは除く）を処理のタブに 1 件ずつ積み、順に実行します。LLM の呼び出しは合計で約 ' + ready.length * qn * 3 + ' 回です。',
-        allLabel: 'すべてのパイプラインで実行（' + ready.length + ' 件）', cannotAll: !ready.length, cannotOne: !pipe,
+        selCount: sel.length,
+        pipes: rows.map(function (x) { var on = sel.indexOf(x.m.id) >= 0;
+          var st = !x.ok ? '準備ができていません' : x.cur ? '評価済み ' + x.r.at + '・' + pct(self.runAcc(x.r)) : x.r ? '文書が変わった後は未評価' : '未評価';
+          return { no: x.m.no, name: x.m.name, on: on, disabled: !x.ok, st: st,
+            stCls: !x.ok ? 'badge b-mute' : x.cur ? 'badge b-ok' : 'badge b-warn',
+            stTip: !x.ok ? 'コレクションが準備できていないため、評価できません' : x.cur ? '選ぶと再評価します。前の評価の記録は残ります' : x.r ? '前の評価（' + x.r.at + '）の後に文書が変わりました' : 'この評価セットでまだ評価していません',
+            rowStyle: 'display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px; border-radius: 6px; font-size: 13px; cursor: ' + (x.ok ? 'pointer' : 'not-allowed') + '; color: ' + (x.ok ? '#2B2620' : '#8A8174') + '; background: ' + (on ? '#E3ECEA' : 'transparent'),
+            toggle: function () { setSel(on ? sel.filter(function (id) { return id !== x.m.id; }) : sel.concat([x.m.id])); } }; }),
+        note: sel.length ? '選んだ ' + sel.length + ' 件を処理のタブに 1 件ずつ積み、順に実行します。LLM の呼び出しは合計で約 ' + sel.length * qn * 3 + ' 回です。' + (reN ? 'うち ' + reN + ' 件は評価済みで、再評価になります（前の評価の記録は残ります）。' : '') : '評価するパイプラインを 1 つ以上選んでください。準備ができていないもの（コレクションが未作成など）は選べません。',
+        runLabel: '選んだ ' + sel.length + ' 件を評価', cannotRun: !sel.length, cannotAll: sel.length === readyIds.length, cannotNew: !newIds.length,
+        pickAll: function () { setSel(readyIds.slice()); }, pickNew: function () { setSel(newIds.slice()); }, pickNone: function () { setSel([]); },
         cancel: function () { self.setState({ qRun: null }); },
-        runOne: function () { self.setState({ qRun: null, qsSel: qrun.key }); self.doEval(pipe, qrun.key); },
-        runAll: function () { var base = self.state.jobs; self.setState({ qRun: null, qsSel: qrun.key }); ready.forEach(function (m) { base = self.doEval(m.id, qrun.key, base); }); self.setState({ status: '「' + qrSet.name + '」版 ' + qrSet.ver + ' で ' + ready.length + ' 件のパイプラインの評価を受け付けました。処理のタブで、1 件ずつ順に実行します。' }); } };
+        run: function () { var base = self.state.jobs, ids = METHODS.map(function (m) { return m.id; }).filter(function (id) { return sel.indexOf(id) >= 0; });
+          self.setState({ qRun: null, qsSel: qrun.key }); ids.forEach(function (id) { base = self.doEval(id, qrun.key, base); });
+          if (ids.length > 1) self.setState({ status: '「' + qrSet.name + '」版 ' + qrSet.ver + ' で ' + ids.length + ' 件のパイプラインの評価を受け付けました。処理のタブで、1 件ずつ順に実行します。' }); } };
     }
     var fixedSets = s.qsets.filter(function (x) { return x.st === '確定'; }), sel = self.selSet(), selBad = self.badQs(sel);
     // パイプラインの評価（SC-03）のセレクトは、1 つ以上のパイプラインを評価した評価セットだけ

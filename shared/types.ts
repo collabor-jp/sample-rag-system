@@ -212,8 +212,8 @@ export interface StoreContentView {
 // ===== 画面から送る型（〇〇Input） =====
 export interface AskInput { question: string; collectionId?: string }
 export interface EvaluationInput { collectionId?: string; questionSetId?: number }
-/** 評価セットの行の［評価を実行］（FR-101）。pipelineId か all のどちらか */
-export interface SetEvaluationInput { pipelineId?: string; all?: boolean }
+/** 評価セットの行の［評価を実行］（FR-101）。選んだパイプライン（1 つ以上） */
+export interface SetEvaluationInput { pipelineIds: string[] }
 export interface QuestionInput { questionId: string; category: QuestionCategory; question: string; points: string[]; evidence: Evidence[]; note: string }
 /** docIds を渡したときは［詳しく設定する］（文書と counts を自分で選ぶ）。渡さないときは total（24／48）を 12 の種類に等分し、文書は自動で選ぶ */
 export interface GenerateInput { name: string; total?: 24 | 48; docIds?: string[]; counts?: Partial<Record<QuestionCategory, number>> }
@@ -224,5 +224,12 @@ export interface CollectionInput { load: LoadMode; split: 'para' | 'heading'; si
 // ===== 共通（処理の受付・エラーの本文 ApiErrorBody など） =====
 export interface JobAccepted { jobId: number; collectionId?: string }
 export interface EvaluationsAccepted { jobIds: number[] }
+/** 評価を実行のダイアログの 1 行（FR-101・B-067）。評価できるか（reason が null）と、その評価セットでの評価の状態はバックエンドが決める */
+export interface SetEvaluationTargetView extends PipelineKey {
+  no: string; name: string; reason: string | null;
+  state: '評価済み' | '文書が変わった後は未評価' | '未評価';
+  /** 最新の実行の日時（「YYYY-MM-DD HH:MM」）と正答率。未評価なら null */
+  lastRunAt: string | null; accuracy: number | null;
+}
 export interface ApiErrorBody { error: string; details?: string[] }
 export interface LlmModelInput { llmModel: LlmModel }

@@ -48,7 +48,8 @@ routes.get('/question-sets/:id/export', (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`);
   res.type('text/csv; charset=utf-8').send(csv);
 });
-routes.post('/question-sets/:id/evaluations', async (req, res) => { res.status(202).json(await S.startSetEvaluation(param(req, 'id'), { pipelineId: body(req).pipelineId, all: body(req).all })); });
+routes.post('/question-sets/:id/evaluations', async (req, res) => { res.status(202).json(await S.startSetEvaluation(param(req, 'id'), body(req).pipelineIds)); });
+routes.get('/question-sets/:id/evaluation-targets', (req, res) => { res.json(S.setEvaluationTargets(param(req, 'id'))); });
 routes.delete('/question-sets/:id', (req, res) => { Q.deleteSet(param(req, 'id')); res.status(204).end(); });
 routes.post('/question-sets/:id/versions', async (req, res) => { res.status(201).json(await Q.newVersion(param(req, 'id'))); });
 routes.post('/question-sets/:id/confirm', async (req, res) => { res.json(await Q.confirmSet(param(req, 'id'))); });

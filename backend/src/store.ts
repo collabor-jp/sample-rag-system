@@ -4,7 +4,7 @@ import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
   CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
   EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, NeededCollectionView, NodeKind,
-  PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, SettingsView, StatusView, StoreContentView,
+  PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, SetEvaluationTargetView, SettingsView, StatusView, StoreContentView,
   SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow,
 } from '../../shared/types.js';
 import { checkConnection, getLlmModel, LLM_MODELS, resetClients } from './ai.js';
@@ -431,16 +431,36 @@ export async function ask(pipelineId: string, input: Partial<AskInput>): Promise
 
 // ===== 評価 =====
 /** 評価セットの行の［評価を実行］（FR-101）。all は、準備のできた既定と独自のパイプラインを、既定のコレクションで 1 件ずつ受け付ける（BR-04） */
-export async function startSetEvaluation(questionSetId: string, input: { pipelineId?: unknown; all?: unknown }): Promise<EvaluationsAccepted> {
-  const set = await setForEvaluation(questionSetId);
-  if (input.all === true) {
-    if (!ingestedDocs().length) throw notReady(MSG.E05);
-    const targets = [...PIPELINES, ...D.listCustomPipelines().map(customDef)].filter((p) => !readinessOf(p).reason);
-    if (!targets.length) throw ruleViolation(MSG.E68);
-    return { jobIds: targets.map((p) => enqueue('評価', p.id, p.id, cidOf(p) || null, D.countQuestions(set.questionSetId), `POST /api/question-sets/${set.questionSetId}/evaluations`, null, { questionSetId: set.questionSetId }).jobId) };
+/** 評価を実行のダイアログで選べるパイプライン（既定・独自の順）。評価できるかと、この評価セットでの評価の状態を返す（FR-101・B-067） */
+export function setEvaluationTargets(questionSetId: string): SetEvaluationTargetView[] {
+  const set = pickSet(questionSetId);
+  if (!set) throw notFound();
+  const digest = corpusDigest();
+  return allPipelineDefs().map((p): SetEvaluationTargetView => {
+    const cid = cidOf(p);
+    const runs = D.runsOf(p.id, cid).filter((r) => r.questionSetId === set.questionSetId);
+    const cur = runs.find((r) => r.corpusDigest === digest);
+    const last = cur ?? runs[0];
+    return { pipelineId: p.id, collectionId: cid, no: p.no, name: p.name, reason: readinessOf(p).reason,
+      state: cur ? '評価済み' : last ? '文書が変わった後は未評価' : '未評価',
+      lastRunAt: last ? (last.finishedAt ?? last.startedAt).slice(0, 16) : null, accuracy: cur ? cur.accuracy : null };
+  });
+}
+
+const allPipelineDefs = (): PipelineDef[] => [...PIPELINES, ...D.listCustomPipelines().map(customDef)];
+
+/** 評価セットの行の［評価を実行］（FR-101）。選んだパイプラインを、一覧の順に 1 件ずつ受け付ける（BR-04）。1 つでも評価できなければ、どれも受け付けない */
+export async function startSetEvaluation(questionSetId: string, pipelineIds: unknown): Promise<EvaluationsAccepted> {
+  if (!Array.isArray(pipelineIds) || !pipelineIds.length || pipelineIds.some((x) => typeof x !== 'string' || !x) || new Set(pipelineIds).size !== pipelineIds.length) {
+    throw badRequest(MSG.E02, ['pipelineIds はパイプラインの ID の並び（1 つ以上・重ならない）']);
   }
-  if (typeof input.pipelineId !== 'string' || !input.pipelineId) throw badRequest(MSG.E02, ['pipelineId はパイプラインの ID、または all は true']);
-  return { jobIds: [(await startEvaluation(input.pipelineId, { questionSetId: set.questionSetId })).jobId] };
+  const set = await setForEvaluation(questionSetId);
+  const ids = pipelineIds as string[];
+  const defs = allPipelineDefs();
+  for (const id of ids) if (!defs.some((p) => p.id === id)) throw notFound();
+  const targets = defs.filter((p) => ids.includes(p.id));
+  for (const p of targets) ensureRunnable(p);
+  return { jobIds: targets.map((p) => enqueue('評価', p.id, p.id, cidOf(p) || null, D.countQuestions(set.questionSetId), `POST /api/question-sets/${set.questionSetId}/evaluations`, null, { questionSetId: set.questionSetId }).jobId) };
 }
 
 export async function startEvaluation(pipelineId: string, input: { collectionId?: string; questionSetId?: unknown }): Promise<JobAccepted> {
@@ -637,7 +657,7 @@ function countOf(c: CollectionRecord): number {
 }
 
 export function collectionsView(): CollectionListView {
-  const all = [...PIPELINES, ...D.listCustomPipelines().map(customDef)];
+  const all = allPipelineDefs();
   const used = (id: string) => all.filter((p) => neededFor(p).includes(id) && p.id !== 'router');
   const collections: CollectionView[] = orderedCollections().map((c) => {
     const ready = collReady(c);

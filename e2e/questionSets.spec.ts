@@ -237,10 +237,13 @@ test.describe('評価セット', () => {
 
 test.describe('評価セットの画面', () => {
   const tab = (page: Page, k: string) => page.getByTestId(`tab-${k}`).click();
-  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ／AC-109・AC-110 評価セットの行から評価を実行し、評価した評価セットだけを比べる', async ({ browser }) => {
+  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ／AC-109・AC-110・AC-116 評価セットの行から評価を実行し、評価した評価セットだけを比べる', async ({ browser }) => {
     const s = await new Stack('qs-ui', 11, true).start();
     try {
       await prepare(s);
+      // AC-116 で評価できるパイプラインを 2 つ以上にする（flat_500 と flat_200）
+      expect((await s.api.post('/api/collections/flat_200/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
       fs.copyFileSync(path.join(s.dir, 'eval', 'corpus_golden_set.csv'), path.join(s.dir, 'browse', '追加.csv'));
       const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
       await page.goto('/');
@@ -264,7 +267,7 @@ test.describe('評価セットの画面', () => {
       // AC-109 下書きの行の［評価を実行］は押せず、API でも断られる
       await expect(row.getByTestId('qs-run')).toBeDisabled();
       const draftId = (await byLabel(s, '下期 版 1'))!.questionSetId;
-      expect((await s.api.post(`/api/question-sets/${draftId}/evaluations`, { data: { all: true } })).status()).toBe(422);
+      expect((await s.api.post(`/api/question-sets/${draftId}/evaluations`, { data: { pipelineIds: ['flat_500'] } })).status()).toBe(422);
       await row.getByTestId('qs-open').click();
       await expect(page.getByTestId('qs-detail')).toBeVisible();
       await expect(page.getByTestId('qs-docs')).toContainText('自動で選んだ文書');
@@ -302,30 +305,67 @@ test.describe('評価セットの画面', () => {
       // 評価セットの行の［評価を実行］で、選んだパイプラインを評価する
       const sid = (await byLabel(s, '下期 版 1'))!.questionSetId;
       expect((await s.api.post(`/api/question-sets/${sid}/evaluations`, { data: {} })).status()).toBe(400);
-      await page.locator('[data-testid="qs-row"][data-label="下期 版 1"]').getByTestId('qs-run').click();
+      expect((await s.api.post(`/api/question-sets/${sid}/evaluations`, { data: { pipelineIds: [] } })).status()).toBe(400);
+      expect((await s.api.post(`/api/question-sets/${sid}/evaluations`, { data: { pipelineIds: ['flat_500', 'flat_500'] } })).status()).toBe(400);
+      expect((await s.api.post(`/api/question-sets/${sid}/evaluations`, { data: { pipelineIds: ['flat_500', 'no_such'] } })).status()).toBe(404);
+      const qsRow = page.locator('[data-testid="qs-row"][data-label="下期 版 1"]');
+      const runRow = (id: string) => page.locator(`[data-testid="qs-run-row"][data-pipeline="${id}"]`);
+      await qsRow.getByTestId('qs-run').click();
       await expect(page.getByTestId('qs-run-dialog')).toContainText('評価セット「下期」版 1（24 問）で評価します');
-      await page.getByTestId('qs-run-pipeline').selectOption('flat_500');
-      await page.getByTestId('qs-run-one').click();
+      // まだ評価していないので、評価できるものはすべて「未評価」で選ばれている
+      await expect(runRow('flat_500').getByTestId('qs-run-state')).toHaveText('未評価');
+      await expect(runRow('flat_500').locator('input')).toBeChecked();
+      await page.getByTestId('qs-run-pick-none').click();
+      await expect(page.getByTestId('qs-run-submit')).toBeDisabled();
+      await runRow('flat_500').locator('input').check();
+      await expect(page.getByTestId('qs-run-submit')).toHaveText('選んだ 1 件を評価');
+      await page.getByTestId('qs-run-submit').click();
       await expect(page.getByTestId('footer-message')).toContainText('処理を受け付けました');
       await waitIdle(s.api);
       await expect(cmpQs.locator('option:not([disabled])')).toHaveText(['下期（版 1・24 問）']);
       await expect(cmpQs).toHaveValue(String(sid));
       await expect(page.locator('[data-testid="compare-all-row"][data-key="flat_500:flat_500"]')).toBeVisible();
-      // AC-109 ［すべてのパイプラインで実行］は、評価できるパイプラインの数だけ処理を受け付け、すべて完了する
+      // AC-116 評価した後に開くと、その行は「評価済み」で選ばれておらず、ほかの評価できる行は「未評価」で選ばれている
+      await qsRow.getByTestId('qs-run').click();
+      await expect(runRow('flat_500').getByTestId('qs-run-state')).toHaveText(/^評価済み \d{4}-\d{2}-\d{2} \d{2}:\d{2}・\d+\.\d%$/);
+      await expect(runRow('flat_500').locator('input')).not.toBeChecked();
+      const enabled = page.locator('[data-testid="qs-run-row"]:has(input:not([disabled]))');
+      await expect(runRow('flat_200').locator('input')).toBeEnabled();
+      const readyN = await enabled.count();
+      expect(readyN).toBeGreaterThan(1);
+      await expect(page.getByTestId('qs-run-count')).toHaveText(`評価するパイプライン（${readyN - 1} 件を選択中）`);
+      const other = (await enabled.evaluateAll((els) => els.map((e) => e.getAttribute('data-pipeline')))).find((id) => id !== 'flat_500')!;
+      await expect(runRow(other).getByTestId('qs-run-state')).toHaveText('未評価');
+      await expect(runRow(other).locator('input')).toBeChecked();
+      // 評価済みの行と未評価の行を 1 つずつ選ぶと、2 件だけ受け付けられ、どちらも完了する（再評価でも前の記録は残る）
+      await page.getByTestId('qs-run-pick-none').click();
+      await runRow('flat_500').locator('input').check();
+      await runRow(other).locator('input').check();
+      await expect(page.getByTestId('qs-run-dialog')).toContainText('うち 1 件は評価済みで、再評価になります');
+      await page.getByTestId('qs-run-submit').click();
+      await expect(page.getByTestId('footer-message')).toContainText('「下期 版 1」で 2 件のパイプラインの評価を受け付けました');
+      await waitIdle(s.api);
+      const allJobs = async () => (await (await s.api.get(`/api/jobs?kind=${encodeURIComponent('評価')}`)).json()) as JobView[];
+      expect((await allJobs()).filter((j) => j.questionSetId === sid).map((j) => j.status)).toEqual(Array(3).fill('完了'));
+      expect((await byLabel(s, '下期 版 1'))!.runCount).toBe(3);
+      // AC-109 ［すべて選ぶ］→［選んだ n 件を評価］は、評価できるパイプラインの数だけ処理を受け付け、すべて完了する
       const goldenRow = page.locator('[data-testid="qs-row"][data-label="corpus_golden_set 版 1"]');
       await goldenRow.getByTestId('qs-run').click();
-      const allBtn = page.getByTestId('qs-run-all');
-      // パイプラインの一覧を読み終えるまでは「（0 件）」で押せない
-      await expect(allBtn).toBeEnabled();
-      const ready = Number(/（(\d+) 件）/.exec(await allBtn.innerText())![1]);
-      expect(ready).toBeGreaterThan(0);
+      // パイプラインの一覧を読み終えてから選ぶ
+      await expect(enabled).toHaveCount(readyN);
+      // まだ評価していないので、開いたときにすべて選ばれていて［すべて選ぶ］は押せない。解除してから選び直す
+      await expect(page.getByTestId('qs-run-pick-all')).toBeDisabled();
+      await page.getByTestId('qs-run-pick-none').click();
+      await page.getByTestId('qs-run-pick-all').click();
+      const submit = page.getByTestId('qs-run-submit');
+      await expect(submit).toHaveText(`選んだ ${readyN} 件を評価`);
+      const ready = readyN;
       const before = (await byLabel(s, 'corpus_golden_set 版 1'))!.runCount;
-      await allBtn.click();
+      await submit.click();
       await expect(page.getByTestId('footer-message')).toContainText(`「corpus_golden_set 版 1」で ${ready} 件のパイプラインの評価を受け付けました`);
       await waitIdle(s.api);
-      const jobs = (await (await s.api.get(`/api/jobs?kind=${encodeURIComponent('評価')}`)).json()) as JobView[];
       const goldenId = (await byLabel(s, 'corpus_golden_set 版 1'))!.questionSetId;
-      expect(jobs.filter((j) => j.questionSetId === goldenId).map((j) => j.status)).toEqual(Array(ready).fill('完了'));
+      expect((await allJobs()).filter((j) => j.questionSetId === goldenId).map((j) => j.status)).toEqual(Array(ready).fill('完了'));
       expect((await byLabel(s, 'corpus_golden_set 版 1'))!.runCount).toBe(before + ready);
       await expect(cmpQs.locator('option:not([disabled])')).toHaveText(['corpus_golden_set（版 1・48 問）', '下期（版 1・24 問）']);
       await cmpQs.selectOption({ label: '下期（版 1・24 問）' });

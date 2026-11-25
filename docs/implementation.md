@@ -177,7 +177,7 @@ equipment_inventory_rag/
 | テストのファイル | 確かめる受け入れ条件 |
 |---|---|
 | `e2e/api.spec.ts` | AC-02・AC-113・AC-03・AC-04・AC-05・AC-06・AC-07・AC-08・AC-10・AC-12・AC-14・AC-15・AC-16・AC-17・AC-18・AC-19・AC-20・AC-21・AC-23・AC-24・AC-25・AC-27・AC-38・AC-39・AC-40・AC-41・AC-42・AC-43・AC-44・AC-45・AC-46・AC-47・AC-48・AC-49・AC-50・AC-53・AC-56・AC-63・AC-64・AC-65・AC-66・AC-72・AC-73・AC-74・AC-75・AC-77・AC-84・AC-85・AC-87・AC-89・AC-90・AC-92・AC-93・AC-94・AC-95・AC-96・AC-97・AC-99・AC-111・AC-112 |
-| `e2e/questionSets.spec.ts` | AC-100・AC-101・AC-102・AC-103・AC-104・AC-105・AC-106・AC-108・AC-109・AC-110（評価セット。別の組のデータ〔Stack〕で、API と画面を確かめる。B-057・B-060・B-061） |
+| `e2e/questionSets.spec.ts` | AC-100・AC-101・AC-102・AC-103・AC-104・AC-105・AC-106・AC-108・AC-109・AC-110・AC-116（評価セット。別の組のデータ〔Stack〕で、API と画面を確かめる。B-057・B-060・B-061・B-067） |
 | `e2e/ui.spec.ts` | AC-22・AC-107・AC-91・AC-98・AC-26・AC-28・AC-29・AC-30・AC-32・AC-33・AC-34・AC-35・AC-36・AC-37・AC-51・AC-52・AC-54・AC-55・AC-57・AC-58・AC-114・AC-115・AC-59・AC-60・AC-61・AC-62・AC-68・AC-71・AC-76・AC-11・AC-13・AC-78・AC-79・AC-80・AC-81・AC-82・AC-83・AC-86・AC-88（独自のパイプラインは、1 つもない状態から上から順に作るので、画面のテストにまとめる） |
 | `e2e/llm.spec.ts`（`LLM_E2E=1` のときだけ） | AC-01・AC-09・AC-69 |
 | `tsc --noEmit` / `npm run build` | AC-67 |
