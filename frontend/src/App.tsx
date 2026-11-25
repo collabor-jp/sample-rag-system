@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConnectionCheckResult, ConnectionTarget, EvaluationView, JobView, StatusView } from '../../shared/types';
 import { api, errorMessage, qs } from './api';
-import { Footer, Header, type Message, type Tab } from './components/Header';
+import { Footer, Header, TABS, type Message, type Tab } from './components/Header';
 import type { Ctx, Nav } from './ctx';
 import { DataScreen } from './screens/DataScreen';
 import { PipelineScreen } from './screens/PipelineScreen';
@@ -10,6 +10,16 @@ import { JobsScreen } from './screens/JobsScreen';
 import { StoreScreen } from './screens/StoreScreen';
 import { CollectionScreen } from './screens/CollectionScreen';
 import { SettingsScreen, type ConnInfo } from './screens/SettingsScreen';
+
+/** 開いているタブはブラウザーのタブごとに覚え、読み込み直しても同じタブを開く（URL は変えない） */
+const TAB_KEY = 'tab';
+function savedTab(): Tab {
+  try {
+    const t = sessionStorage.getItem(TAB_KEY);
+    if (TABS.some(([k]) => k === t)) return t as Tab;
+  } catch { /* 読めないときは既定のタブ */ }
+  return 'data';
+}
 
 const INITIAL_NAV: Nav = { detail: null, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null, questionSetId: null, questionSetOpen: null };
 
@@ -33,7 +43,7 @@ async function doneMessage(j: JobView): Promise<Message> {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('data');
+  const [tab, setTab] = useState<Tab>(savedTab);
   const [nav, setNavState] = useState<Nav>(INITIAL_NAV);
   const [status, setStatus] = useState<StatusView | null>(null);
   const [message, setMessage] = useState<Message>(null);
@@ -90,6 +100,8 @@ export default function App() {
   // 処理が終わった直後にも 1 回取り直す
   const wasBusy = useRef(false);
   useEffect(() => { if (wasBusy.current && !busy) setTick((t) => t + 1); wasBusy.current = busy; }, [busy]);
+
+  useEffect(() => { try { sessionStorage.setItem(TAB_KEY, tab); } catch { /* 覚えられなくても動く */ } }, [tab]);
 
   const setNav = useCallback((patch: Partial<Nav>) => setNavState((n) => ({ ...n, ...patch })), []);
   const goto = useCallback((t: Tab, patch?: Partial<Nav>) => { if (patch) setNav(patch); setTab(t); }, [setNav]);

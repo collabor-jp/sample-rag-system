@@ -39,6 +39,14 @@ test.beforeAll(async ({ playwright }) => {
 });
 test.afterAll(async () => { await api.dispose(); });
 
+test('ページを読み込み直しても、開いていたタブのまま', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'coll');
+  await page.reload();
+  await expect(page.getByTestId('tab-coll')).toHaveClass(/tab-on/);
+  await expect(page.getByTestId('tab-data')).not.toHaveClass(/tab-on/);
+});
+
 test('AC-22 読み込み元「corpus」の 30 文書が一覧に出て、件数のピルの合計が「文書」と一致する', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('tab-data')).toHaveClass(/tab-on/);
