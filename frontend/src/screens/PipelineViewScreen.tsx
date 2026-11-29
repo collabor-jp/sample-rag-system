@@ -53,7 +53,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
   const openCompare = () => {
     if (!ev) return;
     const keys = [ev.baseKey ? `${ev.baseKey.pipelineId}:${ev.baseKey.collectionId}` : null, ev.questions.length ? `${ev.pipelineId}:${ev.collectionId}` : null].filter((x): x is string => !!x);
-    ctx.goto('compare', { compareKeys: keys, questionSetOpen: null });
+    ctx.goto('compare', { compareKeys: keys, compareQuestionSetId: ev.questionSet?.questionSetId ?? null, questionSetOpen: null });
   };
 
   return (
@@ -62,7 +62,7 @@ function EvalPane({ ctx, dm, onChanged }: { ctx: Ctx; dm: PipelineDetailView; on
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label className="lbl" htmlFor="ev-qs">評価セット（質問と想定回答）</label>
           <select id="ev-qs" className="field" style={{ minHeight: 44, minWidth: 280 }} value={sel?.questionSetId ?? ''} data-testid="ev-qs"
-            onChange={(e) => ctx.setNav({ questionSetId: Number(e.target.value), compareKeys: null })}>
+            onChange={(e) => ctx.setNav({ questionSetId: Number(e.target.value) })}>
             {(sets?.options ?? []).map((o) => <option key={o.questionSetId} value={o.questionSetId}>{o.optionLabel}</option>)}
           </select>
         </div>

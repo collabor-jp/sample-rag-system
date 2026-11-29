@@ -138,7 +138,7 @@ function RunDialog({ ctx, set, onClose, onDone }: { ctx: Ctx; set: QuestionSetRo
     try {
       const r = await api.post<EvaluationsAccepted>(`/api/question-sets/${set.questionSetId}/evaluations`, body);
       ctx.ok(r.jobIds.length > 1 ? `「${set.label}」で ${r.jobIds.length} 件のパイプラインの評価を受け付けました。処理のタブで、1 件ずつ順に実行します。` : '処理を受け付けました（処理のタブで進み具合とログを確かめられます）。');
-      ctx.setNav({ questionSetId: set.questionSetId, compareKeys: null });
+      ctx.setNav({ questionSetId: set.questionSetId, compareQuestionSetId: set.questionSetId, compareKeys: null });
       ctx.refreshStatus(); onDone();
     } catch (e) { ctx.err(e); } finally { setBusy(false); }
   };

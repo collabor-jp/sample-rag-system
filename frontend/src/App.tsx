@@ -22,7 +22,7 @@ function savedTab(): Tab {
   return 'data';
 }
 
-const INITIAL_NAV: Nav = { detail: null, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null, questionSetId: null, questionSetOpen: null };
+const INITIAL_NAV: Nav = { detail: null, view: null, jobKind: '', jobPipeline: '', store: null, compareKeys: null, questionSetId: null, compareQuestionSetId: null, questionSetOpen: null };
 
 /** 処理が完了・失敗したときのフッターの文（MSG-11・22・31・32、失敗は処理のエラー） */
 async function doneMessage(j: JobView): Promise<Message> {

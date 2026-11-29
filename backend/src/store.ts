@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
-  CollectionView, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
+  CollectionView, CompareDetail, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
   EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, NeededCollectionView, NodeKind,
-  PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionResultView, Readiness, SetEvaluationTargetView, SettingsView, StatusView, StoreContentView,
+  PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionRecord, QuestionResultView, Readiness, SetEvaluationTargetView, SettingsView, StatusView, StoreContentView,
   SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow,
 } from '../../shared/types.js';
 import { checkConnection, getLlmModel, LLM_MODELS, resetClients } from './ai.js';
@@ -578,7 +578,12 @@ export function comparisonView(keysRaw: unknown, questionSetId?: unknown): Compa
     if (!r) throw notFound();
     return r;
   });
-  const stats = runs.map((r) => categoryStats(D.resultsOf(r.runId)));
+  const results = runs.map((r) => D.resultsOf(r.runId));
+  const stats = results.map(categoryStats);
+  // 指標の行を開いたときの質問（FR-102）。根拠の取得率・順位は、正解の根拠がない K 未記載を除く
+  const qs = set ? D.questionsOf(set.questionSetId) : [];
+  const idsOf = (f: (q: QuestionRecord) => boolean) => qs.filter(f).map((q) => q.questionId);
+  const withEvidence = idsOf((q) => q.category !== 'K 未記載');
   const best = (vals: number[], higher: boolean) => {
     if (vals.length < 2 || vals.every((v) => v === vals[0])) return null;
     return higher ? Math.max(...vals) : Math.min(...vals);
@@ -586,17 +591,18 @@ export function comparisonView(keysRaw: unknown, questionSetId?: unknown): Compa
   const table: CompareTableRow[] = CATEGORIES.map((c, ) => {
     const vals = stats.map((s) => s.get(c)?.acc ?? 0);
     const b = best(vals, true);
-    return { label: c, isTotal: false, cells: stats.map((s, i) => ({ value: `${vals[i]}% / ${s.get(c)?.rec ?? '—'}${s.get(c)?.rec === null ? '' : '%'}`, best: b !== null && vals[i] === b })) };
+    return { label: c, isTotal: false, cells: stats.map((s, i) => ({ value: `${vals[i]}% / ${s.get(c)?.rec ?? '—'}${s.get(c)?.rec === null ? '' : '%'}`, best: b !== null && vals[i] === b })),
+      detail: 'correct', questionIds: idsOf((q) => q.category === c) };
   });
-  const add = (label: string, get: (r: EvalRunRecord) => number, fmt: (x: number) => string, higher: boolean) => {
+  const add = (label: string, get: (r: EvalRunRecord) => number, fmt: (x: number) => string, higher: boolean, detail: CompareDetail | null = null, questionIds: string[] = []) => {
     const vals = runs.map(get);
     const b = best(vals, higher);
-    table.push({ label, isTotal: true, cells: vals.map((v) => ({ value: fmt(v), best: b !== null && v === b })) });
+    table.push({ label, isTotal: true, cells: vals.map((v) => ({ value: fmt(v), best: b !== null && v === b })), detail, questionIds });
   };
-  add('全体（正答率）', (r) => r.accuracy ?? 0, (x) => `${x.toFixed(1)}%`, true);
-  add('基礎の問（正答率）', (r) => r.basicAccuracy ?? 0, (x) => `${x.toFixed(1)}%`, true);
-  add('根拠の取得率', (r) => r.recall ?? 0, (x) => `${x.toFixed(1)}%`, true);
-  add('根拠の順位（MRR）', (r) => r.mrr ?? 0, (x) => x.toFixed(2), true);
+  add('全体（正答率）', (r) => r.accuracy ?? 0, (x) => `${x.toFixed(1)}%`, true, 'correct', idsOf(() => true));
+  add('基礎の問（正答率）', (r) => r.basicAccuracy ?? 0, (x) => `${x.toFixed(1)}%`, true, 'correct', idsOf((q) => q.isBasic));
+  add('根拠の取得率', (r) => r.recall ?? 0, (x) => `${x.toFixed(1)}%`, true, 'recall', withEvidence);
+  add('根拠の順位（MRR）', (r) => r.mrr ?? 0, (x) => x.toFixed(2), true, 'rank', withEvidence);
   add('平均の応答時間', (r) => r.avgLatencySec ?? 0, (x) => `${x.toFixed(1)} 秒`, false);
   add('平均の LLM 呼び出し', (r) => r.avgLlmCalls ?? 0, (x) => `${x.toFixed(1)} 回`, false);
   add('平均のトークン数', (r) => r.avgTokens ?? 0, (x) => Math.round(x).toLocaleString('en-US'), false);
@@ -606,6 +612,18 @@ export function comparisonView(keysRaw: unknown, questionSetId?: unknown): Compa
     selected: runs.map((r, i) => ({ pipelineId: r.pipelineId, collectionId: r.collectionId, name: displayName(pipelineOf(r.pipelineId) as PipelineDef), colorIndex: i, embeddingModel: r.embeddingModel })),
     table,
     chart: CATEGORIES.map((c) => ({ category: c, values: stats.map((s) => s.get(c)?.acc ?? 0) })),
+    questions: qs.map((q) => ({
+      questionId: q.questionId, category: q.category, isBasic: q.isBasic, question: q.question, points: JSON.parse(q.pointsJson) as string[],
+      cells: results.map((rs) => {
+        const r = rs.find((x) => x.questionId === q.questionId);
+        return {
+          correct: r?.correct ?? false, answer: r?.answer ?? '',
+          recallPct: r?.recall === null || r?.recall === undefined ? null : Math.round(r.recall * 100),
+          // 根拠の順位は、順位の逆数（reciprocalRank）から戻す。0 は重なる根拠がない
+          rank: r?.reciprocalRank ? Math.round(1 / r.reciprocalRank) : null,
+        };
+      }),
+    })),
   };
 }
 

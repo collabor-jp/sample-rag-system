@@ -11,8 +11,10 @@ export interface Nav {
   store: { store: string; name: string } | null;
   /** SC-03 の比べるパイプライン（pipelineId:collectionId） */
   compareKeys: string[] | null;
-  /** SC-02・SC-03 で選んでいる評価セット（null は既定のもの） */
+  /** SC-02・SC-03「パイプラインの評価」で選んでいる評価セット（null は既定のもの） */
   questionSetId: number | null;
+  /** SC-03「パイプラインの評価を比較」で選んでいる評価セット（null は既定のもの。B-069） */
+  compareQuestionSetId: number | null;
   /** SC-03 で明細を開いている評価セット */
   questionSetOpen: number | null;
 }

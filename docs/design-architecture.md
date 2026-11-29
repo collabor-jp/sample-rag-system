@@ -155,7 +155,7 @@ sequenceDiagram
 
 ## 3.4. パイプラインの定義
 
-`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1236〜1276 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
+`backend/src/pipelines/index.ts` に定数として持ち、画面の表の文言もここから返す。番号・名前・ID・前提・コレクションは画面イメージのスクリプト 1263〜1303 行と Notion の記事の「9.2. 手法の追加」の表を正とする（質疑の記録 Q1）。
 
 | 番号 | ID | 名前 | 前提 | コレクション | 読み込み | 分割 | 索引 | 振り分け | 絞り込み | 候補の取得 | 採点し直し | 渡す文脈 | 主に改善する質問の種類 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -249,7 +249,7 @@ sequenceDiagram
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
 | 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果。指標と比較は選んだ評価セット・今の文書の組の実行） | `?collectionId=&questionSetId=` | 200 `EvaluationView` | 404・422 |
 | 11 | `POST /api/pipelines/:pipelineId/evaluations` | 選んだ評価セット（省くと既定のもの）で評価を受け付ける | `EvaluationInput` | 202 `JobAccepted` | 404・409・422（MSG-E59・E60） |
-| 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの「パイプラインの評価を比較」（選んだ評価セット・今の文書の組の実行だけ。BR-32） | `?keys=flat_500:flat_500,parent_child:pc_child&questionSetId=1`（keys は 1〜6 個。省くと既定の選択。評価セットは確定したもの。省くと既定のもの） | 200 `ComparisonView` | 400（MSG-E25）・404 |
+| 12 | `GET /api/comparison` | パイプラインの評価（すべて）と、選んだものの「パイプラインの評価を比較」（選んだ評価セット・今の文書の組の実行だけ。BR-32）。比較の表の行ごとに開ける対象の質問（`detail`・`questionIds`）と、質問ごとの結果（`questions`。選んだ組み合わせごとの正誤・回答・根拠の取得率・根拠の順位。FR-102）も返す。SC-03 は 2 つのカードの評価セットを別々に選ぶので、カードごとに呼ぶ（B-069） | `?keys=flat_500:flat_500,parent_child:pc_child&questionSetId=1`（keys は 1〜6 個。省くと既定の選択。評価セットは確定したもの。省くと既定のもの） | 200 `ComparisonView` | 400（MSG-E25）・404 |
 | 12a | `GET /api/question-sets` | 評価セットの一覧・件数・評価で選べるもの（FR-35。`options` は確定したものすべてで、`evaluated` が真のものだけを SC-03 のセレクトに出す。B-061） | — | 200 `QuestionSetListView` | — |
 | 12b | `POST /api/question-sets/import` | CSV を確定した評価セットとして取り込む（FR-36） | `{ "path": "/Users/…/corpus_golden_set.csv" }`（`BROWSE_ROOT` の下の .csv） | 201 `QuestionSetDetailView` | 400（MSG-E02・E56）・403・422（MSG-E61） |
 | 12c | `POST /api/question-sets/generate` | 質問の作成を受け付ける（FR-38） | `GenerateInput` | 202 `JobAccepted` | 400（MSG-E48・E65）・403・404・409（MSG-E66） |

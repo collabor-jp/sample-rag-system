@@ -55,6 +55,8 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .row-warn td{background:#FBF3E3}
 .cell-hi{background:#D4E2DF}
 .cell-mid{background:#EEF3F1}
+.cell-q{background:#F4F7F5}
+.cell-ng{background:#FBEFEA}
 .dpos{color:#4A6420;font-weight:700}
 .dneg{color:#9A3418;font-weight:700}
 .dzero{color:#6F665A}

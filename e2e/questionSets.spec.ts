@@ -237,7 +237,7 @@ test.describe('評価セット', () => {
 
 test.describe('評価セットの画面', () => {
   const tab = (page: Page, k: string) => page.getByTestId(`tab-${k}`).click();
-  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ／AC-109・AC-110・AC-116 評価セットの行から評価を実行し、評価した評価セットだけを比べる', async ({ browser }) => {
+  test('FR-35・FR-38・FR-39 パイプラインの評価のタブで質問を作り、K を確かめて確定し、根拠の前後を見る／FR-36 CSV をインポートする／FR-100 エクスポート／FR-31 評価セットを選ぶ／AC-109・AC-110・AC-116 評価セットの行から評価を実行し、評価した評価セットだけを比べる／AC-119 比較の評価セットを別に選ぶ', async ({ browser }) => {
     const s = await new Stack('qs-ui', 11, true).start();
     try {
       await prepare(s);
@@ -368,6 +368,22 @@ test.describe('評価セットの画面', () => {
       expect((await allJobs()).filter((j) => j.questionSetId === goldenId).map((j) => j.status)).toEqual(Array(ready).fill('完了'));
       expect((await byLabel(s, 'corpus_golden_set 版 1'))!.runCount).toBe(before + ready);
       await expect(cmpQs.locator('option:not([disabled])')).toHaveText(['corpus_golden_set（版 1・48 問）', '下期（版 1・24 問）']);
+      await cmpQs.selectOption({ label: '下期（版 1・24 問）' });
+      // AC-119 比較の評価セットは、パイプラインの評価のセレクトとは別に選ぶ（評価を実行した後は、どちらもその評価セットになる）
+      const cmp2Qs = page.getByTestId('cmp2-qs');
+      const choices = page.locator('[data-testid^="compare-choice-"]');
+      await expect(cmp2Qs).toHaveValue(String(goldenId));
+      await expect(cmp2Qs.locator('option:not([disabled])')).toHaveText(['corpus_golden_set（版 1・48 問）', '下期（版 1・24 問）']);
+      await expect(page.getByTestId('compare-all-row')).toHaveCount(2);
+      await expect(choices).toHaveCount(ready);
+      await cmp2Qs.selectOption({ label: '下期（版 1・24 問）' });
+      await expect(choices).toHaveCount(2);
+      await expect(page.getByTestId('compare-all-row')).toHaveCount(2);
+      await expect(cmpQs).toHaveValue(String(sid));
+      await cmpQs.selectOption({ label: 'corpus_golden_set（版 1・48 問）' });
+      await expect(page.getByTestId('compare-all-row')).toHaveCount(ready);
+      await expect(choices).toHaveCount(2);
+      await expect(cmp2Qs).toHaveValue(String(sid));
       await cmpQs.selectOption({ label: '下期（版 1・24 問）' });
       await tab(page, 'method');
       await page.getByTestId('pipeline-toggle-flat_500').click();

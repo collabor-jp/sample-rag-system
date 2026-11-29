@@ -47,6 +47,8 @@ a{color:#2F5B57}a:hover{color:#1F3F3C}
 .row-warn td{background:#FBF3E3}
 .cell-hi{background:#D4E2DF}
 .cell-mid{background:#EEF3F1}
+.cell-q{background:#F4F7F5}
+.cell-ng{background:#FBEFEA}
 .dpos{color:#4A6420;font-weight:700}
 .dneg{color:#9A3418;font-weight:700}
 .dzero{color:#6F665A}
@@ -565,7 +567,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <div class="card" style="display: flex; flex-direction: column">
 <div style="padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; border-bottom: 1px solid #E9E3D9">
 <h3 style="margin: 0; font-size: 15px">パイプラインの評価</h3>
-<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="cmp-qs">評価セット（質問と想定回答）</label><select id="cmp-qs" class="field" style="min-height: 40px; min-width: 260px" value="{{cmpQsSel}}" onChange="{{onQsSel}}" title="選べるのは、1 つ以上のパイプラインを評価した評価セットだけです。この評価セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）。下の「パイプラインの評価を比較」も、この評価セットで比べます"><sc-for list="{{cmpQsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></div>
+<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="cmp-qs">評価セット（質問と想定回答）</label><select id="cmp-qs" class="field" style="min-height: 40px; min-width: 260px" value="{{cmpQsSel}}" onChange="{{onQsSel}}" title="選べるのは、1 つ以上のパイプラインを評価した評価セットだけです。この評価セットの同じ版を、今の文書の組で評価した実行だけを並べます（BR-32）"><sc-for list="{{cmpQsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></div>
 <div style="display: flex; align-items: center; gap: 8px" title="評価の対象になる、今の登録した文書の組です。指紋は文書の組から作る値で、文書を足したり入れ直したりすると変わり、評価し直すまで表に出ません"><span class="lbl">文書の組</span><span style="font-size: 14px">{{regCount}} 件 <span class="mono" style="color: #5E554A">（指紋 {{digest}}）</span></span></div>
 <div role="tablist" aria-label="表示" style="margin-left: auto; display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{evViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
@@ -619,13 +621,14 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 
 <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center">
-<h3 style="margin: 0 auto 0 0; font-size: 15px">パイプラインの評価を比較</h3>
-<div role="tablist" aria-label="表示" style="display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
+<h3 style="margin: 0; font-size: 15px">パイプラインの評価を比較</h3>
+<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="cmp2-qs">評価セット（質問と想定回答）</label><select id="cmp2-qs" class="field" style="min-height: 40px; min-width: 260px" value="{{cmp2QsSel}}" onChange="{{onCmp2QsSel}}" title="選べるのは、1 つ以上のパイプラインを評価した評価セットだけです。この評価セットの同じ版を、今の文書の組で評価した実行どうしを比べます（BR-32）"><sc-for list="{{cmp2QsOptions}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}" disabled="{{o.disabled}}">{{o.label}}</option></sc-for></select></div>
+<div role="tablist" aria-label="表示" style="margin-left: auto; display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
 <sc-for list="{{cmpViews}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
 </div>
 </div>
 <div style="display: flex; flex-direction: column; gap: 8px">
-<span class="lbl">比べるパイプライン（最大 6 つ。{{cmpSelCount}} 件を選択中。評価セット「{{qsSelLabel}}」の結果）</span>
+<span class="lbl">比べるパイプライン（最大 6 つ。{{cmpSelCount}} 件を選択中。評価セット「{{cmp2QsLabel}}」の結果）</span>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{cmpChoices}}" as="o" hint-placeholder-count="10">
 <label class="{{o.cls}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 8px; border-radius: 999px; border: 1px solid #CFC7B9; background: #FFFDF9; font-size: 13px; cursor: pointer">
@@ -642,12 +645,25 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <thead><tr><th>指標</th><sc-for list="{{cmpCols}}" as="c" hint-placeholder-count="3"><th class="num"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{c.color}}" aria-hidden="true"></span>{{c.name}}</span><br><span class="mono" style="font-size: 11px; font-weight: 400; color: #5E554A">{{c.emb}}</span></th></sc-for></tr></thead>
 <tbody>
 <sc-for list="{{cmpTable}}" as="r" hint-placeholder-count="17">
-<tr><td style="{{r.labelStyle}}">{{r.label}}</td><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="3"><td class="{{v.cls}}" style="{{r.cellStyle}}">{{v.v}}</td></sc-for></tr>
+<tr><td style="{{r.labelStyle}}"><sc-if value="{{r.canOpen}}" hint-placeholder-val="{{ false }}"><button class="btn-link" style="padding: 0; min-height: 0; text-align: left; font: inherit; color: #2F5B57; display: inline-flex; align-items: center; gap: 6px" onClick="{{r.toggle}}" aria-expanded="{{r.expandedStr}}" aria-label="{{r.toggleLabel}}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 10 10" fill="none" style="flex: none"><path d="{{r.iconPath}}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>{{r.label}}<span style="font-size: 12px; font-weight: 400; color: #5E554A">（{{r.qCount}} 問）</span></button></sc-if><sc-if value="{{r.noOpen}}" hint-placeholder-val="{{ true }}">{{r.label}}</sc-if></td><sc-for list="{{r.cells}}" as="v" hint-placeholder-count="3"><td class="{{v.cls}}" style="{{r.cellStyle}}">{{v.v}}</td></sc-for></tr>
+<sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{r.qrows}}" as="q" hint-placeholder-count="4">
+<tr class="row-detail">
+<td class="cell-q" style="vertical-align: top; min-width: 360px; max-width: 520px; padding-left: 30px; line-height: 1.6; {{q.lineStyle}}">
+<div style="display: flex; gap: 8px; align-items: baseline"><strong class="mono" style="flex: none">{{q.id}}</strong><span style="font-size: 12px; color: #5E554A">{{q.type}}</span><sc-if value="{{q.basic}}" hint-placeholder-val="{{ false }}"><span class="badge b-mute">基礎の問</span></sc-if></div>
+<div style="font-size: 13px; color: #2B2620">{{q.q}}</div>
+<div style="font-size: 12px; color: #5E554A; margin-top: 2px"><span style="font-weight: 500">想定回答：</span>{{q.ans}}</div>
+</td>
+<sc-for list="{{q.cells}}" as="c" hint-placeholder-count="3"><td class="{{c.tdCls}}" style="vertical-align: top; {{c.tdStyle}} {{q.lineStyle}}"><span class="{{c.cls}}" title="{{c.tip}}">{{c.label}}</span><sc-if value="{{c.hasAns}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 6px; font-size: 12px; line-height: 1.6; color: #2B2620; white-space: normal">{{c.ans}}</div></sc-if></td></sc-for>
+</tr>
+</sc-for>
+</sc-if>
 </sc-for>
 </tbody>
 </table>
 </div>
-<p style="margin: 0; font-size: 12px; color: #5E554A">色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。</p>
+<sc-if value="{{cmpEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 13px; color: #5E554A">この評価セットで評価したパイプラインを、上で 1 つ以上選んでください。</p></sc-if>
+<p style="margin: 0; font-size: 12px; color: #5E554A">色付きのセルは、その行でいちばん良い値（正答率・取得率は高いほど、応答時間・呼び出し・トークン数は少ないほど良い）。質問の種類の行は正答率 / 根拠の取得率。指標の名前を押すと、その指標の質問ごとに、質問と想定回答、パイプラインごとの正誤と回答文（根拠の取得率は取得・一部 n%・取れず、MRR は正解の根拠と最初に重なった根拠の順位）を出します。応答時間・LLM 呼び出し・トークン数は正誤がないので開けません。</p>
 </sc-if>
 
 <sc-if value="{{cmpIsChart}}" hint-placeholder-val="{{ false }}">
@@ -1630,7 +1646,7 @@ class Component extends DCLogic {
       tab: 'data', dataSub: 'coll', jobKind: '', jobMethod: '', detail: '', sub: 'overview', active: '',
       question: '', qa: null, qaHide: {}, qaOpen: {}, askMode: 'all', askSel: [], onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {},
-      cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
+      cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', cmpQs: 'corpus_golden_set@1', cmpOpen: {}, pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
       conn: { emb: 'unchecked', llm: 'unchecked' }, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '', openDbRow: {}, dbMetaOpen: false,
       qsets: QSETS0(), qsSel: 'corpus_golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', qRun: null, docVer: 0
     };
@@ -2258,9 +2274,14 @@ class Component extends DCLogic {
     var evaluatedOptions = evaluated.map(function (m) { return { id: m.key, label: m.no + ' ' + m.name }; });
     var B = M(s.cmpB) || evaluated[evaluated.length - 1], cmp = { rows: [], up: [], down: [], ops: [] };
     var PAL = ['#2F6F69', '#B5562E', '#6E8B2B', '#C99400', '#8C5A7A', '#6B4A2E'];
-    var cSel = (s.cmpSel || []).filter(function (x) { return evaluated.some(function (m) { return m.key === x.key; }); });
+    // 比較のカードは、自分のセレクトで選んだ評価セット（cmpQs）の同じ版を、今の文書の組で評価した実行どうしを比べる（BR-32）
+    var c2Sets = s.qsets.filter(function (x) { return x.st === '確定' && s.runs.some(function (r) { return r.qs === x.key; }); });
+    var c2Set = c2Sets.filter(function (x) { return x.key === s.cmpQs; })[0] || null;
+    var c2Key = c2Set ? c2Set.key : '';
+    var c2Eval = evaluated.filter(function (m) { return s.runs.some(function (r) { return r.m === m.key && r.qs === c2Key && r.dg === s.docVer; }); });
+    var cSel = (s.cmpSel || []).filter(function (x) { return c2Eval.some(function (m) { return m.key === x.key; }); });
     var usedSlots = cSel.map(function (x) { return x.slot; });
-    var cmpChoices = evaluated.map(function (m) {
+    var cmpChoices = c2Eval.map(function (m) {
       var hit = cSel.filter(function (x) { return x.key === m.key; })[0];
       return { label: m.no + ' ' + m.name, on: !!hit, disabled: !hit && cSel.length >= 6, color: hit ? PAL[hit.slot] : '#CFC7B9', cls: hit ? '' : '',
         toggle: function () {
@@ -2286,9 +2307,41 @@ class Component extends DCLogic {
     addRow('基礎の問（正答率）', function (x) { return x.base; }, pct, true);
     addRow('根拠の取得率', function (x) { return Math.round(x.rec * 10) / 10; }, pct, true);
     addRow('根拠の順位（MRR）', function (x) { return x.mrr; }, function (v) { return v.toFixed(2); }, true);
+    // 質問ごとの正誤（デモの値）。正答・取得は、質問の種類ごとの数から決める（corpus_golden_set は ORDER の並び、ほかは評価セットの並び）
+    var c2Qs = c2Set ? c2Set.qs : [];
+    var qPerType = function (q) { var t = TYPE_NAMES.indexOf(q.cat); var same = c2Qs.filter(function (y) { return y.cat === q.cat; }); var i = ORDER[t] && ORDER[t].indexOf(q.id) >= 0 && c2Key === 'corpus_golden_set@1' ? ORDER[t].indexOf(q.id) : same.indexOf(q); return { t: t, i: i, n: same.length }; };
+    var qOk = function (m, q) { var p = qPerType(q); return p.i < Math.round(m.st.acc[p.t] / 4 * p.n); };
+    var qRec = function (m, q) { var p = qPerType(q), rv = m.st.rec[p.t]; return rv === null ? null : p.i < Math.round(rv / 100 * p.n); };
+    var BADGE = function (ok, yes, no) { return ok === null ? { label: '—', cls: 'badge b-mute', tip: '', hasAns: false, ans: '', tdStyle: 'text-align: right;', tdCls: 'cell-q' } : { label: ok ? yes : no, cls: ok ? 'badge b-ok' : 'badge b-err', tip: '', hasAns: false, ans: '', tdStyle: 'text-align: right;', tdCls: 'cell-q' }; };
+    // パイプラインの回答文（デモの値。正答は回答の要点をそのまま文にし、誤答は「質問ごとの結果」の採点の理由に合わせて作る）
+    var ansOf = function (m, q, ok) {
+      var pts = q.points.length ? q.points : ['（回答の要点）'], L0 = q.cat.charAt(0);
+      if (ok) return pts.join('。') + '。';
+      if (L0 === 'K') return '所属長の承認を得れば認められます。';
+      if (!m.parsed && !q.basic) return '情報がありません。';
+      if (pts.length < 2) return '情報がありません。';
+      return pts[0] + '。' + ('FHIJ'.indexOf(L0) >= 0 ? 'ほかに該当するものは見つかりませんでした。' : '');
+    };
+    var cellOf = { acc: function (m, q) { var ok = qOk(m, q); return Object.assign(BADGE(ok, '正答', '誤答'), { hasAns: true, ans: ansOf(m, q, ok), tdStyle: 'text-align: left; min-width: 220px; max-width: 320px;', tdCls: ok === false ? 'cell-q cell-ng' : 'cell-q' }); },
+      // 質問ごとの根拠の取得率（eval_results.recall）：1＝取得、0〜1 のあいだ＝一部 n%、0＝取れず（デモでは、根拠が 2 つ以上で誤答の質問を一部にする）
+      rec: function (m, q) { var r = qRec(m, q); if (r && q.ev.length > 1 && !qOk(m, q)) return Object.assign(BADGE(null), { label: '一部 50%', tip: '正解の根拠 ' + q.ev.length + ' つのうち一部を取得' }); return BADGE(r, '取得', '取れず'); },
+      mrr: function (m, q) { var r = qRec(m, q); if (r === null) return BADGE(null); if (!r) return { label: '圏外', cls: 'badge b-err', tip: '正解の根拠と重なる根拠がない', hasAns: false, ans: '', tdStyle: 'text-align: right;', tdCls: 'cell-q' }; var k = qOk(m, q) ? 1 : 3; return { label: k + ' 位', cls: k === 1 ? 'badge b-ok' : 'badge b-mute', tip: '正解の根拠のいちばん上の順位', hasAns: false, ans: '', tdStyle: 'text-align: right;', tdCls: 'cell-q' }; } };
+    var openable = function (row, key, kind, qs) {
+      var open = !!s.cmpOpen[key];
+      return Object.assign(row, { canOpen: true, noOpen: false, open: open, qCount: qs.length, expandedStr: open ? 'true' : 'false', iconPath: open ? 'M2 3.5l3 3 3-3' : 'M3.5 2l3 3-3 3',
+        toggleLabel: row.label + ' の質問ごとの結果を' + (open ? '閉じる' : '開く'),
+        toggle: function () { var o = Object.assign({}, self.state.cmpOpen); o[key] = !open; self.setState({ cmpOpen: o }); },
+        qrows: open ? qs.map(function (q, i) { return { id: q.id, type: q.cat, basic: q.basic, q: q.q, ans: q.points.join('／') || '（要点なし）', lineStyle: i ? '' : 'border-top: 1px solid #C5D6D2', cells: selM.map(function (x) { return cellOf[kind](x.m, q); }) }; }) : [] });
+    };
+    cmpTable.forEach(function (r, t) { openable(r, 't' + t, 'acc', c2Qs.filter(function (q) { return q.cat === TYPE_NAMES[t]; })); });
+    openable(cmpTable[12], 'all', 'acc', c2Qs);
+    openable(cmpTable[13], 'base', 'acc', c2Qs.filter(function (q) { return q.basic; }));
+    openable(cmpTable[14], 'rec', 'rec', c2Qs.filter(function (q) { return q.cat !== 'K 未記載'; }));
+    openable(cmpTable[15], 'mrr', 'mrr', c2Qs.filter(function (q) { return q.cat !== 'K 未記載'; }));
     addRow('平均の応答時間', function (x) { return x.lat; }, function (v) { return v.toFixed(1) + ' 秒'; }, false);
     addRow('平均の LLM 呼び出し', function (x) { return x.calls; }, function (v) { return v.toFixed(1) + ' 回'; }, false);
     addRow('平均のトークン数', function (x) { return x.tok; }, function (v) { return v.toLocaleString(); }, false);
+    cmpTable.forEach(function (r) { if (!r.canOpen) Object.assign(r, { canOpen: false, noOpen: true, open: false, qrows: [] }); });
     var cmpChart = TYPE_NAMES.map(function (n, t) {
       return { letter: n.split(' ')[0], name: n.split(' ')[1], bars: selM.map(function (x) { var v = x.m.st.acc[t] * 25; return { h: v, color: x.color, op: v ? 1 : 0.35, tip: x.m.name + '・' + n + '：' + v + '%' }; }) };
     });
@@ -2524,6 +2577,9 @@ class Component extends DCLogic {
       allRows: allRows, evaluatedOptions: evaluatedOptions, cmpA: s.cmpA, cmpB: s.cmpB,
       onCmpA: function (e) { self.setState({ cmpA: e.target.value }); }, onCmpB: function (e) { self.setState({ cmpB: e.target.value }); },
       cmp: cmp, cmpBName: B ? B.name : '',
+      cmp2QsOptions: (c2Set ? [] : [{ v: '', label: c2Sets.length ? '— 評価した評価セットを選んでください —' : '— 評価した評価セットがありません —', disabled: true }]).concat(c2Sets.map(function (x) { return { v: x.key, label: x.name + '（版 ' + x.ver + '・' + x.qs.length + ' 問）', disabled: false }; })),
+      cmp2QsSel: c2Key, cmp2QsLabel: c2Set ? c2Set.name + ' 版 ' + c2Set.ver : '—', cmpEmpty: !selM.length,
+      onCmp2QsSel: function (ev) { self.setState({ cmpQs: ev.target.value, cmpOpen: {} }); },
       cmpChoices: cmpChoices, cmpSelCount: cSel.length, cmpCols: cmpCols, cmpTable: cmpTable, cmpChart: cmpChart, cmpBarW: cmpBarW,
       evBars: evBars, evCols: 'repeat(' + Math.max(1, evBars.length) + ', minmax(0, 1fr))',
       evIsTable: s.evView !== 'chart', evIsChart: s.evView === 'chart',

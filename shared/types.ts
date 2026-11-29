@@ -147,11 +147,22 @@ export interface ComparisonRow extends PipelineKey {
   faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel; embeddingModel: string | null;
 }
 export interface CompareCell { value: string; best: boolean }
-export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[] }
+/** 指標の行を開いたときに出すもの（FR-102）。null は開かない行（応答時間・LLM 呼び出し・トークン数） */
+export type CompareDetail = 'correct' | 'recall' | 'rank';
+export interface CompareTableRow { label: string; isTotal: boolean; cells: CompareCell[]; detail: CompareDetail | null; questionIds: string[] }
+/** 質問ごとの結果の 1 セル（選んだ組み合わせの最新の実行の eval_results）。recallPct・rank は K 未記載で null、rank は重なる根拠がなければ null */
+export interface CompareQuestionCell { correct: boolean; answer: string; recallPct: number | null; rank: number | null }
+export interface CompareQuestionRow {
+  questionId: string; category: QuestionCategory; isBasic: boolean; question: string; points: string[];
+  /** selected と同じ並び */
+  cells: CompareQuestionCell[];
+}
 export interface ComparisonView {
   questionSet: QuestionSetOption | null; corpus: { docCount: number; digest: string };
   all: ComparisonRow[]; selected: (PipelineKey & { name: string; colorIndex: number; embeddingModel: string | null })[];
   table: CompareTableRow[]; chart: { category: QuestionCategory; values: number[] }[];
+  /** 評価セットの質問の順 */
+  questions: CompareQuestionRow[];
 }
 export interface JobView extends JobRecord { progressPct: number }
 export type QuestionCheck = '照合済み' | '要確認' | '対象外' | '答えなし（検索）' | '確かめ済み';

@@ -678,6 +678,78 @@ test('AC-37 6 つ選ぶと 7 つ目は選べず、各行のいちばん良い値
   await expect(page.getByTestId('cmp-chart')).toBeVisible();
 });
 
+test('AC-120 指標の行を開くと、対象の質問ごとに質問・想定回答・正誤と回答文が出て、誤答のセルにだけ背景色が付く／AC-121 根拠の取得率・MRR は K を除いて取得・順位を出し、応答時間などの行は開けない', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'compare');
+  const choices = page.locator('[data-testid^="compare-choice-"]');
+  // 2 つ選ぶ
+  await expect(page.getByTestId('cmp-count')).toHaveText('1');
+  await choices.and(page.locator(':not(:checked)')).first().click();
+  await expect(page.getByTestId('cmp-count')).toHaveText('2');
+  const keys = await choices.and(page.locator(':checked')).evaluateAll((els) => els.map((e) => (e.getAttribute('data-testid') ?? '').replace('compare-choice-', '')));
+  const cv = (await (await api.get(`/api/comparison?keys=${keys.join(',')}`)).json()) as ComparisonView;
+  expect(cv.selected.map((x) => `${x.pipelineId}:${x.collectionId}`).sort()).toEqual(keys.slice().sort());
+  const qById = new Map(cv.questions.map((q) => [q.questionId, q]));
+  const row = (label: string) => page.locator(`[data-testid="compare-table-row"][data-label="${label}"]`);
+  const qRows = page.getByTestId('compare-q-row');
+  const open = async (label: string) => { await row(label).getByTestId('compare-row-toggle').click(); await expect(row(label).getByTestId('compare-row-toggle')).toHaveAttribute('aria-expanded', 'true'); };
+  const close = async (label: string) => { await row(label).getByTestId('compare-row-toggle').click(); await expect(qRows).toHaveCount(0); };
+  const ids = (label: string) => cv.table.find((r) => r.label === label)!.questionIds;
+
+  // AC-120 質問の種類の行：その種類の質問だけが、評価セットの順に出る
+  const aIds = ids('A 手順');
+  expect(aIds.length).toBeGreaterThan(0);
+  expect(aIds.every((id) => qById.get(id)!.category === 'A 手順')).toBe(true);
+  await open('A 手順');
+  await expect(row('A 手順').getByTestId('compare-row-toggle')).toContainText(`（${aIds.length} 問）`);
+  await expect(qRows).toHaveCount(aIds.length);
+  expect(await qRows.evaluateAll((els) => els.map((e) => e.getAttribute('data-qid')))).toEqual(aIds);
+  for (const [i, id] of aIds.entries()) {
+    const q = qById.get(id)!;
+    const r = qRows.nth(i);
+    await expect(r).toContainText(q.question);
+    await expect(r).toContainText(`想定回答：${q.points.join('／')}`);
+    const cells = r.getByTestId('compare-q-cell');
+    await expect(cells).toHaveCount(2);
+    for (const [j, c] of q.cells.entries()) {
+      const cell = cells.nth(j);
+      await expect(cell.locator('.badge')).toHaveText(c.correct ? '正答' : '誤答');
+      await expect(cell.getByTestId('compare-q-answer')).toHaveText(c.answer);
+      await expect(cell).toHaveAttribute('data-ng', c.correct ? '0' : '1');
+      if (c.correct) await expect(cell).not.toHaveClass(/cell-ng/); else await expect(cell).toHaveClass(/cell-ng/);
+    }
+  }
+  // 誤答のセルは薄い背景色、正答のセルは開いた行の地の色
+  const ng = page.locator('[data-testid="compare-q-cell"][data-ng="1"]');
+  if (await ng.count()) expect(await ng.first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(251, 239, 234)');
+  const okCell = page.locator('[data-testid="compare-q-cell"][data-ng="0"]');
+  if (await okCell.count()) expect(await okCell.first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(244, 247, 245)');
+  await close('A 手順');
+
+  // 全体は全問、基礎の問は基礎の問だけ
+  await open('全体（正答率）');
+  await expect(qRows).toHaveCount(cv.questions.length);
+  await close('全体（正答率）');
+  await open('基礎の問（正答率）');
+  await expect(qRows).toHaveCount(cv.questions.filter((q) => q.isBasic).length);
+  expect(await qRows.evaluateAll((els) => els.map((e) => e.getAttribute('data-qid')))).toEqual(cv.questions.filter((q) => q.isBasic).map((q) => q.questionId));
+  await close('基礎の問（正答率）');
+
+  // AC-121 根拠の取得率・MRR は K 未記載を除き、回答文は出さない
+  const withEv = cv.questions.filter((q) => q.category !== 'K 未記載');
+  await open('根拠の取得率');
+  await expect(qRows).toHaveCount(withEv.length);
+  const recallLabel = (p: number | null) => (p === null ? '—' : p >= 100 ? '取得' : p <= 0 ? '取れず' : `一部 ${p}%`);
+  expect(await page.locator('[data-testid="compare-q-cell"] .badge').allInnerTexts()).toEqual(withEv.flatMap((q) => q.cells.map((c) => recallLabel(c.recallPct))));
+  await expect(page.getByTestId('compare-q-answer')).toHaveCount(0);
+  await close('根拠の取得率');
+  await open('根拠の順位（MRR）');
+  await expect(qRows).toHaveCount(withEv.length);
+  expect(await page.locator('[data-testid="compare-q-cell"] .badge').allInnerTexts()).toEqual(withEv.flatMap((q) => q.cells.map((c) => (c.rank === null ? '圏外' : `${c.rank} 位`))));
+  await close('根拠の順位（MRR）');
+  for (const label of ['平均の応答時間', '平均の LLM 呼び出し', '平均のトークン数']) await expect(row(label).getByTestId('compare-row-toggle')).toHaveCount(0);
+});
+
 test('AC-51 コレクションの一覧と、文書ストアの chunk の件数がベクトルのコレクションの合計と一致する', async ({ page }) => {
   const list = (await (await api.get('/api/collections')).json()) as CollectionListView;
   await page.goto('/');
