@@ -218,7 +218,7 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、ステー�
   const rows = page.locator('[data-testid^="pipeline-row-"]');
   await expect(rows).toHaveCount(15);
   const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')?.replace('pipeline-row-', '')));
-  expect(ids).toEqual(['flat_500', 'flat_200', 'flat_1500', 'flat_files', 'flat_md', 'md_filter', 'hybrid', 'hybrid_rerank', 'parent_child', 'auto_merging', 'multi_rep', 'routed_sql', 'raptor', 'graphrag', 'router']);
+  expect(ids).toEqual(['flat_500', 'flat_200', 'flat_1500', 'flat_files', 'flat_md', 'md_filter', 'hybrid', 'hybrid_rerank', 'parent_child', 'multi_rep', 'routed_sql', 'auto_merging', 'raptor', 'graphrag', 'router']);
   await expect(page.locator('thead')).toContainText('蓄積フェーズ');
   await expect(page.locator('thead')).toContainText('推論フェーズ');
   for (const h of ['番号', 'パイプライン名', 'コレクション', '読み込み', '分割', '索引', '振り分け', '絞り込み', '候補の取得', '採点し直し', '渡す文脈', 'ステータス', '正答率']) await expect(page.locator('thead')).toContainText(h);
@@ -228,6 +228,12 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、ステー�
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveCount(1);
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveText(/^段落優先・200 字/);
   await expect(page.getByTestId('pipeline-row-flat_500').locator('.comp-chg')).toHaveCount(0);
+  // auto_merging の前提は parent_child（Notion の記事の改善 9。改善 6 の別の改善）
+  // 番号は Notion の記事の改善の順（B-07 multi_rep・B-08 routed_sql・B-09 auto_merging）
+  for (const [id, no] of [['multi_rep', 'B-07'], ['routed_sql', 'B-08'], ['auto_merging', 'B-09']]) await expect(page.getByTestId(`pipeline-row-${id}`).locator('td').first()).toHaveText(no);
+  await page.getByTestId('pipeline-toggle-auto_merging').click();
+  await expect(page.getByTestId('pipeline-detail').getByTestId('base-pill')).toHaveText('前提 parent_child');
+  await page.getByTestId('pipeline-toggle-auto_merging').click();
   for (const id of ids) {
     await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-ready')).toHaveText(/^(利用可|コレクション未作成)$/);
     await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-accuracy')).toHaveText(/^(\d+\.\d%|未評価)$/);
@@ -340,8 +346,8 @@ test('AC-78 md_filter を複製して〔採点し直し〕を足すと行が足�
   await expect(page.getByTestId('build-preview').locator('[data-changed="1"]')).toHaveCount(0);
   // 名前が空・既存の名前と重なるときは保存できない
   await expect(page.getByTestId('build-save')).toBeDisabled();
-  await page.getByTestId('bd-name').fill('メタデータで絞り込み');
-  await expect(page.getByTestId('build-error')).toHaveText('「メタデータで絞り込み」はすでにあります。別の名前にしてください。');
+  await page.getByTestId('bd-name').fill('版で絞り込み');
+  await expect(page.getByTestId('build-error')).toHaveText('「版で絞り込み」はすでにあります。別の名前にしてください。');
   await expect(page.getByTestId('build-save')).toBeDisabled();
   // 条件に合わない選択肢は理由付きで選べない（BR-13）
   await expect(page.getByTestId('bd-coll').locator('option[value="files_500"]')).toBeDisabled();
@@ -360,7 +366,7 @@ test('AC-78 md_filter を複製して〔採点し直し〕を足すと行が足�
   await expect(page.getByTestId('custom-empty')).toHaveCount(0);
   const detail = page.getByTestId('pipeline-detail');
   await expect(detail.getByTestId('base-pill')).toHaveText('前提 md_filter');
-  await expect(detail).toContainText('「メタデータで絞り込み」を複製し、採点し直しを選び直した独自のパイプライン。');
+  await expect(detail).toContainText('「版で絞り込み」を複製し、採点し直しを選び直した独自のパイプライン。');
   await expect(detail.getByTestId('needed-collections')).toContainText('md_500');
   await expect(detail.getByTestId('delete-pipeline')).toBeVisible();
 });

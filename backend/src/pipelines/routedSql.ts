@@ -18,7 +18,7 @@ export function checkSelect(raw: string, allowed: Set<string>): string {
   return sql;
 }
 
-/** B-09 routed_sql：表の質問は SELECT 文で、文書の質問は multi_rep で答える */
+/** B-08 routed_sql：表の質問は SELECT 文で、文書の質問は multi_rep で答える */
 export async function askRoutedSql(ctx: AskCtx): Promise<AskOut> {
   const route = (await complete({ task: 'route_table', system: ROUTE_TABLE_SYSTEM, user: `# 質問\n${ctx.question}`, meter: ctx.meter, maxTokens: 64 })).trim();
   if (!route.startsWith('表')) {

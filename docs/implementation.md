@@ -16,7 +16,7 @@
 | 埋め込み | OpenAI の公式 SDK（`openai`） | 画面イメージの埋め込みが OpenAI / text-embedding-3-small。Anthropic には埋め込みの API がない（質疑の記録 Q5） |
 | LLM | Anthropic の公式 SDK（`@anthropic-ai/sdk`） | 回答・採点・再ランキング・要約・抜き出しに Claude を使う（質疑の記録 Q5・Q6）。モデルは claude-haiku-5-5／claude-sonnet-5-5／claude-opus-5-5 から選ぶ。thinking は adaptive（既定）、`output_config.effort` は採点・判定・再ランキングで `low`、回答で `medium`。Opus 5.5・Sonnet 5.5 では拒否のときの `fallbacks: "default"` を付ける |
 | Markdown 変換：Word | `mammoth` ＋ `turndown` | Word の見出しのスタイルと表を HTML にし、Markdown にする（FR-03） |
-| Markdown 変換：Excel・表の読み込み | `exceljs` | シートの名前と表を読める。B-09 の表のテーブルにも使う |
+| Markdown 変換：Excel・表の読み込み | `exceljs` | シートの名前と表を読める。B-08 の表のテーブルにも使う |
 | Markdown 変換：PowerPoint | `jszip` ＋ `fast-xml-parser` | pptx は XML の ZIP で、スライドと発表者のノートを読める専用のライブラリが少ないため |
 | Markdown 変換：PDF | `unpdf` | 依存が少なく、ページごとの文字と位置を取れる（ページの上の表題・番号を除く） |
 | CSV | `csv-parse` | 評価セットの引用符・改行を含む列を正しく読む |
@@ -72,7 +72,7 @@ equipment_inventory_rag/
 │       ├── convert/
 │       │   ├── index.ts           # 形式ごとの振り分けと data/converted/ への書き込み・読み込み元のフォルダーの一覧とパスの検査
 │       │   ├── docx.ts
-│       │   ├── xlsx.ts            # Markdown 変換と、B-09 の表の取り出し
+│       │   ├── xlsx.ts            # Markdown 変換と、B-08 の表の取り出し
 │       │   ├── pptx.ts
 │       │   └── pdf.ts
 │       ├── dates.ts               # 今日・日時の文字列（toISOString を使わない）

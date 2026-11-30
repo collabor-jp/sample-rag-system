@@ -37,7 +37,7 @@ erDiagram
 | eval_runs | `EvalRunRecord` | トランザクション | 追加・更新（集計を書き込む）。削除しない | 0 から |
 | eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 評価セットの問題数 |
 | `<コレクション>_fts`（例：md_500_fts） | — | 検索用（FTS5 の仮想テーブル） | 追加・削除 | md_500 と同じ件数 |
-| xl_tables と xl_*（表ごと） | `XlTableRecord` | 検索用 | 作り直し（B-09 の作成・再計算・Excel の投入） | 5 本の Excel のシートごと |
+| xl_tables と xl_*（表ごと） | `XlTableRecord` | 検索用 | 作り直し（B-08 の作成・再計算・Excel の投入） | 5 本の Excel のシートごと |
 | graph_entities・graph_relations・graph_communities | `GraphEntityRecord` ほか | 検索用 | 作り直し（B-11 の作成・再計算・投入） | — |
 
 ## 4.2. データの項目の定義

@@ -394,7 +394,7 @@ async function buildDoc(ctx: JobCtx, primary: CollectionRecord, members: Collect
       return { nodes };
     }
     case 'none': {
-      // B-08：親ごとに要約・想定質問・表の解説を LLM で作る
+      // B-07：親ごとに要約・想定質問・表の解説を LLM で作る
       const parentColl = companion((c) => c.kind === 'docstore');
       const nodes: NewNode[] = [];
       for (const { path, piece } of parentsOf(p)) {
