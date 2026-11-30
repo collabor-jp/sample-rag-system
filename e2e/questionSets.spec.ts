@@ -233,6 +233,47 @@ test.describe('評価セット', () => {
       await s.stop();
     }
   });
+
+  test('AC-127 基礎の問がない評価セットでは、基礎の問の正答率を「0.0%」ではなく「—」にする（記録済みの 0 も）', async () => {
+    const s = await new Stack('qs-nobasic', 16).start();
+    const B = path.join(s.dir, 'browse');
+    try {
+      await s.api.post('/api/documents/ingest');
+      await waitIdle(s.api);
+      await s.api.post('/api/collections/flat_500/rebuild');
+      await waitIdle(s.api);
+      // corpus_golden_set の「基礎の単元で答えられるか」をすべて「いいえ」にした評価セットを取り込む
+      const csv = fs.readFileSync(path.join(s.dir, 'eval', 'corpus_golden_set.csv'), 'utf8').split('\n').map((l) => l.replace(/^([^,]*,[^,]*,)はい,/, '$1いいえ,')).join('\n');
+      fs.writeFileSync(path.join(B, '基礎なし.csv'), csv);
+      const r = await s.api.post('/api/question-sets/import', { data: { path: path.join(B, '基礎なし.csv') } });
+      expect(r.status(), await r.text()).toBe(201);
+      const id = ((await r.json()) as QuestionSetDetailView).questionSetId;
+      await evaluate(s, { questionSetId: id });
+      await evaluate(s, {});
+      const check = async () => {
+        const cmp = (await (await s.api.get(`/api/comparison?questionSetId=${id}`)).json()) as ComparisonView;
+        expect(cmp.all[0].basicAccuracy).toBeNull();
+        const row = cmp.table.find((t) => t.label === '基礎の問（正答率）');
+        expect([row?.cells[0].value, row?.questionIds]).toEqual(['—', []]);
+        const ev = (await (await s.api.get(`/api/pipelines/flat_500/evaluation?questionSetId=${id}`)).json()) as EvaluationView;
+        expect(ev.kpis.find((k) => k.label === '正答率（基礎の問）')?.value).toBe('—');
+        // 実行の一覧は新しい順。基礎の問がある既定の評価セットの実行は数値のまま
+        expect(ev.runs.map((x) => x.basicAccuracy === null)).toEqual([false, true]);
+      };
+      await check();
+      // B-073 より前に 0 で記録した評価も、表示は「—」
+      await s.stopBackend();
+      const out = spawnSync(process.execPath, ['-e', `
+        const D = require(${JSON.stringify(SQLITE)});
+        new D(${JSON.stringify(path.join(s.dir, 'rag.db'))}).prepare('UPDATE eval_runs SET basic_accuracy = 0 WHERE basic_accuracy IS NULL').run();
+      `], { encoding: 'utf8' });
+      expect(out.status, out.stderr).toBe(0);
+      await s.startBackend();
+      await check();
+    } finally {
+      await s.stop();
+    }
+  });
 });
 
 test.describe('評価セットの画面', () => {

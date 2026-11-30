@@ -128,7 +128,8 @@ export async function runEvaluation(jobId: number, p: PipelineDef, collectionId:
   log(`評価の集計 正答 ${res.filter((r) => r.correct).length}/${res.length} 問・正答率 ${r1((res.filter((r) => r.correct).length / res.length) * 100)}%`);
   D.finishRun(runId, '完了', {
     accuracy: r1((res.filter((r) => r.correct).length / res.length) * 100),
-    basicAccuracy: r1((res.filter((r) => r.isBasic && r.correct).length / Math.max(1, res.filter((r) => r.isBasic).length)) * 100),
+    // 基礎の問がない評価セットでは出さない（0 ÷ 1 の 0% と読ませないため。B-073）
+    basicAccuracy: res.some((r) => r.isBasic) ? r1((res.filter((r) => r.isBasic && r.correct).length / res.filter((r) => r.isBasic).length) * 100) : null,
     recall: r1(avg(withEv.map((r) => r.recall as number)) * 100),
     mrr: r2(avg(withEv.map((r) => r.rr as number))),
     faithfulness: r2(avg(res.map((r) => r.faith))),

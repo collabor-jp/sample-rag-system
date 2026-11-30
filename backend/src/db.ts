@@ -675,6 +675,11 @@ export function deleteQuestion(id: number, questionId: string): void {
 export function hasActiveEvalJobs(): boolean {
   return !!db.prepare("SELECT 1 FROM jobs WHERE kind = '評価' AND status IN ('待ち','実行中')").get();
 }
+/** 評価の実行に基礎の問があったか（ない評価セットでは基礎の問の正答率を出さない。B-073） */
+export function hasBasic(runId: number): boolean {
+  return !!db.prepare('SELECT 1 FROM eval_results WHERE run_id = ? AND is_basic = 1 LIMIT 1').get(runId);
+}
+
 export function resultsOf(runId: number): EvalResultRecord[] {
   return all<Omit<EvalResultRecord, 'isBasic' | 'correct'> & { isBasic: number; correct: number }>(db.prepare('SELECT * FROM eval_results WHERE run_id = ? ORDER BY question_id').all(runId))
     .map((r) => ({ ...r, isBasic: !!r.isBasic, correct: !!r.correct }));

@@ -147,7 +147,7 @@ export interface AskResult extends PipelineKey {
 export interface Delta { text: string; tone: 'good' | 'bad' | 'none' }
 export interface KpiView { label: string; value: string; delta: Delta | null; note: string }
 export interface TypeCompareRow { category: QuestionCategory | '全体（根拠の取得率）'; base: string; current: string; currentHigher: boolean; delta: Delta }
-export interface RunView { runId: number; at: string; llmModel: string; questionSetLabel: string; corpusLabel: string; isCurrentCorpus: boolean; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
+export interface RunView { runId: number; at: string; llmModel: string; questionSetLabel: string; corpusLabel: string; isCurrentCorpus: boolean; accuracy: number; basicAccuracy: number | null; recall: number; mrr: number; faithfulness: number }
 export interface QuestionResultView {
   questionId: string; category: QuestionCategory; question: string; correct: boolean; baseCorrect: boolean | null;
   change: '改善' | '悪化' | '変化なし' | '—'; reason: string;
@@ -157,7 +157,7 @@ export interface EvaluationView extends PipelineKey {
   kpis: KpiView[]; typeCompare: TypeCompareRow[]; runs: RunView[]; questions: QuestionResultView[];
 }
 export interface ComparisonRow extends PipelineKey {
-  no: string; name: string; accuracy: number; basicAccuracy: number; recall: number; mrr: number;
+  no: string; name: string; accuracy: number; basicAccuracy: number | null; recall: number; mrr: number;
   faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: string; embeddingModel: string | null;
 }
 export interface CompareCell { value: string; best: boolean }

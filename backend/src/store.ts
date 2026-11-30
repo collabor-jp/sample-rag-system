@@ -58,6 +58,9 @@ function resolveKey(pipelineId: string, collectionId?: string): { p: PipelineDef
   return { p, cid };
 }
 
+/** 基礎の問の正答率。基礎の問がない評価の実行は null（記録済みの 0 も表示では「—」にする。B-073） */
+const basicOf = (r: EvalRunRecord): number | null => (r.basicAccuracy !== null && D.hasBasic(r.runId) ? r.basicAccuracy : null);
+
 // ===== LLM のモデル =====
 const sameKey = (a: PipelineKey, b: PipelineKey) => a.pipelineId === b.pipelineId && a.collectionId === b.collectionId;
 
@@ -546,7 +549,7 @@ export function evaluationView(pipelineId: string, collectionId?: string, questi
   const kpis: KpiView[] = [
     { label: '正答率（全体）の前提との差', value: hasCmp ? delta((cur.accuracy ?? 0) - (base.accuracy ?? 0), 'pt').text : '—',
       delta: null, note: hasCmp ? `前提 ${pct(base.accuracy)}` : noCmpNote },
-    kpi('正答率（基礎の問）', cur?.basicAccuracy, base?.basicAccuracy, f1, 'pt'),
+    kpi('正答率（基礎の問）', cur ? basicOf(cur) : null, base ? basicOf(base) : null, f1, 'pt'),
     kpi('根拠の取得率', cur?.recall, base?.recall, f1, 'pt'),
     kpi('根拠の順位（MRR）', cur?.mrr, base?.mrr, (x) => x.toFixed(2), ''),
     kpi('忠実性', cur?.faithfulness, base?.faithfulness, (x) => x.toFixed(2), ''),
@@ -582,7 +585,7 @@ export function evaluationView(pipelineId: string, collectionId?: string, questi
     pipelineId: p.id, collectionId: cid, name: displayName(p), questionSet: set ? optionOf(set) : null, baseKey: bk, baseState, kpis, typeCompare,
     runs: runs.map((r) => ({ runId: r.runId, at: (r.finishedAt ?? r.startedAt).slice(0, 16), llmModel: r.llmModel,
       questionSetLabel: setLabel(r.questionSetId), corpusLabel: r.corpusDigest.slice(0, 8), isCurrentCorpus: r.corpusDigest === digest, accuracy: r.accuracy ?? 0,
-      basicAccuracy: r.basicAccuracy ?? 0, recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0 })),
+      basicAccuracy: basicOf(r), recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0 })),
     questions,
   };
 }
@@ -600,7 +603,7 @@ export function comparisonView(keysRaw: unknown, questionSetId?: unknown): Compa
     const p = pipelineOf(r.pipelineId) as PipelineDef;
     return {
       pipelineId: r.pipelineId, collectionId: r.collectionId, no: p.no, name: displayName(p),
-      accuracy: r.accuracy ?? 0, basicAccuracy: r.basicAccuracy ?? 0, recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0,
+      accuracy: r.accuracy ?? 0, basicAccuracy: basicOf(r), recall: r.recall ?? 0, mrr: r.mrr ?? 0, faithfulness: r.faithfulness ?? 0,
       avgLatencySec: r.avgLatencySec ?? 0, avgLlmCalls: r.avgLlmCalls ?? 0, avgTokens: r.avgTokens ?? 0, llmModel: r.llmModel, embeddingModel: r.embeddingModel,
     };
   });
@@ -630,13 +633,14 @@ export function comparisonView(keysRaw: unknown, questionSetId?: unknown): Compa
     return { label: c, isTotal: false, cells: stats.map((s, i) => ({ value: `${vals[i]}% / ${s.get(c)?.rec ?? '—'}${s.get(c)?.rec === null ? '' : '%'}`, best: b !== null && vals[i] === b })),
       detail: 'correct', questionIds: idsOf((q) => q.category === c) };
   });
-  const add = (label: string, get: (r: EvalRunRecord) => number, fmt: (x: number) => string, higher: boolean, detail: CompareDetail | null = null, questionIds: string[] = []) => {
+  // 値が null の列は「—」にして、いちばん良い値の比べ方からも外す（基礎の問がない評価。B-073）
+  const add = (label: string, get: (r: EvalRunRecord) => number | null, fmt: (x: number) => string, higher: boolean, detail: CompareDetail | null = null, questionIds: string[] = []) => {
     const vals = runs.map(get);
-    const b = best(vals, higher);
-    table.push({ label, isTotal: true, cells: vals.map((v) => ({ value: fmt(v), best: b !== null && v === b })), detail, questionIds });
+    const b = best(vals.filter((v): v is number => v !== null), higher);
+    table.push({ label, isTotal: true, cells: vals.map((v) => ({ value: v === null ? '—' : fmt(v), best: b !== null && v === b })), detail, questionIds });
   };
   add('全体（正答率）', (r) => r.accuracy ?? 0, (x) => `${x.toFixed(1)}%`, true, 'correct', idsOf(() => true));
-  add('基礎の問（正答率）', (r) => r.basicAccuracy ?? 0, (x) => `${x.toFixed(1)}%`, true, 'correct', idsOf((q) => q.isBasic));
+  add('基礎の問（正答率）', basicOf, (x) => `${x.toFixed(1)}%`, true, 'correct', idsOf((q) => q.isBasic));
   add('根拠の取得率', (r) => r.recall ?? 0, (x) => `${x.toFixed(1)}%`, true, 'recall', withEvidence);
   add('根拠の順位（MRR）', (r) => r.mrr ?? 0, (x) => x.toFixed(2), true, 'rank', withEvidence);
   add('平均の応答時間', (r) => r.avgLatencySec ?? 0, (x) => `${x.toFixed(1)} 秒`, false);
