@@ -119,8 +119,8 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 {{runningLabel}}</span>
 </sc-if>
 <dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px">
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込み</dt><dd style="margin: 0"><span class="badge b-mute mono">OpenAI / {{embModel}}</span></dd></div>
-<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM</dt><dd style="margin: 0"><span class="badge b-mute mono">{{llmModel}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込み</dt><dd style="margin: 0"><span class="badge b-mute mono">{{embProvLabel}} / {{embModel}}</span></dd></div>
+<div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM</dt><dd style="margin: 0"><span class="badge b-mute mono">{{llmProvLabel}} / {{llmModel}}</span></dd></div>
 <div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">埋め込みの接続</dt><dd style="margin: 0"><span class="{{connE.cls}}">{{connE.label}}</span></dd></div>
 <div style="display: flex; gap: 6px; align-items: center"><dt style="color: #5E554A">LLM の接続</dt><dd style="margin: 0"><span class="{{connL.cls}}">{{connL.label}}</span></dd></div>
 </dl>
@@ -230,7 +230,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-if value="{{dataColl}}" hint-placeholder-val="{{ false }}">
 <div style="display: inline-flex; align-items: baseline; gap: 10px; font-size: 13px; white-space: nowrap">
 <span class="lbl">追加するときの既定の埋め込みのモデル（設定のタブ）</span>
-<span class="mono" style="font-size: 13px; font-weight: 500">OpenAI / {{embModel}} · {{embDims}} 次元</span>
+<span class="mono" style="font-size: 13px; font-weight: 500">{{embProvLabel}} / {{embModel}} · {{embDims}} 次元</span>
 <button class="btn-link" style="min-height: 0; padding: 0" onClick="{{openConn}}">設定で変える</button>
 </div>
 </sc-if>
@@ -975,11 +975,27 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <sc-if value="{{isConn}}" hint-placeholder-val="{{ false }}">
 <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start">
 <sc-if value="{{connBusy}}" hint-placeholder-val="{{ false }}">
-<p role="alert" style="grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 8px; background: #F5E6C8; color: #7A4E08; font-size: 13px">処理の実行中・待ちがあるあいだは、API キーと埋め込みのモデルを変えられません（BR-28）。処理のタブで終わるのを待ってください。</p>
+<p role="alert" style="grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 8px; background: #F5E6C8; color: #7A4E08; font-size: 13px">処理の実行中・待ちがあるあいだは、API キー・エンドポイントと、埋め込みの接続先・モデルを変えられません（BR-28）。処理のタブで終わるのを待ってください。</p>
 </sc-if>
 <sc-for list="{{apiCards}}" as="c" hint-placeholder-count="2">
 <div class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; align-items: baseline; gap: 10px"><h3 style="margin: 0; font-size: 15px">{{c.title}}</h3><span style="font-size: 12px; color: #5E554A">{{c.use}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 10px"><h3 style="margin: 0; font-size: 15px">{{c.title}}</h3><span style="font-size: 12px; color: #5E554A">{{c.use}}</span><span class="badge b-mute" style="margin-left: auto">使用中：{{c.activeLabel}}</span></div>
+
+<div role="tablist" aria-label="{{c.title}}の接続先" style="display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 10px; background: #E8E2D7">
+<sc-for list="{{c.tabs}}" as="t" hint-placeholder-count="2"><button class="{{t.cls}}" role="tab" aria-selected="{{t.selected}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; border: 1px solid #E9E3D9; border-radius: 10px">
+<sc-if value="{{c.isAzure}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="{{c.epId}}">エンドポイント</label><span class="mono" style="font-size: 11px; color: #5E554A">{{c.epEnv}}</span><span class="{{c.epCls}}" style="margin-left: auto">{{c.epState}}</span></div>
+<div style="display: flex; gap: 8px">
+<input id="{{c.epId}}" type="text" autocomplete="off" class="field mono" style="flex: 1; min-width: 0" placeholder="{{c.epPlaceholder}}" value="{{c.epValue}}" onChange="{{c.onEp}}" disabled="{{connBusy}}">
+<button class="btn" onClick="{{c.saveEp}}" disabled="{{c.epEmpty}}">保存する</button>
+</div>
+<span style="font-size: 12px; color: #5E554A">https で、Azure のホストだけを受け付けます。デプロイ名はモデル名と同じにしてください。</span>
+</div>
+</sc-if>
 
 <div style="display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; align-items: center; gap: 8px"><label class="lbl" for="{{c.keyId}}">API キー</label><span class="mono" style="font-size: 11px; color: #5E554A">{{c.env}}</span><span class="{{c.keyCls}}" style="margin-left: auto">{{c.keyState}}</span></div>
@@ -990,18 +1006,25 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <span style="font-size: 12px; color: #5E554A">.env に書きます。今の値は画面に出しません。</span>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="{{c.modelId}}">モデル</label>
-<select id="{{c.modelId}}" class="field" style="min-height: 40px" value="{{c.model}}" onChange="{{c.onModel}}" disabled="{{c.modelLocked}}"><sc-for list="{{c.options}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.label}}</option></sc-for></select>
-<span style="font-size: 12px; color: {{c.noteColor}}; line-height: 1.6">{{c.note}}</span></div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<sc-if value="{{c.inUse}}" hint-placeholder-val="{{ true }}"><span class="badge b-ok">使用中</span><span style="font-size: 13px; color: #433B32">この接続先を使っています。</span></sc-if>
+<sc-if value="{{c.notInUse}}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{c.useIt}}" disabled="{{c.cannotUse}}">この接続先を使う</button><span style="font-size: 12px; color: #5E554A">{{c.useNote}}</span></sc-if>
+</div>
+<sc-if value="{{c.hasTabNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; line-height: 1.6; color: #7A4E08">{{c.tabNote}}</span></sc-if>
 
 <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid #E9E3D9">
 <div style="display: flex; align-items: center; gap: 10px">
-<span class="lbl" style="margin-right: auto">接続</span>
+<span class="lbl" style="margin-right: auto">接続（{{c.tabLabel}}）</span>
 <span style="font-size: 12px; color: #5E554A">最後に確かめた日時 <span class="mono">{{c.at}}</span></span>
 <button class="btn" onClick="{{c.check}}" disabled="{{c.checking}}">接続を確かめる</button>
 </div>
 <div style="display: flex; align-items: flex-start; gap: 10px; min-height: 28px"><span class="{{c.cls}}">{{c.label}}</span><span style="font-size: 13px; line-height: 1.6; color: {{c.msgColor}}">{{c.msg}}</span></div>
 </div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px"><label class="lbl" for="{{c.modelId}}">モデル</label>
+<select id="{{c.modelId}}" class="field" style="min-height: 40px" value="{{c.model}}" onChange="{{c.onModel}}" disabled="{{c.modelLocked}}"><sc-for list="{{c.options}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.label}}</option></sc-for></select>
+<span style="font-size: 12px; color: {{c.noteColor}}; line-height: 1.6">{{c.note}}</span></div>
 </div>
 </sc-for>
 </section>
@@ -1309,6 +1332,9 @@ var COLLS = [
   { id: 'raptor_nodes', kind: 'Chroma' }, { id: 'graph_entities', kind: 'Chroma＋SQLite3' }, { id: 'graph_communities', kind: 'Chroma' }
 ];
 var VEC_COLLS = ['flat_200', 'flat_500', 'flat_1500', 'files_500', 'md_500', 'pc_child'];
+// 接続先の名前（SC-08・ヘッダー。B-071）
+var PROV_LABEL = { openai: 'OpenAI', azure: 'Azure OpenAI', anthropic: 'Anthropic', foundry: 'Azure' };
+var PROV_TAB_LABEL = { openai: 'OpenAI', azure: 'Azure OpenAI', anthropic: 'Anthropic', foundry: 'Azure（Microsoft Foundry）' };
 var COLL_DEFS = {
   flat_200: { load: 'txt', split: 'para', size: 200 }, flat_500: { load: 'txt', split: 'para', size: 500 }, flat_1500: { load: 'txt', split: 'para', size: 1500 },
   files_500: { load: 'parsed', split: 'para', size: 500 }, md_500: { load: 'parsed', split: 'heading', size: 500, meta: true, fts: 'md_500_fts' },
@@ -1647,7 +1673,7 @@ class Component extends DCLogic {
       question: '', qa: null, qaHide: {}, qaOpen: {}, askMode: 'all', askSel: [], onlyChanged: true,
       docs: docs, docColl: 'md_500', jobs: JOBS0.slice(), runs: RUNS0.slice(), collAt: Object.assign({}, COLL_AT0), made: {},
       cmpA: 'hybrid_rerank', cmpB: 'parent_child', cmpSel: [{ key: 'flat_500', slot: 0 }, { key: 'hybrid_rerank', slot: 1 }, { key: 'parent_child', slot: 2 }], cmpView: 'table', cmpQs: 'corpus_golden_set@1', cmpOpen: {}, pick: {}, newColl: { load: 'parsed', split: 'heading', size: 1500, meta: true, fts: true }, adoptReason: '', adoptLog: ADOPT0.slice(),
-      conn: { emb: 'unchecked', llm: 'unchecked' }, connAt: { emb: '—', llm: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', keyIn: { a: '', o: '' }, keySet: { a: true, o: true }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '', openDbRow: {}, dbMetaOpen: false,
+      conn: { openai: 'unchecked', azure: 'unchecked', anthropic: 'unchecked', foundry: 'unchecked' }, connAt: { openai: '—', azure: '—', anthropic: '—', foundry: '—' }, llm: 'claude-haiku-5-5', emb: 'text-embedding-3-small', embProv: 'openai', llmProv: 'anthropic', provTab: { emb: 'openai', llm: 'anthropic' }, keyIn: { anthropic: '', openai: '', azure: '', foundry: '' }, epIn: { azure: '', foundry: '' }, keySet: { anthropic: true, openai: true, azure: false, foundry: false }, endpoint: { azure: '', foundry: '' }, status: '', deleteTarget: '', sources: SOURCES0.slice(), openSrc: (function () { var o = {}; o[BASE + '/01_規程'] = true; return o; })(), picker: null, lastDir: '', removeSrc: '', build: null, delPipe: '', dbTable: 'sqlite:documents', dbStore: '', openDbRow: {}, dbMetaOpen: false,
       qsets: QSETS0(), qsSel: 'corpus_golden_set@1', qsOpen: '', qEdit: null, qGen: null, qDel: '', qRun: null, docVer: 0
     };
   }
@@ -1984,7 +2010,7 @@ class Component extends DCLogic {
       ['ask', '質問', '1 つの質問に、すべてか選んだパイプラインで答え、回答と根拠をパイプラインごとに並べて見比べます。処理にせず、その場で答えます（保存しません）。'],
       ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
       ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
-      ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。']]
+      ['conn', '設定', '埋め込みと LLM のそれぞれで、接続先ごとにキー（Azure はエンドポイントも）を入れ、使う接続先とモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。']]
       .map(function (t) { return { label: t[1], tip: t[2], cls: s.tab === t[0] ? 'tab tab-on' : 'tab', pick: function () { self.setState({ tab: t[0], view: false }); } }; });
     var pickActive = function (m) { return function () { self.setState({ active: m.key, status: 'パイプラインを「' + m.name + '」に切り替えました。' }); }; };
 
@@ -2607,27 +2633,49 @@ class Component extends DCLogic {
       dataChunks: s.dataSub === 'chunks', isColl: s.tab === 'coll', isConn: s.tab === 'conn',
       embModel: s.emb, embDims: dimsOf(s.emb), llmModel: s.llm,
       connBusy: s.jobs.some(function (j) { return j.status === '待ち' || j.status === '実行中'; }),
-      connE: this.connBadge('emb'), connL: this.connBadge('llm'),
+      embProvLabel: PROV_LABEL[s.embProv], llmProvLabel: PROV_LABEL[s.llmProv],
+      connE: this.connBadge(s.embProv), connL: this.connBadge(s.llmProv),
       apiCards: [
-        { k: 'o', kind: 'emb', title: 'OpenAI', use: '埋め込み', env: 'OPENAI_API_KEY', model: s.emb,
+        { kind: 'emb', title: '埋め込み', use: '', provs: ['openai', 'azure'], active: s.embProv, model: s.emb,
           options: [['text-embedding-3-small', 'text-embedding-3-small（1536 次元）'], ['text-embedding-3-large', 'text-embedding-3-large（3072 次元）']],
-          note: 'コレクションを追加するときの、埋め込みのモデルの既定です。作成済みのコレクションのモデルは変わりません（モデルはコレクションの名前で決まります）。', warn: false,
-          onModel: function (e) { var to = e.target.value; if (to !== self.state.emb) self.setState({ emb: to, conn: Object.assign({}, self.state.conn, { emb: 'unchecked' }), status: 'コレクションを追加するときの埋め込みのモデルを「' + to + '」にしました。作成済みのコレクションは変わりません。' }); } },
-        { k: 'a', kind: 'llm', title: 'Anthropic', use: 'LLM（回答・採点・再ランキング・要約・抜き出し）', env: 'ANTHROPIC_API_KEY', model: s.llm,
+          note: 'コレクションを追加するときの、埋め込みのモデルの既定です。作成済みのコレクションのモデルは変わりません（モデルはコレクションの名前で決まります。接続先を変えても同じモデルとして使えます）。',
+          onModel: function (e) { var to = e.target.value; if (to !== self.state.emb) { var cn = Object.assign({}, self.state.conn); cn[self.state.embProv] = 'unchecked'; self.setState({ emb: to, conn: cn, status: 'コレクションを追加するときの埋め込みのモデルを「' + to + '」にしました。作成済みのコレクションは変わりません。' }); } } },
+        { kind: 'llm', title: 'LLM', use: '回答・採点・再ランキング・要約・抜き出し', provs: ['anthropic', 'foundry'], active: s.llmProv, model: s.llm,
           options: [['claude-haiku-5-5', 'claude-haiku-5-5'], ['claude-sonnet-5-5', 'claude-sonnet-5-5'], ['claude-opus-5-5', 'claude-opus-5-5']],
-          note: '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。', warn: false,
+          note: '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。',
           onModel: function (e) { self.setState({ llm: e.target.value, status: 'LLM のモデルを「' + e.target.value + '」に切り替えました。' }); } }
       ].map(function (c) {
-        var set = self.state.keySet[c.k] && !(c.k === 'a' && self.props.keyMissing), b = self.connBadge(c.kind), busy = s.jobs.some(function (j) { return j.status === '待ち' || j.status === '実行中'; });
+        var busy = s.jobs.some(function (j) { return j.status === '待ち' || j.status === '実行中'; });
+        var p = s.provTab[c.kind], isAzure = p === 'azure' || p === 'foundry';
+        var set = s.keySet[p] && !(p === 'anthropic' && self.props.keyMissing), ep = isAzure ? s.endpoint[p] : '', ready = set && (!isAzure || !!ep);
+        var b = self.connBadge(p), inUse = c.active === p, locked = c.kind === 'emb' && busy;
+        var pick = function (to) { return function () { var t = Object.assign({}, self.state.provTab); t[c.kind] = to; self.setState({ provTab: t }); }; };
         return Object.assign(c, {
+          activeLabel: PROV_LABEL[c.active], tabLabel: PROV_TAB_LABEL[p],
+          tabs: c.provs.map(function (q) { return { label: PROV_TAB_LABEL[q] + (c.active === q ? '（使用中）' : ''), cls: q === p ? 'seg seg-on' : 'seg', selected: q === p ? 'true' : 'false', pick: pick(q) }; }),
           options: c.options.map(function (o) { return { v: o[0], label: o[1] }; }),
-          keyId: 'key-' + c.k, modelId: 'model-' + c.k, keyState: set ? '設定済み' : '未設定', keyCls: set ? 'badge b-ok' : 'badge b-warn',
-          placeholder: set ? '新しいキーを入れると置き換えます' : 'キーを入れてください', keyValue: s.keyIn[c.k], keyEmpty: !s.keyIn[c.k] || busy,
-          onKey: function (e) { var x = Object.assign({}, self.state.keyIn); x[c.k] = e.target.value; self.setState({ keyIn: x }); },
-          saveKey: function () { var x = Object.assign({}, self.state.keyIn), ks = Object.assign({}, self.state.keySet), cn = Object.assign({}, self.state.conn); x[c.k] = ''; ks[c.k] = true; cn[c.kind] = 'unchecked'; self.setState({ keyIn: x, keySet: ks, conn: cn, status: c.title + ' の API キーを保存しました。接続を確かめてください。' }); },
-          modelLocked: c.kind === 'emb' && busy, noteColor: c.warn ? '#7A4E08' : '#5E554A',
-          at: self.state.connAt[c.kind], checking: self.state.conn[c.kind] === 'checking',
-          check: function () { self.checkConn(c.kind); },
+          isAzure: isAzure, epId: 'ep-' + p, epEnv: { azure: 'AZURE_OPENAI_ENDPOINT', foundry: 'ANTHROPIC_FOUNDRY_BASE_URL' }[p] || '',
+          epState: ep || '未設定', epCls: ep ? 'badge b-mute mono' : 'badge b-warn', epValue: isAzure ? s.epIn[p] : '', epEmpty: !(isAzure && s.epIn[p]) || busy,
+          epPlaceholder: p === 'azure' ? 'https://〈リソース名〉.openai.azure.com' : 'https://〈リソース名〉.services.ai.azure.com',
+          onEp: function (e) { var x = Object.assign({}, self.state.epIn); x[p] = e.target.value; self.setState({ epIn: x }); },
+          saveEp: function () {
+            var v = self.state.epIn[p], m = /^https:\/\/([^\/]+\.(openai\.azure\.com|cognitiveservices\.azure\.com|services\.ai\.azure\.com))(\/.*)?$/.exec(v);
+            if (!m) { self.setState(self.errState('エンドポイントの形が正しくありません（https で、ホストが *.openai.azure.com・*.cognitiveservices.azure.com・*.services.ai.azure.com のもの）。')); return; }
+            var x = Object.assign({}, self.state.epIn), en = Object.assign({}, self.state.endpoint), cn = Object.assign({}, self.state.conn); x[p] = ''; en[p] = 'https://' + m[1] + (p === 'foundry' ? '/anthropic' : ''); cn[p] = 'unchecked';
+            self.setState({ epIn: x, endpoint: en, conn: cn, status: PROV_TAB_LABEL[p] + ' の接続情報を保存しました。接続を確かめてください。' });
+          },
+          keyId: 'key-' + p, modelId: 'model-' + c.kind, env: { openai: 'OPENAI_API_KEY', azure: 'AZURE_OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', foundry: 'ANTHROPIC_FOUNDRY_API_KEY' }[p],
+          keyState: set ? '設定済み' : '未設定', keyCls: set ? 'badge b-ok' : 'badge b-warn',
+          placeholder: set ? '新しいキーを入れると置き換えます' : 'キーを入れてください', keyValue: s.keyIn[p], keyEmpty: !s.keyIn[p] || busy,
+          onKey: function (e) { var x = Object.assign({}, self.state.keyIn); x[p] = e.target.value; self.setState({ keyIn: x }); },
+          saveKey: function () { var x = Object.assign({}, self.state.keyIn), ks = Object.assign({}, self.state.keySet), cn = Object.assign({}, self.state.conn); x[p] = ''; ks[p] = true; cn[p] = 'unchecked'; self.setState({ keyIn: x, keySet: ks, conn: cn, status: PROV_TAB_LABEL[p] + ' の接続情報を保存しました。接続を確かめてください。' }); },
+          inUse: inUse, notInUse: !inUse, cannotUse: !ready || locked,
+          useNote: !ready ? (isAzure ? 'キーとエンドポイントを保存すると使えます。' : 'キーを保存すると使えます。') : locked ? '処理が終わると切り替えられます。' : '',
+          useIt: function () { var o = {}; o[c.kind === 'emb' ? 'embProv' : 'llmProv'] = p; var cn = Object.assign({}, self.state.conn); cn[p] = cn[p] === 'ok' ? 'ok' : 'unchecked'; o.conn = cn; o.status = (c.kind === 'emb' ? '埋め込み' : 'LLM') + 'の接続先を「' + PROV_TAB_LABEL[p] + '」に切り替えました。接続を確かめてください。'; self.setState(o); },
+          hasTabNote: p === 'foundry', tabNote: 'Microsoft Foundry ではサーバー側のフォールバックが使えません。Sonnet・Opus が安全の判定で断ったときは、別のモデルで続けずに失敗します。',
+          modelLocked: locked, noteColor: '#5E554A',
+          at: s.connAt[p], checking: s.conn[p] === 'checking',
+          check: function () { self.checkConn(p); },
           cls: b.cls, label: b.label, msg: b.msg, msgColor: b.err ? '#7E2A12' : '#433B32'
         });
       }),
@@ -2668,22 +2716,22 @@ class Component extends DCLogic {
       statusCls: !s.status ? 'msg-none' : s.status === s.statusErr ? 'msg-err' : 'msg-ok'
     }, qv);
   }
-  checkConn(kind) {
-    var self = this, cn = Object.assign({}, this.state.conn);
-    cn[kind] = 'checking';
+  checkConn(prov) {
+    var self = this, cn = Object.assign({}, this.state.conn), kind = prov === 'anthropic' || prov === 'foundry' ? 'llm' : 'emb';
+    cn[prov] = 'checking';
     this.setState({ conn: cn });
     setTimeout(function () {
-      var fail = kind === 'llm' && (!!self.props.connFail || !!self.props.keyMissing), c2 = Object.assign({}, self.state.conn), at = Object.assign({}, self.state.connAt);
-      c2[kind] = fail ? 'fail' : 'ok'; at[kind] = stamp();
-      var fmsg = 'LLM の呼び出しに失敗しました（AuthenticationError: 401）。.env の接続情報を確かめてください。';
-      self.setState(Object.assign({ conn: c2, connAt: at }, fail ? self.errState(fmsg) : { status: (kind === 'llm' ? 'LLM ' : '埋め込み') + 'の接続を確かめました（OK）。' }));
+      var fail = (prov === 'anthropic' && (!!self.props.connFail || !!self.props.keyMissing)) || !self.state.keySet[prov] || ((prov === 'azure' || prov === 'foundry') && !self.state.endpoint[prov]);
+      var c2 = Object.assign({}, self.state.conn), at = Object.assign({}, self.state.connAt);
+      c2[prov] = fail ? 'fail' : 'ok'; at[prov] = stamp();
+      self.setState(Object.assign({ conn: c2, connAt: at }, fail ? self.errState(self.connBadge(prov).msg) : { status: (kind === 'llm' ? 'LLM ' : '埋め込み') + 'の接続を確かめました（OK）。' }));
     }, 1200);
   }
-  connBadge(kind) {
-    var c = this.state.conn[kind];
+  connBadge(prov) {
+    var c = this.state.conn[prov], kind = prov === 'anthropic' || prov === 'foundry' ? 'llm' : 'emb';
     if (c === 'checking') return { label: '確認中…', cls: 'badge b-info', msg: '', err: false };
     if (c === 'unchecked') return { label: '未確認', cls: 'badge b-mute', msg: '［接続を確かめる］で、小さな呼び出しを 1 回して確かめます（費用はごくわずかです）。', err: false };
-    if (c === 'fail') return { label: '失敗', cls: 'badge b-err', msg: 'LLM の呼び出しに失敗しました（AuthenticationError: 401）。.env の接続情報を確かめてください。', err: true };
+    if (c === 'fail') return { label: '失敗', cls: 'badge b-err', msg: (kind === 'llm' ? 'LLM' : '埋め込み') + 'の呼び出しに失敗しました（AuthenticationError: 401）。.env の接続情報を確かめてください。', err: true };
     return { label: 'OK', cls: 'badge b-ok', msg: kind === 'emb' ? (this.state.emb === 'text-embedding-3-large' ? 3072 : 1536) + ' 次元のベクトルが返りました。' : this.state.llm + ' から応答が返りました。', err: false };
   }
   jobRow(j) {

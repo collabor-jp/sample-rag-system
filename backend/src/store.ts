@@ -5,8 +5,9 @@ import type {
   CollectionView, CompareDetail, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
   EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, NeededCollectionView, NodeKind,
   PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionRecord, QuestionResultView, Readiness, SetEvaluationTargetView, SettingsView, StatusView, StoreContentView,
-  SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow,
+  SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow, EmbeddingProvider, LlmProvider, Provider,
 } from '../../shared/types.js';
+import { PROVIDER_LABEL, PROVIDERS } from '../../shared/types.js';
 import { checkConnection, getLlmModel, LLM_MODELS, resetClients } from './ai.js';
 import { CONFIG, dimsOf, EMBEDDING_MODELS, ENV_PATH, modelOfCollection } from './config.js';
 import { updateEnvFile } from './envFile.js';
@@ -66,7 +67,7 @@ export function statusView(): StatusView {
   const running = D.jobsWithStatus('実行中')[0];
   return {
     llmModel: getLlmModel(), llmModels: LLM_MODELS,
-    embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: dimsOf(CONFIG.embeddingModel),
+    embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: dimsOf(CONFIG.embeddingModel), llmProvider: CONFIG.llmProvider,
     runningJob: running ? toJobView(running) : null, hasPendingJobs: hasActiveJobs(),
   };
 }
@@ -78,15 +79,20 @@ export function setLlmModel(model: unknown): StatusView {
 }
 
 
-export function connectionCheck(target: unknown): Promise<ConnectionCheckResult> {
+export function connectionCheck(target: unknown, provider: unknown): Promise<ConnectionCheckResult> {
   if (target !== undefined && target !== 'llm' && target !== 'embedding') throw badRequest(MSG.E02, ['target は llm・embedding のどれか']);
-  return checkConnection(target as ConnectionTarget | undefined);
+  if (provider !== undefined && (target === undefined || !PROVIDERS[target as ConnectionTarget].includes(provider as Provider))) {
+    throw badRequest(MSG.E02, ['provider は、target が embedding なら openai・azure、llm なら anthropic・foundry のどれか']);
+  }
+  return checkConnection(target as ConnectionTarget | undefined, provider as Provider | undefined);
 }
 
 // ===== 設定（SC-08。B-053） =====
 export function settingsView(): SettingsView {
   return {
-    keys: { anthropic: !!process.env.ANTHROPIC_API_KEY, openai: !!process.env.OPENAI_API_KEY },
+    providers: { embedding: CONFIG.embeddingProvider, llm: CONFIG.llmProvider },
+    keys: Object.fromEntries(Object.entries(KEY_ENV).map(([k, env]) => [k, !!process.env[env]])) as Record<Provider, boolean>,
+    endpoints: { azure: process.env[ENDPOINT_ENV.azure] || null, foundry: process.env[ENDPOINT_ENV.foundry] || null },
     llmModel: getLlmModel(), llmModels: LLM_MODELS,
     embeddingModel: CONFIG.embeddingModel, embeddingModels: EMBEDDING_MODELS.map((m) => ({ ...m })),
     busy: hasActiveJobs(),
@@ -95,22 +101,65 @@ export function settingsView(): SettingsView {
 
 // 改行や「=」で .env に別の行を書き込ませないため、英数字と「-」「_」だけを受け付ける
 const KEY_FORM = /^[A-Za-z0-9_-]{10,300}$/;
-const KEY_ENV = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY' } as const;
+const KEY_ENV: Record<Provider, string> = { openai: 'OPENAI_API_KEY', azure: 'AZURE_OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', foundry: 'ANTHROPIC_FOUNDRY_API_KEY' };
+const ENDPOINT_ENV = { azure: 'AZURE_OPENAI_ENDPOINT', foundry: 'ANTHROPIC_FOUNDRY_BASE_URL' } as const;
+/** 受け付けるエンドポイントのホスト（BR-34）。API キーを任意の宛先に送らせないため、Azure のホストだけにする */
+const AZURE_HOST = /^[a-z0-9-]+\.(openai\.azure\.com|cognitiveservices\.azure\.com|services\.ai\.azure\.com)$/;
+const BODY_FIELDS: Record<string, { env: string; endpoint?: 'azure' | 'foundry' }> = {
+  openai: { env: KEY_ENV.openai }, azureOpenai: { env: KEY_ENV.azure }, anthropic: { env: KEY_ENV.anthropic }, foundry: { env: KEY_ENV.foundry },
+  azureOpenaiEndpoint: { env: ENDPOINT_ENV.azure, endpoint: 'azure' }, foundryEndpoint: { env: ENDPOINT_ENV.foundry, endpoint: 'foundry' },
+};
 
-/** API キーを .env に書く（FR-97）。値は返さない。処理の実行中・待ちは断る（BR-28） */
+/** エンドポイントを https://〈ホスト〉（Foundry は SDK の base URL の形の https://〈ホスト〉/anthropic）にそろえる。形が違えば null */
+export function normalizeEndpoint(v: unknown, kind: 'azure' | 'foundry'): string | null {
+  if (typeof v !== 'string' || v.length > 300) return null;
+  let u: URL;
+  try { u = new URL(v.trim()); } catch { return null; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password || !AZURE_HOST.test(u.hostname)) return null;
+  return `https://${u.hostname}${kind === 'foundry' ? '/anthropic' : ''}`;
+}
+
+/** API キー・エンドポイントを .env に書く（FR-97）。キーの値は返さない。処理の実行中・待ちは断る（BR-28） */
 export function saveKeys(body: Record<string, unknown>): SettingsView {
   const patch: Record<string, string> = {};
-  for (const k of Object.keys(body)) if (!(k in KEY_ENV)) throw badRequest(MSG.E02, [`${k} は受け付けません（anthropic・openai）`]);
-  for (const [k, env] of Object.entries(KEY_ENV)) {
+  for (const k of Object.keys(body)) if (!(k in BODY_FIELDS)) throw badRequest(MSG.E02, [`${k} は受け付けません（${Object.keys(BODY_FIELDS).join('・')}）`]);
+  for (const [k, f] of Object.entries(BODY_FIELDS)) {
     const v = body[k];
     if (v === undefined) continue;
-    if (typeof v !== 'string' || !KEY_FORM.test(v)) throw badRequest(MSG.E52);
-    patch[env] = v;
+    if (f.endpoint) {
+      const ep = normalizeEndpoint(v, f.endpoint);
+      if (!ep) throw badRequest(MSG.E68);
+      patch[f.env] = ep;
+    } else {
+      if (typeof v !== 'string' || !KEY_FORM.test(v)) throw badRequest(MSG.E52);
+      patch[f.env] = v;
+    }
   }
-  if (!Object.keys(patch).length) throw badRequest(MSG.E02, ['anthropic か openai のキー']);
+  if (!Object.keys(patch).length) throw badRequest(MSG.E02, ['キーかエンドポイントを 1 つ以上']);
   if (hasActiveJobs()) throw ruleViolation(MSG.E50);
   updateEnvFile(patch);
   resetClients();
+  return settingsView();
+}
+
+/** その接続先のキー（Azure はキーとエンドポイント）があるか */
+const isReady = (p: Provider) => !!process.env[KEY_ENV[p]] && (p === 'openai' || p === 'anthropic' || !!process.env[ENDPOINT_ENV[p]]);
+
+/** 使う接続先を切り替えて .env に書く（FR-103）。埋め込みは処理の実行中・待ちは断る（BR-28）。LLM はモデルと同じく処理中でも切り替えられる */
+export function setProvider(target: unknown, provider: unknown): SettingsView {
+  if ((target !== 'embedding' && target !== 'llm') || !PROVIDERS[target].includes(provider as Provider)) {
+    throw badRequest(MSG.E02, ['target は embedding（provider は openai・azure）か llm（provider は anthropic・foundry）']);
+  }
+  const p = provider as Provider;
+  if (!isReady(p)) throw ruleViolation(MSG.E69(PROVIDER_LABEL[p]));
+  if (target === 'embedding') {
+    if (hasActiveJobs()) throw ruleViolation(MSG.E50);
+    updateEnvFile({ EMBEDDING_PROVIDER: p });
+    CONFIG.embeddingProvider = p as EmbeddingProvider;
+  } else {
+    updateEnvFile({ LLM_PROVIDER: p });
+    CONFIG.llmProvider = p as LlmProvider;
+  }
   return settingsView();
 }
 

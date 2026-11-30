@@ -232,7 +232,7 @@ sequenceDiagram
 | # | メソッドとパス | 用途 | リクエスト | 成功時の応答 | 主なエラー |
 |---|---|---|---|---|---|
 | 1 | `GET /api/status` | ヘッダー（埋め込みの設定・LLM のモデル・実行中の処理） | — | 200 `StatusView` | — |
-| 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる（FR-99） | `{ "target": "llm" }`（`llm`／`embedding`。省くと両方） | 200 `ConnectionCheckResult` | 400 |
+| 2 | `POST /api/connection-check` | 埋め込みと LLM の接続を確かめる（FR-99） | `{ "target": "llm", "provider": "foundry" }`（target は `llm`／`embedding`。省くと両方。provider は接続先〔`openai`／`azure`／`anthropic`／`foundry`〕で、省くと使っている接続先。B-071） | 200 `ConnectionCheckResult` | 400 |
 | 3 | `GET /api/documents` | 文書の一覧と件数 | — | 200 `DocumentListView` | — |
 | 4 | `POST /api/documents/ingest` | 未登録・利用中（要再登録）の文書の投入を受け付ける | — | 202 `JobAccepted` | 422（MSG-E11） |
 | 5 | `DELETE /api/documents/:docId` | 文書のチャンクをすべてのコレクションから消す（`docId` は URL エンコードした「フォルダー名/ファイル名」） | — | 200 `DocumentView` | 404・422（MSG-E07・E13） |
@@ -242,9 +242,10 @@ sequenceDiagram
 | 5d | `DELETE /api/sources/:sourceId` | 読み込み元を解除し、その下の文書のチャンクをすべてのコレクションから消す（FR-08） | — | 200 `{ removedDocs: number }` | 403・404・422（MSG-E07） |
 | 6 | `GET /api/pipelines` | 既定のパイプラインの一覧 | — | 200 `PipelineRowView[]` | — |
 | 7 | `GET /api/pipelines/:pipelineId` | 明細（既定のパイプラインと独自のパイプライン） | — | 200 `PipelineDetailView` | 404 |
-| 8a | `GET /api/settings` | 設定のタブ（キーの状態・モデル・選べるモデル・処理中か） | — | 200 `SettingsView` | — |
+| 8a | `GET /api/settings` | 設定のタブ（使っている接続先・接続先ごとのキーの状態とエンドポイント・モデル・選べるモデル・処理中か） | — | 200 `SettingsView` | — |
 | 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5" }` | 200 `StatusView`（`llmModel` を含む） | 400・403 |
-| 8c | `PUT /api/settings/keys` | API キーを `.env` に書く（FR-97。値は返さない） | `{ "anthropic": "sk-ant-…" }` か `{ "openai": "sk-…" }`（どちらか・両方） | 200 `SettingsView` | 400（MSG-E02・E52）・403（MSG-E51）・422（MSG-E50） |
+| 8c | `PUT /api/settings/keys` | API キー・エンドポイントを `.env` に書く（FR-97。キーの値は返さない） | `{ "openai"?, "azureOpenai"?, "azureOpenaiEndpoint"?, "anthropic"?, "foundry"?, "foundryEndpoint"? }`（1 つ以上。エンドポイントは BR-34 の形にそろえて書く） | 200 `SettingsView` | 400（MSG-E02・E52・E68）・403（MSG-E51）・422（MSG-E50） |
+| 8e | `PUT /api/settings/provider` | 使う接続先を切り替えて `.env` の `EMBEDDING_PROVIDER`・`LLM_PROVIDER` に書く（FR-103） | `{ "target": "embedding", "provider": "azure" }`（embedding は `openai`／`azure`、llm は `anthropic`／`foundry`） | 200 `SettingsView` | 400・403・422（MSG-E69。埋め込みは MSG-E50 も） |
 | 8d | `PUT /api/settings/embedding-model` | コレクションを追加するときの既定の埋め込みのモデルを切り替えて `.env` に書く（FR-98。作成済みのコレクションは変えない） | `{ "embeddingModel": "text-embedding-3-large" }` | 200 `SettingsView` | 400・403・422（MSG-E50） |
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |
 | 10 | `GET /api/pipelines/:pipelineId/evaluation` | 評価の結果（指標・前提との比較・実行・質問ごとの結果。指標と比較は選んだ評価セット・今の文書の組の実行） | `?collectionId=&questionSetId=` | 200 `EvaluationView` | 404・422 |

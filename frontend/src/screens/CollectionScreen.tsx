@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ChunkCountView, ChunkSize, CollectionInput, CollectionListView, CollectionPreview, CollectionView, EmbeddingModel, JobAccepted, LoadMode } from '../../../shared/types';
+import type { ChunkCountView, ChunkSize, CollectionInput, CollectionListView, CollectionPreview, CollectionView, EmbeddingModel, JobAccepted, LoadMode, Provider } from '../../../shared/types';
+import { PROVIDER_LABEL } from '../../../shared/types';
 import { api, qs } from '../api';
 import { Pill, Segment, readyCls } from '../components/ui';
 import type { Ctx } from '../ctx';
@@ -63,7 +64,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
         {seg}
         <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 10, fontSize: 13, whiteSpace: 'nowrap' }}>
           <span className="lbl">追加するときの既定の埋め込みのモデル（設定のタブ）</span>
-          <span className="mono" style={{ fontSize: 13, fontWeight: 500 }} data-testid="coll-embedding">{e ? `${e.provider === 'openai' ? 'OpenAI' : e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 500 }} data-testid="coll-embedding">{e ? `${PROVIDER_LABEL[e.provider as Provider] ?? e.provider} / ${e.model} · ${e.dimensions} 次元` : '—'}</span>
           <button type="button" className="btn-link" style={{ minHeight: 0, padding: 0 }} onClick={() => ctx.goto('conn')} data-testid="open-settings">設定で変える</button>
         </div>
       </div>

@@ -1,13 +1,16 @@
+import AnthropicFoundry from '@anthropic-ai/foundry-sdk';
 import Anthropic from '@anthropic-ai/sdk';
-import OpenAI from 'openai';
-import type { ConnectionCheckResult, ConnectionTarget, LlmModel } from '../../shared/types.js';
+import OpenAI, { AzureOpenAI } from 'openai';
+import type { ConnectionCheckResult, ConnectionTarget, EmbeddingProvider, LlmModel, LlmProvider, Provider } from '../../shared/types.js';
+import { PROVIDER_LABEL } from '../../shared/types.js';
 import { now } from './dates.js';
 import { CONFIG, dimsOf } from './config.js';
 import { getSetting } from './db.js';
 import { AiError } from './errors.js';
 import { MSG } from './messages.js';
 
-// 埋め込み（OpenAI）と LLM（Anthropic の Claude）の呼び出しを 1 か所にまとめる。
+// 埋め込み（OpenAI か Azure OpenAI）と LLM（Anthropic か Azure 上の Claude〔Microsoft Foundry〕）の呼び出しを 1 か所にまとめる。
+// 接続先は CONFIG.embeddingProvider・llmProvider（FR-103）。Azure のデプロイ名はモデル名と同じとする（B-071）。
 // 呼び出し回数とトークン数は Meter に数える。AI_PROVIDER=fake のときは決まった応答を返す（テスト用）。
 
 export const LLM_MODELS: LlmModel[] = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
@@ -47,13 +50,18 @@ export function resetFakeCalls(): void {
 }
 
 // ===== 埋め込み =====
-let openai: OpenAI | null = null;
-const openaiClient = () => (openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY ?? '' }));
+/** Azure OpenAI の api-version（GA。埋め込みに使う） */
+const AZURE_OPENAI_API_VERSION = '2024-10-21';
+let embClients: Partial<Record<EmbeddingProvider, OpenAI>> = {};
+/** 接続先のクライアント。キーやエンドポイントがないと例外を投げる（呼び出しの失敗として MSG-E42 にする） */
+const embClient = (p: EmbeddingProvider): OpenAI => (embClients[p] ??= p === 'azure'
+  ? new AzureOpenAI({ endpoint: process.env.AZURE_OPENAI_ENDPOINT || undefined, apiKey: process.env.AZURE_OPENAI_API_KEY ?? '', apiVersion: AZURE_OPENAI_API_VERSION })
+  : new OpenAI({ apiKey: process.env.OPENAI_API_KEY ?? '' }));
 
-/** API キーを SC-08 で変えたとき、次の呼び出しから新しいキーで接続し直す */
+/** API キー・エンドポイントを SC-08 で変えたとき、次の呼び出しから新しい接続情報で接続し直す */
 export function resetClients(): void {
-  openai = null;
-  anthropic = null;
+  embClients = {};
+  llmClients = {};
 }
 
 function describeOpenAiError(e: unknown): string {
@@ -61,6 +69,7 @@ function describeOpenAiError(e: unknown): string {
   if (e instanceof OpenAI.AuthenticationError) return 'AuthenticationError: 401';
   if (e instanceof OpenAI.APIConnectionError) return 'APIConnectionError';
   if (e instanceof OpenAI.APIError) return `APIError: ${e.status ?? ''}`.trim();
+  if (e instanceof OpenAI.OpenAIError) return 'OpenAIError: 接続情報が足りません';
   return e instanceof Error ? e.name : 'Error';
 }
 
@@ -76,8 +85,8 @@ function fakeEmbedding(text: string, dims: number): number[] {
   return v.map((x) => x / norm);
 }
 
-/** 埋め込む。モデルは、入れる先・探す先のコレクションのモデル（BR-02） */
-export async function embed(texts: string[], model: string, meter?: Meter): Promise<number[][]> {
+/** 埋め込む。モデルは、入れる先・探す先のコレクションのモデル（BR-02）。接続先は省くと使っている接続先（接続の確認だけが別の接続先を渡す） */
+export async function embed(texts: string[], model: string, meter?: Meter, provider: EmbeddingProvider = CONFIG.embeddingProvider): Promise<number[][]> {
   const out: number[][] = [];
   for (let i = 0; i < texts.length; i += 96) {
     const part = texts.slice(i, i + 96).map((t) => t.slice(0, 8000) || ' ');
@@ -89,7 +98,7 @@ export async function embed(texts: string[], model: string, meter?: Meter): Prom
       continue;
     }
     try {
-      const res = await openaiClient().embeddings.create({ model, input: part });
+      const res = await embClient(provider).embeddings.create({ model, input: part });
       out.push(...res.data.sort((a, b) => a.index - b.index).map((d) => d.embedding));
       if (meter) meter.tokens += res.usage?.total_tokens ?? 0;
     } catch (e) {
@@ -100,8 +109,10 @@ export async function embed(texts: string[], model: string, meter?: Meter): Prom
 }
 
 // ===== LLM =====
-let anthropic: Anthropic | null = null;
-const anthropicClient = () => (anthropic ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY ?? '' }));
+let llmClients: Partial<Record<LlmProvider, Anthropic | AnthropicFoundry>> = {};
+const llmClient = (p: LlmProvider): Anthropic | AnthropicFoundry => (llmClients[p] ??= p === 'foundry'
+  ? new AnthropicFoundry({ baseURL: process.env.ANTHROPIC_FOUNDRY_BASE_URL || undefined, apiKey: process.env.ANTHROPIC_FOUNDRY_API_KEY ?? '' })
+  : new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY ?? '' }));
 
 function describeAnthropicError(e: unknown): string {
   if (e instanceof Anthropic.RateLimitError) return 'RateLimitError: 429 Too Many Requests';
@@ -111,6 +122,7 @@ function describeAnthropicError(e: unknown): string {
   if (e instanceof Anthropic.APIConnectionError) return 'APIConnectionError';
   if (e instanceof Anthropic.APIError) return `APIError: ${e.status ?? ''}`.trim();
   if (e instanceof AiError) return e.message;
+  if (e instanceof Anthropic.AnthropicError) return 'AnthropicError: 接続情報が足りません';
   return e instanceof Error ? e.name : 'Error';
 }
 
@@ -126,6 +138,8 @@ export interface CompleteOptions {
   user: string;
   meter?: Meter;
   maxTokens?: number;
+  /** 省くと使っている接続先（接続の確認だけが別の接続先を渡す） */
+  provider?: LlmProvider;
 }
 
 export async function complete(o: CompleteOptions): Promise<string> {
@@ -143,8 +157,10 @@ export async function complete(o: CompleteOptions): Promise<string> {
     let content: { type: string; text?: string }[];
     let stopReason: string | null;
     let tokens = 0;
-    if (model === 'claude-haiku-5-5') {
-      const res = await anthropicClient().messages.create({
+    const provider = o.provider ?? CONFIG.llmProvider;
+    // Haiku と、Microsoft Foundry（サーバー側のフォールバックがない）は、フォールバックなしで呼ぶ（B-071）
+    if (model === 'claude-haiku-5-5' || provider === 'foundry') {
+      const res = await llmClient(provider).messages.create({
         model, max_tokens: maxTokens, system: o.system, output_config: { effort: EFFORT[o.task] },
         messages: [{ role: 'user', content: o.user }],
       });
@@ -152,7 +168,7 @@ export async function complete(o: CompleteOptions): Promise<string> {
       tokens = res.usage.input_tokens + res.usage.output_tokens;
     } else {
       // Opus 5.5・Sonnet 5.5 は、安全の判定で断られたときに別のモデルで続ける（server-side fallback）
-      const res = await anthropicClient().beta.messages.create({
+      const res = await llmClient(provider).beta.messages.create({
         model, max_tokens: maxTokens, system: o.system, output_config: { effort: EFFORT[o.task] },
         betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
         messages: [{ role: 'user', content: o.user }],
@@ -180,12 +196,12 @@ export function parseJson<T>(text: string, fallback: T): T {
   }
 }
 
-/** 接続の確認（FR-99）。target を省くと両方を確かめる */
-export async function checkConnection(target?: ConnectionTarget): Promise<ConnectionCheckResult> {
+/** 接続の確認（FR-99）。target を省くと両方を確かめる。provider を省くと使っている接続先 */
+export async function checkConnection(target?: ConnectionTarget, provider?: Provider): Promise<ConnectionCheckResult> {
   const result: ConnectionCheckResult = { embedding: null, llm: null, error: null, messages: { embedding: null, llm: null }, checkedAt: now() };
   if (target !== 'llm') {
     try {
-      const [v] = await embed(['接続の確認'], CONFIG.embeddingModel);
+      const [v] = await embed(['接続の確認'], CONFIG.embeddingModel, undefined, (provider as EmbeddingProvider | undefined) ?? CONFIG.embeddingProvider);
       result.embedding = 'OK';
       result.messages.embedding = `${v.length} 次元のベクトルが返りました。`;
     } catch (e) {
@@ -195,9 +211,10 @@ export async function checkConnection(target?: ConnectionTarget): Promise<Connec
   }
   if (target !== 'embedding') {
     try {
-      await complete({ task: 'ping', system: '「OK」とだけ答えてください。', user: '接続の確認', maxTokens: 16 });
+      const p = (provider as LlmProvider | undefined) ?? CONFIG.llmProvider;
+      await complete({ task: 'ping', system: '「OK」とだけ答えてください。', user: '接続の確認', maxTokens: 16, provider: p });
       result.llm = 'OK';
-      result.messages.llm = `${getLlmModel()} から応答が返りました。`;
+      result.messages.llm = `${PROVIDER_LABEL[p]} の ${getLlmModel()} から応答が返りました。`;
     } catch (e) {
       result.llm = '失敗';
       result.messages.llm = (e as Error).message;

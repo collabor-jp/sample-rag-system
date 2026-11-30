@@ -972,7 +972,7 @@ test('タブの説明はタブにマウスを載せたときのツールチッ�
     ['jobs', '処理', 'すべてのパイプラインを通して 1 件ずつ順に実行します'],
     ['db', 'データ管理（開発者向け）', '読み取りだけで参照します'],
     ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先'],
-    ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます'],
+    ['conn', '設定', '埋め込みと LLM のそれぞれで、接続先ごとにキー（Azure はエンドポイントも）を入れ、使う接続先とモデルを選び、接続を確かめます'],
   ];
   for (const [k, name, desc] of tabs) {
     await tab(page, k);
@@ -994,7 +994,7 @@ test('タブの説明はタブにマウスを載せたときのツールチッ�
 test('AC-59 設定のタブの［接続を確かめる］で API キーごとに OK になり MSG-02、ヘッダーは表示だけ、［折りたたむ］で 1 段になる', async ({ page }) => {
   await page.goto('/');
   // ヘッダーにはモデルのセレクトと［接続を確かめる］がない
-  await expect(page.getByTestId('header-llm-model')).toHaveText('claude-haiku-5-5');
+  await expect(page.getByTestId('header-llm-model')).toHaveText('Anthropic / claude-haiku-5-5');
   await expect(page.locator('header select')).toHaveCount(0);
   await expect(page.locator('header button', { hasText: '接続を確かめる' })).toHaveCount(0);
   await expect(page.getByTestId('conn-embedding')).toHaveText('未確認');
@@ -1030,7 +1030,7 @@ test('AC-87 設定のタブで API キーを保存すると「設定済み」に
   await page.getByTestId('key-input-openai').fill(same);
   await expect(page.getByTestId('key-input-openai')).toHaveAttribute('type', 'password');
   await page.getByTestId('key-save-openai').click();
-  await expect(footer(page)).toHaveText('OpenAI の API キーを保存しました。接続を確かめてください。');
+  await expect(footer(page)).toHaveText('OpenAI の接続情報を保存しました。接続を確かめてください。');
   await expect(page.getByTestId('key-input-openai')).toHaveValue('');
   await expect(page.getByTestId('key-state-openai')).toHaveText('設定済み');
   await expect(page.locator('body')).not.toContainText('DO-NOT-LEAK');
@@ -1042,7 +1042,7 @@ test('AC-71 設定のタブで claude-sonnet-5-5 を選ぶと MSG-23 が出て�
   await expect(page.getByTestId('settings-llm-model')).toHaveValue('claude-haiku-5-5');
   await page.getByTestId('settings-llm-model').selectOption('claude-sonnet-5-5');
   await expect(footer(page)).toHaveText('LLM のモデルを「claude-sonnet-5-5」に切り替えました。');
-  await expect(page.getByTestId('header-llm-model')).toHaveText('claude-sonnet-5-5');
+  await expect(page.getByTestId('header-llm-model')).toHaveText('Anthropic / claude-sonnet-5-5');
   try {
     await tab(page, 'method');
     await page.getByTestId('pipeline-toggle-flat_1500').click();
@@ -1171,6 +1171,62 @@ test.describe('別の構成の画面', () => {
       // もう一度押すと閉じる
       await row.getByTestId('job-toggle').click();
       await expect(page.getByTestId('job-log')).toHaveCount(0);
+      await page.close();
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test('AC-122 設定のタブで埋め込み・LLM の接続先をタブで見て、Azure OpenAI を保存して［この接続先を使う］で切り替える／AC-125 未設定の接続先は押せない', async ({ browser }) => {
+    const s = await new Stack('settings-azure-ui', 15, true).start();
+    try {
+      const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
+      await page.goto('/');
+      await expect(page.getByTestId('header-embedding')).toHaveText('OpenAI / text-embedding-3-small');
+      await tab(page, 'conn');
+      // 埋め込みと LLM の枠が横に並び、使っている接続先のタブを開いている
+      const emb = (await page.getByTestId('settings-frame-embedding').boundingBox())!;
+      const llm = (await page.getByTestId('settings-frame-llm').boundingBox())!;
+      expect(Math.abs(emb.y - llm.y)).toBeLessThan(2);
+      expect(llm.x).toBeGreaterThan(emb.x + emb.width - 1);
+      await expect(page.getByTestId('settings-active-embedding')).toHaveText('使用中：OpenAI');
+      await expect(page.getByTestId('settings-tab-embedding-openai')).toHaveText('OpenAI（使用中）');
+      await expect(page.getByTestId('settings-card-openai')).toContainText('この接続先を使っています。');
+      // タブは表示を切り替えるだけ
+      await page.getByTestId('settings-tab-embedding-azure').click();
+      await expect(page.getByTestId('settings-active-embedding')).toHaveText('使用中：OpenAI');
+      await expect(page.getByTestId('endpoint-state-azure')).toHaveText('未設定');
+      await expect(page.getByTestId('key-state-azure')).toHaveText('未設定');
+      // AC-125 未設定の接続先は押せない
+      await expect(page.getByTestId('use-azure')).toBeDisabled();
+      await expect(page.getByTestId('settings-card-azure')).toContainText('キーとエンドポイントを保存すると使えます。');
+      await page.getByTestId('settings-tab-llm-foundry').click();
+      await expect(page.getByTestId('use-foundry')).toBeDisabled();
+      await expect(page.getByTestId('settings-card-foundry')).toContainText('別のモデルで続けずに失敗します');
+      // Azure 以外のエンドポイントは MSG-E68
+      await page.getByTestId('endpoint-input-azure').fill('https://evil.example.com');
+      await page.getByTestId('endpoint-save-azure').click();
+      await expect(footer(page)).toHaveText('エンドポイントの形が正しくありません（https で、ホストが *.openai.azure.com・*.cognitiveservices.azure.com・*.services.ai.azure.com のもの）。');
+      // キーとエンドポイントを保存すると使える
+      await page.getByTestId('endpoint-input-azure').fill('https://res.openai.azure.com/');
+      await page.getByTestId('endpoint-save-azure').click();
+      await expect(footer(page)).toHaveText('Azure OpenAI の接続情報を保存しました。接続を確かめてください。');
+      await expect(page.getByTestId('endpoint-state-azure')).toHaveText('https://res.openai.azure.com');
+      await expect(page.getByTestId('use-azure')).toBeDisabled();
+      await page.getByTestId('key-input-azure').fill('aoai-ui-SECRET-0123456789');
+      await page.getByTestId('key-save-azure').click();
+      await expect(page.getByTestId('key-state-azure')).toHaveText('設定済み');
+      // 使う前に、Azure OpenAI の接続を確かめられる（ヘッダーは使っている OpenAI の状態のまま）
+      await page.getByTestId('conn-check-embedding').click();
+      await expect(page.getByTestId('conn-state-embedding')).toHaveText('OK');
+      await expect(page.getByTestId('conn-embedding')).toHaveText('未確認');
+      await page.getByTestId('use-azure').click();
+      await expect(footer(page)).toHaveText('埋め込みの接続先を「Azure OpenAI」に切り替えました。接続を確かめてください。');
+      await expect(page.getByTestId('settings-active-embedding')).toHaveText('使用中：Azure OpenAI');
+      await expect(page.getByTestId('settings-tab-embedding-azure')).toHaveText('Azure OpenAI（使用中）');
+      await expect(page.getByTestId('header-embedding')).toHaveText('Azure OpenAI / text-embedding-3-small');
+      await expect(page.getByTestId('conn-embedding')).toHaveText('OK');
+      await expect(page.locator('body')).not.toContainText('SECRET');
       await page.close();
     } finally {
       await s.stop();

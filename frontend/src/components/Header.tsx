@@ -1,4 +1,5 @@
 import type { StatusView } from '../../../shared/types';
+import { PROVIDER_LABEL } from '../../../shared/types';
 import { Pill, useTooltip } from './ui';
 
 export type Tab = 'data' | 'method' | 'compare' | 'ask' | 'jobs' | 'db' | 'coll' | 'conn';
@@ -11,7 +12,7 @@ export const TABS: [Tab, string, string][] = [
   ['ask', '質問', '1 つの質問に、すべてか選んだパイプラインで答え、回答と根拠をパイプラインごとに並べて見比べます。処理にせず、その場で答えます（保存しません）。'],
   ['jobs', '処理', '投入・作成・再計算・評価は、すべてのパイプラインを通して 1 件ずつ順に実行します。実行中は自動で更新します。行を押すと、その処理のログが開きます。'],
   ['db', 'データ管理（開発者向け）', 'すべてのデータを、ストア → 情報の種類 → テーブル・コレクションの順にたどり、読み取りだけで参照します（先頭 100 行、長い文字列は 200 字で切ります）。'],
-  ['conn', '設定', 'API キーごとに、キーを入れ、使うモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。'],
+  ['conn', '設定', '埋め込みと LLM のそれぞれで、接続先ごとにキー（Azure はエンドポイントも）を入れ、使う接続先とモデルを選び、接続を確かめます。キーは .env に書き、画面には出しません。'],
 ];
 export type ConnState = '未確認' | '確認中…' | 'OK' | '失敗';
 
@@ -40,8 +41,8 @@ export function Header({ status, tab, onTab, open, onToggle, embConn, llmConn }:
             </span>
           )}
           <dl style={{ margin: 0, display: 'flex', flexWrap: 'wrap', gap: '8px 20px', fontSize: 13 }}>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込み</dt><dd style={{ margin: 0 }}><Pill cls="b-mute" mono>{status ? `${status.embeddingProvider === 'openai' ? 'OpenAI' : status.embeddingProvider} / ${status.embeddingModel}` : '—'}</Pill></dd></div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM</dt><dd style={{ margin: 0 }}><Pill cls="b-mute" mono testId="header-llm-model">{status?.llmModel ?? '—'}</Pill></dd></div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込み</dt><dd style={{ margin: 0 }}><Pill cls="b-mute" mono testId="header-embedding">{status ? `${PROVIDER_LABEL[status.embeddingProvider]} / ${status.embeddingModel}` : '—'}</Pill></dd></div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM</dt><dd style={{ margin: 0 }}><Pill cls="b-mute" mono testId="header-llm-model">{status ? `${PROVIDER_LABEL[status.llmProvider]} / ${status.llmModel}` : '—'}</Pill></dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>埋め込みの接続</dt><dd style={{ margin: 0 }}><Pill cls={connCls(embConn)} testId="conn-embedding">{embConn}</Pill></dd></div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><dt style={{ color: '#5E554A' }}>LLM の接続</dt><dd style={{ margin: 0 }}><Pill cls={connCls(llmConn)} testId="conn-llm">{llmConn}</Pill></dd></div>
           </dl>

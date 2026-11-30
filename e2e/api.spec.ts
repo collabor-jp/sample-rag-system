@@ -803,7 +803,9 @@ test.describe('別の構成で起動するもの', () => {
     try {
       // 設定の取得はキーの有無だけ
       const v0 = (await (await s.api.get('/api/settings')).json()) as SettingsView;
-      expect(v0.keys).toEqual({ anthropic: true, openai: true });
+      expect(v0.keys).toEqual({ openai: true, azure: false, anthropic: true, foundry: false });
+      expect(v0.providers).toEqual({ embedding: 'openai', llm: 'anthropic' });
+      expect(v0.endpoints).toEqual({ azure: null, foundry: null });
       expect(v0.embeddingModel).toBe('text-embedding-3-small');
       expect(JSON.stringify(v0)).not.toContain('DO-NOT-LEAK');
       // AC-87 保存すると .env の行が置き換わり、ほかの行は残る。応答にキーの値は出ない
@@ -852,7 +854,8 @@ test.describe('別の構成で起動するもの', () => {
       expect(fs.readFileSync(envPath, 'utf8')).not.toContain('EVIL');
       expect((await s.api.put('/api/settings/llm-model', { data: { llmModel: 'claude-haiku-5-5' }, headers: { Origin: `http://localhost:${portOf(APP_SYSTEM, 'frontend')}` } })).status()).toBe(200);
 
-      // AC-89 処理の実行中・待ちは、キーと埋め込みのモデルを変えられない
+      // AC-89・AC-124 処理の実行中・待ちは、キー・エンドポイントと、埋め込みの接続先・モデルを変えられない（切り替えられる状態にしてから確かめる）
+      expect((await s.api.put('/api/settings/keys', { data: { azureOpenai: 'aoai-key-0123456789', azureOpenaiEndpoint: 'https://busy.openai.azure.com' } })).status()).toBe(200);
       await s.restartBackend({ FAKE_DELAY_MS: '100' });
       expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
       expect(((await (await s.api.get('/api/settings')).json()) as SettingsView).busy).toBe(true);
@@ -860,15 +863,75 @@ test.describe('別の構成で起動するもの', () => {
       for (const b of [
         await s.api.put('/api/settings/keys', { data: { openai: 'sk-openai-BUSY-0123456789' } }),
         await s.api.put('/api/settings/embedding-model', { data: { embeddingModel: 'text-embedding-3-large' } }),
+        await s.api.put('/api/settings/keys', { data: { azureOpenaiEndpoint: 'https://other.openai.azure.com' } }),
+        await s.api.put('/api/settings/provider', { data: { target: 'embedding', provider: 'azure' } }),
       ]) {
         expect(b.status()).toBe(422);
-        expect(await errorOf(b)).toBe('処理の実行中・待ちがあるあいだは、API キーと埋め込みのモデルを変えられません。処理のタブで終わるのを待ってください。');
+        expect(await errorOf(b)).toBe('処理の実行中・待ちがあるあいだは、API キー・エンドポイントと、埋め込みの接続先・モデルを変えられません。処理のタブで終わるのを待ってください。');
       }
+      // LLM のモデルは処理中でも変えられる（BR-28）
+      expect((await s.api.put('/api/settings/llm-model', { data: { llmModel: 'claude-haiku-5-5' } })).status()).toBe(200);
       expect(fs.readFileSync(envPath, 'utf8')).toBe(before);
       await waitIdle(s.api);
       // バックエンドのログにキーの値が出ない
       expect(s.log).not.toContain(newKey);
       expect(s.log).not.toContain('DO-NOT-LEAK');
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test('AC-122 Azure OpenAI に切り替えても作成済みのコレクションはそのまま使える／AC-123 Azure 以外のエンドポイントは 400／AC-125 未設定の接続先には切り替えられない', async () => {
+    const s = await new Stack('settings-azure-api', 14).start();
+    const envPath = path.join(s.dir, '.env');
+    try {
+      expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
+      await waitIdle(s.api);
+      expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      // AC-125 キー・エンドポイントがない接続先には切り替えられない（422）
+      for (const [target, provider, label] of [['embedding', 'azure', 'Azure OpenAI'], ['llm', 'foundry', 'Azure']]) {
+        const r = await s.api.put('/api/settings/provider', { data: { target, provider } });
+        expect(r.status()).toBe(422);
+        expect(await errorOf(r)).toBe(`「${label}」は、API キー（Azure はキーとエンドポイント）を保存してから使ってください。`);
+      }
+      expect((await s.api.put('/api/settings/provider', { data: { target: 'embedding', provider: 'foundry' } })).status()).toBe(400);
+      // キーだけではまだ切り替えられない
+      const key = 'aoai-SECRET-0123456789';
+      expect((await s.api.put('/api/settings/keys', { data: { azureOpenai: key } })).status()).toBe(200);
+      expect((await s.api.put('/api/settings/provider', { data: { target: 'embedding', provider: 'azure' } })).status()).toBe(422);
+      // AC-123 Azure 以外のホスト・http・URL でない値は 400 と MSG-E68。.env は変わらない
+      const before = fs.readFileSync(envPath, 'utf8');
+      for (const ep of ['https://evil.example.com', 'http://res.openai.azure.com', 'res.openai.azure.com', 'https://openai.azure.com.evil.com', 'https://res.openai.azure.com:8443']) {
+        const r = await s.api.put('/api/settings/keys', { data: { azureOpenaiEndpoint: ep } });
+        expect(r.status(), ep).toBe(400);
+        expect(await errorOf(r)).toBe('エンドポイントの形が正しくありません（https で、ホストが *.openai.azure.com・*.cognitiveservices.azure.com・*.services.ai.azure.com のもの）。');
+      }
+      expect(fs.readFileSync(envPath, 'utf8')).toBe(before);
+      // エンドポイントは https://〈ホスト〉（Foundry は /anthropic を付ける）にそろえて保存し、値を返す。キーの値は返さない
+      const v = (await (await s.api.put('/api/settings/keys', { data: { azureOpenaiEndpoint: 'https://res.openai.azure.com/openai/deployments/x?api-version=1', foundryEndpoint: 'https://res2.services.ai.azure.com/anthropic/v1/messages' } })).json()) as SettingsView;
+      expect(v.endpoints).toEqual({ azure: 'https://res.openai.azure.com', foundry: 'https://res2.services.ai.azure.com/anthropic' });
+      expect(v.keys).toEqual({ openai: true, azure: true, anthropic: true, foundry: false });
+      expect(JSON.stringify(v)).not.toContain(key);
+      // AC-122 切り替えると .env に書かれ、ステータスの接続先が変わる。作成済みのコレクションとパイプラインはそのまま
+      const sw = (await (await s.api.put('/api/settings/provider', { data: { target: 'embedding', provider: 'azure' } })).json()) as SettingsView;
+      expect(sw.providers).toEqual({ embedding: 'azure', llm: 'anthropic' });
+      const env = fs.readFileSync(envPath, 'utf8');
+      expect(env).toMatch(/^EMBEDDING_PROVIDER=azure$/m);
+      expect(env).toMatch(/^AZURE_OPENAI_ENDPOINT=https:\/\/res\.openai\.azure\.com$/m);
+      expect(((await (await s.api.get('/api/status')).json()) as StatusView).embeddingProvider).toBe('azure');
+      const coll = ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((x) => x.collectionId === 'flat_500');
+      expect([coll?.readiness, coll?.embeddingModel]).toEqual(['準備済み', 'text-embedding-3-small']);
+      const ask = await s.api.post('/api/pipelines/flat_500/ask', { data: { question: 'ノートPCの貸出期間は？' } });
+      expect(ask.status()).toBe(200);
+      // 接続先を指定して確かめられる（使っていない接続先も）。provider と target の組み合わせが違えば 400
+      const c = (await (await s.api.post('/api/connection-check', { data: { target: 'embedding', provider: 'openai' } })).json()) as ConnectionCheckResult;
+      expect(c.embedding).toBe('OK');
+      expect((await s.api.post('/api/connection-check', { data: { target: 'llm', provider: 'azure' } })).status()).toBe(400);
+      // 再起動しても接続先は残る
+      await s.restartBackend();
+      expect(((await (await s.api.get('/api/settings')).json()) as SettingsView).providers.embedding).toBe('azure');
+      expect(s.log).not.toContain(key);
     } finally {
       await s.stop();
     }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { CollectionRecord, EmbeddingModel } from '../../shared/types.js';
+import type { CollectionRecord, EmbeddingModel, EmbeddingProvider, LlmProvider } from '../../shared/types.js';
 import { APP_SYSTEM, portOf } from '../../shared/ports.js';
 
 // 環境変数とパスを 1 か所で解決する。相対パスは起動したディレクトリ（backend/）から見る。
@@ -33,7 +33,9 @@ export const CONFIG = {
   convertedDir: resolvePath(process.env.CONVERTED_DIR, 'data/converted'),
   chromaUrl: process.env.CHROMA_URL ?? `http://127.0.0.1:${portOf(APP_SYSTEM, 'chroma')}`,
   aiProvider: (process.env.AI_PROVIDER === 'fake' ? 'fake' : 'real') as 'fake' | 'real',
-  embeddingProvider: process.env.EMBEDDING_PROVIDER ?? 'openai',
+  // 使う接続先（FR-103・B-071）。SC-08 で切り替えると、ここと .env を書き換える
+  embeddingProvider: (process.env.EMBEDDING_PROVIDER === 'azure' ? 'azure' : 'openai') as EmbeddingProvider,
+  llmProvider: (process.env.LLM_PROVIDER === 'foundry' ? 'foundry' : 'anthropic') as LlmProvider,
   embeddingModel: process.env.EMBEDDING_MODEL ?? 'text-embedding-3-small',
   port: Number(process.env.PORT ?? portOf(APP_SYSTEM, 'backend')),
 };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConnectionCheckResult, ConnectionTarget, EvaluationView, JobView, StatusView } from '../../shared/types';
+import type { ConnectionCheckResult, ConnectionTarget, EvaluationView, JobView, Provider, StatusView } from '../../shared/types';
 import { api, errorMessage, qs } from './api';
 import { Footer, Header, TABS, type Message, type Tab } from './components/Header';
 import type { Ctx, Nav } from './ctx';
@@ -50,9 +50,9 @@ export default function App() {
   const [message, setMessage] = useState<Message>(null);
   const [tick, setTick] = useState(0);
   const [headOpen, setHeadOpen] = useState(true);
-  // 接続の状態はヘッダーと SC-08 の両方に出すので、ここで持つ
+  // 接続の状態はヘッダーと SC-08 の両方に出すので、ここで接続先ごとに持つ（ヘッダーは使っている接続先の状態）
   const NOT_CHECKED: ConnInfo = { state: '未確認', message: '［接続を確かめる］で、小さな呼び出しを 1 回して確かめます（費用はごくわずかです）。', at: null };
-  const [conn, setConn] = useState<Record<ConnectionTarget, ConnInfo>>({ embedding: NOT_CHECKED, llm: NOT_CHECKED });
+  const [conn, setConn] = useState<Record<Provider, ConnInfo>>({ openai: NOT_CHECKED, azure: NOT_CHECKED, anthropic: NOT_CHECKED, foundry: NOT_CHECKED });
   const watched = useRef<Map<number, JobView['status']>>(new Map());
 
   const ok = useCallback((text: string) => setMessage({ kind: 'ok', text }), []);
@@ -109,28 +109,28 @@ export default function App() {
 
   const onTab = (t: Tab) => { if (t === 'method') setNav({ view: null, detail: null }); setTab(t); };
 
-  const setOne = (t: ConnectionTarget, info: ConnInfo) => setConn((c) => ({ ...c, [t]: info }));
-  const onCheck = async (t: ConnectionTarget) => {
-    setOne(t, { ...conn[t], state: '確認中…' });
+  const setOne = (p: Provider, info: ConnInfo) => setConn((c) => ({ ...c, [p]: info }));
+  const onCheck = async (t: ConnectionTarget, p: Provider) => {
+    setOne(p, { ...conn[p], state: '確認中…' });
     try {
-      const r = await api.post<ConnectionCheckResult>('/api/connection-check', { target: t });
+      const r = await api.post<ConnectionCheckResult>('/api/connection-check', { target: t, provider: p });
       const st = (t === 'llm' ? r.llm : r.embedding) ?? '失敗';
-      setOne(t, { state: st, message: r.messages[t] ?? '', at: r.checkedAt });
+      setOne(p, { state: st, message: r.messages[t] ?? '', at: r.checkedAt });
       if (st === 'OK') ok(`${t === 'llm' ? 'LLM ' : '埋め込み'}の接続を確かめました（OK）。`);
       else setMessage({ kind: 'err', text: r.messages[t] ?? '接続を確かめられませんでした。' });
     } catch (e) {
-      setOne(t, { state: '失敗', message: errorMessage(e), at: null }); err(e);
+      setOne(p, { state: '失敗', message: errorMessage(e), at: null }); err(e);
     }
   };
   /** キーやモデルを変えたら、その接続は確かめ直すまで「未確認」に戻す */
-  const resetConn = (t: ConnectionTarget) => setOne(t, NOT_CHECKED);
+  const resetConn = (p: Provider) => setOne(p, NOT_CHECKED);
 
   const ctx: Ctx = { tick, nav, setNav, goto, ok, err, refreshStatus: () => { void refreshStatus(); } };
 
   return (
     <div style={{ height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: "'M PLUS 1p', sans-serif", color: '#2B2620', background: '#EEEAE2' }}>
       <Header status={status} tab={tab} onTab={onTab} open={headOpen} onToggle={() => setHeadOpen((o) => !o)}
-        embConn={conn.embedding.state} llmConn={conn.llm.state} />
+        embConn={conn[status?.embeddingProvider ?? 'openai'].state} llmConn={conn[status?.llmProvider ?? 'anthropic'].state} />
       <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         {/* データ管理とパイプラインの一覧は画面の高さに収め、表の中だけでスクロールする（低い画面では 520px を下限に全体がスクロール） */}
         <main style={{ width: '100%', maxWidth: 1360, margin: '0 auto', padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20, ...(tab === 'db' || (tab === 'method' && !nav.view) ? { flex: '1 1 0', minHeight: 520 } : { flex: 'none' }) }}>
@@ -141,7 +141,7 @@ export default function App() {
           {tab === 'jobs' && <JobsScreen ctx={ctx} />}
           {tab === 'db' && <StoreScreen ctx={ctx} />}
           {tab === 'coll' && <CollectionScreen ctx={ctx} />}
-          {tab === 'conn' && <SettingsScreen ctx={ctx} conn={conn} onCheck={(t) => { void onCheck(t); }} onChanged={resetConn} />}
+          {tab === 'conn' && <SettingsScreen ctx={ctx} conn={conn} onCheck={(t, p) => { void onCheck(t, p); }} onChanged={resetConn} />}
         </main>
       </div>
       <Footer message={message} />

@@ -86,7 +86,7 @@ export interface GraphCommunityRecord { communityId: number; level: number; summ
 export interface PipelineKey { pipelineId: string; collectionId: string }
 export interface StatusView {
   llmModel: LlmModel; llmModels: LlmModel[];
-  embeddingProvider: string; embeddingModel: string; embeddingDimensions: number;
+  embeddingProvider: EmbeddingProvider; embeddingModel: string; embeddingDimensions: number; llmProvider: LlmProvider;
   runningJob: JobView | null; hasPendingJobs: boolean;
 }
 /** 接続の確認（FR-99）。確かめなかった方は null。message は OK の説明か、失敗の MSG-E41・E42 */
@@ -95,10 +95,20 @@ export interface ConnectionCheckResult {
   messages: { embedding: string | null; llm: string | null }; checkedAt: string;
 }
 export type ConnectionTarget = 'llm' | 'embedding';
+/** 接続先（B-071）。埋め込みは OpenAI か Azure OpenAI、LLM は Anthropic か Azure 上の Claude（Microsoft Foundry） */
+export type EmbeddingProvider = 'openai' | 'azure';
+export type LlmProvider = 'anthropic' | 'foundry';
+export type Provider = EmbeddingProvider | LlmProvider;
+export const PROVIDERS: Record<ConnectionTarget, Provider[]> = { embedding: ['openai', 'azure'], llm: ['anthropic', 'foundry'] };
+/** ヘッダー・メッセージに出す接続先の名前 */
+export const PROVIDER_LABEL: Record<Provider, string> = { openai: 'OpenAI', azure: 'Azure OpenAI', anthropic: 'Anthropic', foundry: 'Azure' };
 export type EmbeddingModel = 'text-embedding-3-small' | 'text-embedding-3-large';
 /** SC-08 設定（B-053）。API キーは有無だけを返し、値は返さない（BR-16） */
 export interface SettingsView {
-  keys: { anthropic: boolean; openai: boolean };
+  providers: { embedding: EmbeddingProvider; llm: LlmProvider };
+  keys: Record<Provider, boolean>;
+  /** Azure のエンドポイント（秘密ではないので値を返す。未設定は null） */
+  endpoints: { azure: string | null; foundry: string | null };
   llmModel: LlmModel; llmModels: LlmModel[];
   embeddingModel: string; embeddingModels: { model: EmbeddingModel; dimensions: number }[];
   busy: boolean;

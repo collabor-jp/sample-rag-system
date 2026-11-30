@@ -22,7 +22,8 @@ export class AiError extends Error {
 /** 処理のログに書く前に、API キーを伏せ字にする（BR-16）。外部の AI のエラーの文は、キーの一部を含むことがあるため */
 export function maskSecrets(text: string): string {
   let out = text;
-  for (const k of [process.env.ANTHROPIC_API_KEY, process.env.OPENAI_API_KEY]) if (k && k.length >= 8) out = out.split(k).join('sk-****');
+  const keys = [process.env.ANTHROPIC_API_KEY, process.env.OPENAI_API_KEY, process.env.AZURE_OPENAI_API_KEY, process.env.ANTHROPIC_FOUNDRY_API_KEY];
+  for (const k of keys) if (k && k.length >= 8) out = out.split(k).join('sk-****');
   return out.replace(/sk-[A-Za-z0-9_*-]{6,}/g, 'sk-****');
 }
 
