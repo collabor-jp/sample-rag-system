@@ -717,7 +717,10 @@ function countOf(c: CollectionRecord): number {
 export function collectionsView(): CollectionListView {
   const all = allPipelineDefs();
   const used = (id: string) => all.filter((p) => neededFor(p).includes(id) && p.id !== 'router');
+  const active = D.activeRebuildCollections();
   const collections: CollectionView[] = orderedCollections().map((c) => {
+    const rb = rebuildTargetOf(c);
+    const self = rb.target.collectionId === c.collectionId;
     const ready = collReady(c);
     const users = used(c.collectionId);
     const model = hasVectors(c) ? modelOfCollection(c) : null;
@@ -729,6 +732,8 @@ export function collectionsView(): CollectionListView {
       // そのコレクションの埋め込みのモデル（BR-02）。未作成でも、作るときのモデル（名前で決まる）を返す
       embeddingModel: model, dimensions: model ? dimsOf(model) : null,
       builtAt: c.builtAt ? c.builtAt.slice(0, 16) : null, canView: !!c.builtAt,
+      // 組に入る行は主と一緒に作るので、操作を出さずに主の名前を返す（BR-35）
+      action: self ? rb.kind : null, withPrimary: self ? null : rb.target.collectionId, blockedReason: rebuildBlockedReason(c, active),
     };
   });
   return {
@@ -776,15 +781,29 @@ export function createCollection(input: Partial<CollectionInput>): JobAccepted {
   return { jobId: enqueue('作成', r.name, null, r.name, Math.max(1, ingestedDocs().length), 'POST /api/collections').jobId, collectionId: r.name };
 }
 
+/** ［作成］／［再計算］で受け付ける処理の種類と対象。FTS5 は主が作成済みなら単独で、それ以外は主の組ごと作る */
+function rebuildTargetOf(c: CollectionRecord): { kind: '作成' | '再計算'; target: CollectionRecord; alone: boolean } {
+  const owner = c.kind === 'fts5' ? ownerOfFts(c.collectionId) : undefined;
+  if (owner?.builtAt) return { kind: c.builtAt ? '再計算' : '作成', target: c, alone: true };
+  const primary = primaryOf(c);
+  const made = membersOf(primary).every((m) => !!m.builtAt) && !!primary.builtAt;
+  return { kind: made ? '再計算' : '作成', target: primary, alone: false };
+}
+/** 同じ組（主が同じ）の作成・再計算が待ちか実行中なら MSG-E70（BR-35） */
+function rebuildBlockedReason(c: CollectionRecord, active: string[]): string | null {
+  const primary = primaryOf(c).collectionId;
+  const busy = active.some((id) => { const a = D.getCollection(id); return !!a && primaryOf(a).collectionId === primary; });
+  return busy ? MSG.E70(primary) : null;
+}
+
 export function startRebuild(collectionId: string): JobAccepted {
   const c = D.getCollection(collectionId);
   if (!c) throw notFound();
+  const blocked = rebuildBlockedReason(c, D.activeRebuildCollections());
+  if (blocked) throw ruleViolation(blocked);
   const api = `POST /api/collections/${c.collectionId}/rebuild`;
-  const owner = c.kind === 'fts5' ? ownerOfFts(c.collectionId) : undefined;
-  if (owner?.builtAt) return { jobId: enqueue(c.builtAt ? '再計算' : '作成', c.collectionId, null, c.collectionId, 1, api).jobId, collectionId: c.collectionId };
-  const primary = primaryOf(c);
-  const made = membersOf(primary).every((m) => !!m.builtAt) && !!primary.builtAt;
-  return { jobId: enqueue(made ? '再計算' : '作成', primary.collectionId, null, primary.collectionId, Math.max(1, ingestedDocs().length), api).jobId, collectionId: primary.collectionId };
+  const { kind, target, alone } = rebuildTargetOf(c);
+  return { jobId: enqueue(kind, target.collectionId, null, target.collectionId, alone ? 1 : Math.max(1, ingestedDocs().length), api).jobId, collectionId: target.collectionId };
 }
 
 export function chunkCounts(): ChunkCountView {

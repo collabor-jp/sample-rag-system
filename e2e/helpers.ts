@@ -35,7 +35,8 @@ export async function documents(api: APIRequestContext): Promise<DocumentListVie
 export async function buildAll(api: APIRequestContext): Promise<void> {
   const list = (await (await api.get('/api/collections')).json()) as CollectionListView;
   for (const c of list.collections) {
-    if (c.readiness === '未作成') expect((await api.post(`/api/collections/${c.collectionId}/rebuild`)).status()).toBe(202);
+    // 組に入る行は主と一緒に作るので、主（action のある行）だけを押す（BR-35）
+    if (c.readiness === '未作成' && c.action) expect((await api.post(`/api/collections/${c.collectionId}/rebuild`)).status()).toBe(202);
   }
   await waitIdle(api);
 }

@@ -986,6 +986,41 @@ test.describe('別の構成で起動するもの', () => {
     expect(r2.stdout + r2.stderr).not.toContain('SECRET');
     fs.rmSync(dir, { recursive: true, force: true });
   });
+
+  test('AC-128 同じ組の作成が待ちか実行中のあいだは、組のどのコレクションを作成しようとしても 422 と MSG-E70 で断られる（BR-35）', async () => {
+    const s = await new Stack('group-api', 17).start();
+    try {
+      expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
+      await waitIdle(s.api);
+      expect((await s.api.post('/api/collections/md_500/rebuild')).status()).toBe(202);
+      await waitIdle(s.api);
+      // 仮の AI を遅くして、作成が終わる前に次を押す
+      await s.restartBackend({ FAKE_DELAY_MS: '100' });
+      const byId = async (id: string) => ((await (await s.api.get('/api/collections')).json()) as CollectionListView).collections.find((c) => c.collectionId === id);
+      // 組に入る行は主と一緒に作る。FTS5 は主が作成済みなら単独で作れる
+      expect([(await byId('am_leaf'))?.action, (await byId('am_leaf_fts'))?.withPrimary, (await byId('am_nodes'))?.withPrimary]).toEqual(['作成', 'am_leaf', 'am_leaf']);
+      expect([(await byId('md_500_fts'))?.action, (await byId('md_500_fts'))?.withPrimary]).toEqual(['再計算', null]);
+      const first = await s.api.post('/api/collections/am_leaf/rebuild');
+      expect(first.status()).toBe(202);
+      const msg = '「am_leaf」の組は、すでに作成・再計算を受け付けています。処理のタブで終わるのを待ってください。';
+      for (const c of ['am_leaf', 'am_leaf_fts', 'am_nodes']) {
+        const r = await s.api.post(`/api/collections/${c}/rebuild`);
+        expect(r.status(), c).toBe(422);
+        expect(await errorOf(r)).toBe(msg);
+      }
+      expect((await byId('am_nodes'))?.blockedReason).toBe(msg);
+      // ほかの組は受け付ける
+      expect((await byId('mr_reps'))?.blockedReason).toBeNull();
+      const jobs = ((await (await s.api.get('/api/jobs')).json()) as JobView[]).filter((j) => j.target === 'am_leaf');
+      expect(jobs).toHaveLength(1);
+      await waitIdle(s.api);
+      // 終わると、また受け付ける
+      expect((await byId('am_leaf'))?.blockedReason).toBeNull();
+      expect((await byId('am_leaf'))?.action).toBe('再計算');
+    } finally {
+      await s.stop();
+    }
+  });
 });
 
 // ===== 読み込み元（B-056）。別の組のデータで確かめ、ほかのテストの文書の件数を変えない =====

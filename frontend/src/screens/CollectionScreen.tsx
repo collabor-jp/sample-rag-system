@@ -52,7 +52,7 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
   };
   const rebuild = async (id: string) => {
     setBusy(true);
-    try { await api.post<JobAccepted>(`/api/collections/${encodeURIComponent(id)}/rebuild`); accepted(); }
+    try { await api.post<JobAccepted>(`/api/collections/${encodeURIComponent(id)}/rebuild`); accepted(); await load(); }
     catch (e) { ctx.err(e); } finally { setBusy(false); }
   };
 
@@ -114,8 +114,10 @@ function CollList({ ctx, seg }: { ctx: Ctx; seg: ReactNode }) {
                   <td className="mono">{dt(c.builtAt)}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {c.canView && <button type="button" className="btn-link" style={{ marginRight: 8 }} onClick={() => ctx.goto('db', { store: storeOf(c) })} data-testid={`coll-view-${c.collectionId}`}>データ参照</button>}
-                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { void rebuild(c.collectionId); }}
-                      aria-label={`${c.collectionId} を${made ? '再計算' : '作成'}`} title={made ? '同じモデルで中身を作り直します' : undefined} data-testid={`coll-rebuild-${c.collectionId}`}>{made ? '再計算' : '作成'}</button>
+                    {c.action ? (
+                      <button type="button" className="btn btn-sm" disabled={busy || !!c.blockedReason} onClick={() => { void rebuild(c.collectionId); }}
+                        aria-label={`${c.collectionId} を${c.action}`} title={c.blockedReason ?? (c.action === '再計算' ? '同じモデルで中身を作り直します' : undefined)} data-testid={`coll-rebuild-${c.collectionId}`}>{c.action}</button>
+                    ) : <span style={{ color: '#6F665A', fontSize: 13 }} data-testid={`coll-with-${c.collectionId}`}>{c.withPrimary} と一緒に{made ? '再計算' : '作成'}</span>}
                   </td>
                 </tr>
               );

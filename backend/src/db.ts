@@ -671,6 +671,10 @@ export function setKCheck(id: number, questionId: string, json: string): void {
 export function deleteQuestion(id: number, questionId: string): void {
   db.prepare('DELETE FROM questions WHERE question_set_id = ? AND question_id = ?').run(id, questionId);
 }
+/** 作成・再計算で、待ちか実行中の処理のコレクション（同じ組を重ねて積まない。BR-35） */
+export function activeRebuildCollections(): string[] {
+  return (db.prepare("SELECT collection_id AS c FROM jobs WHERE kind IN ('作成','再計算') AND status IN ('待ち','実行中')").all() as { c: string }[]).map((r) => r.c);
+}
 /** 評価の実行中・待ちの処理があるか（その評価セットを削除しない。BR-31） */
 export function hasActiveEvalJobs(): boolean {
   return !!db.prepare("SELECT 1 FROM jobs WHERE kind = '評価' AND status IN ('待ち','実行中')").get();

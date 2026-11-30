@@ -16,7 +16,7 @@ test.beforeAll(async () => {
   s = await new Stack('llm', 13).start({ AI_PROVIDER: 'real', ENV_PATH: path.join(ROOT, '.env') });
   await s.api.post('/api/documents/ingest');
   await waitIdle(s.api, 1_700_000);
-  for (const c of ['md_500', 'md_500_fts', 'pc_child', 'pc_parent', 'flat_500']) await s.api.post(`/api/collections/${c}/rebuild`);
+  for (const c of ['md_500', 'pc_child', 'flat_500']) await s.api.post(`/api/collections/${c}/rebuild`);
   await waitIdle(s.api, 1_700_000);
 });
 test.afterAll(async () => { await s?.stop(); });

@@ -211,6 +211,12 @@ export interface CollectionView {
   /** そのコレクションの埋め込みのモデルと次元数（BR-02）。ベクトルを持たないものは null */
   readiness: '準備済み' | '未作成'; embeddingModel: EmbeddingModel | null; dimensions: number | null;
   builtAt: string | null; canView: boolean;
+  /** ［作成］／［再計算］のどちらを出すか。組に入る行で、主と一緒に作るものは null（BR-35） */
+  action: '作成' | '再計算' | null;
+  /** action が null のとき、一緒に作る主のコレクション */
+  withPrimary: string | null;
+  /** 同じ組の作成・再計算が待ちか実行中なら MSG-E70。押せない理由 */
+  blockedReason: string | null;
 }
 export interface CollectionListView {
   embedding: { provider: string; model: string; dimensions: number }; collections: CollectionView[];

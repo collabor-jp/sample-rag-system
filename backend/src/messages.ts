@@ -45,4 +45,5 @@ export const MSG = {
   E66: '質問を作る文書がありません。データのタブで、業務データの読み込み元を［登録］してください。',
   E67: '質問の作成で、質問を 1 つも作れませんでした。',
   E69: (provider: string) => `「${provider}」は、API キー（Azure はさらに .env の AOAI_ENDPOINT）を設定してから使ってください。`,
+  E70: (primary: string) => `「${primary}」の組は、すでに作成・再計算を受け付けています。処理のタブで終わるのを待ってください。`,
 } as const;

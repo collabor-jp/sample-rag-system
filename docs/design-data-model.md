@@ -622,6 +622,12 @@ export interface CollectionView {
   collectionId: string; kindLabel: string; usedByBuiltin: string[]; usedByCustom: string[]; count: number | null; countNote: string;
   readiness: '準備済み' | '未作成'; embeddingModel: string | null; dimensions: number | null;
   builtAt: string | null; canView: boolean;
+  /** ［作成］／［再計算］のどちらを出すか。組に入る行で、主と一緒に作るものは null（BR-35） */
+  action: '作成' | '再計算' | null;
+  /** action が null のとき、一緒に作る主のコレクション */
+  withPrimary: string | null;
+  /** 同じ組の作成・再計算が待ちか実行中なら MSG-E70。押せない理由 */
+  blockedReason: string | null;
 }
 export interface CollectionListView {
   embedding: { provider: string; model: string; dimensions: number }; collections: CollectionView[];
@@ -709,6 +715,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 | 保存件数（`count`） | そのコレクションの `nodes` の件数（pc_parent は親の節の数）。FTS5 は相手のコレクション（`ftsCollectionId` でそれを指すもの）と同じ件数 | SC-06、文書ストアの件数 |
 | コレクションの準備（`readiness`） | `builtAt` が NULL なら「未作成」。それ以外は「準備済み」 | SC-01・SC-06 |
 | コレクションの埋め込みのモデル（`CollectionView.embeddingModel`） | ベクトルを持つもので、作成済みなら記録した `embeddingModel`、未作成なら名前で決まるモデル（末尾が `_large` なら text-embedding-3-large、それ以外は small）。ベクトルを持たないものは NULL | SC-06（BR-02） |
+| コレクションの操作（`CollectionView.action`・`withPrimary`・`blockedReason`） | `POST /api/collections/〈id〉/rebuild` が受け付ける処理の対象がその行自身なら、その処理の種類（作成／再計算）。対象が主のコレクション（組に入る行。FTS5 は主の組が未作成のとき）なら `action` は null で、`withPrimary` に主の名前。同じ組（主が同じ）の作成・再計算の処理が「待ち」か「実行中」なら `blockedReason` に MSG-E70 | SC-06（BR-35。B-074） |
 | パイプラインの準備（`readiness`） | 必要なコレクション（router は振り分け先のすべて）のどれかが未作成なら「コレクション未作成」、すべて準備済みなら「利用可」 | SC-01（BR-10） |
 | 正答率（`accuracy`） | 正答の数 ÷ 評価セットの問題数 × 100。種類ごとはその種類の正答の数 ÷ その種類の問題数 × 100、基礎の問は基礎の正答の数 ÷ 基礎の問の数 × 100（corpus_golden_set では 48・4・12） | SC-01〜SC-03 |
 | 根拠の取得率（`recall`） | 1 問ごとに、正解の根拠のうち答えに使った根拠と重なった数 ÷ 正解の根拠の数。全体は K 以外の質問の平均 × 100 | SC-02・SC-03 |

@@ -795,32 +795,15 @@ test('AC-54 チャンク数の合計の行が一覧の保存件数と一致し�
   await expect(docxRow.nth(i500)).toHaveText('—');
 });
 
-test('AC-55 種類で絞ると評価の処理だけが出て、実行中の進み具合が自動で増える', async ({ page }) => {
+test('AC-55 種類で絞ると評価の処理だけが出る（実行中の進み具合が自動で増えることは AC-86 のテストで確かめる）', async ({ page }) => {
   await page.goto('/');
   await tab(page, 'jobs');
   await page.getByTestId('job-kind-filter').selectOption('評価');
   await expect(page.getByTestId('jobs-row').first()).toBeVisible();
-  const kinds = await page.getByTestId('jobs-row').evaluateAll((els) => els.map((e) => e.getAttribute('data-kind')));
-  expect(new Set(kinds)).toEqual(new Set(['評価']));
+  // 絞り込みが一覧に反映されるまで待つ（選んだ直後は、前の一覧が残っていることがある）
+  await expect.poll(async () => [...new Set(await page.getByTestId('jobs-row').evaluateAll((els) => els.map((e) => e.getAttribute('data-kind'))))]).toEqual(['評価']);
   await page.getByTestId('job-kind-filter').selectOption('');
-  // 処理をいくつも続けて受け付け、画面を操作せずに一覧（状態と進み具合）が変わっていくのを見る
-  let jobId = 0;
-  const all = ((await (await api.get('/api/collections')).json()) as CollectionListView).collections.map((c) => c.collectionId);
-  for (const c of all) jobId = (await (await api.post(`/api/collections/${c}/rebuild`)).json()).jobId;
-  const rows = page.locator('[data-testid="jobs-row"]');
-  const snap = async () => (await rows.evaluateAll((els) => els.slice(0, 8).map((e) => `${e.getAttribute('data-status')}:${e.querySelector('[data-testid="job-progress"]')?.textContent ?? ''}`))).join('|');
-  const seen = new Set<string>();
-  for (let i = 0; i < 800; i++) {
-    const v = await snap();
-    seen.add(v);
-    if (!/待ち|実行中/.test(v) && seen.size > 1) break;
-    await sleep(150);
-  }
-  expect(seen.size).toBeGreaterThanOrEqual(3);
-  expect([...seen].some((v) => v.includes('実行中'))).toBe(true);
-  await waitIdle(api);
-  const j = ((await (await api.get('/api/jobs')).json()) as JobView[]).find((x) => x.jobId === jobId);
-  expect(j?.status).toBe('完了');
+  // 実行中の進み具合が自動で増えることは、仮の AI を遅くした構成で確かめる（AC-86 のテスト。同じ組の作成を重ねて積めなくなり〔BR-35〕、主の構成では処理が一瞬で終わるため）
 });
 
 test('AC-57 4 つのストアと、その下のテーブル・コレクションが件数付きで出る／AC-58 md_500 の中身は先頭 100 行まで、ベクトルなし、200 字で切る', async ({ page }) => {
@@ -1143,7 +1126,7 @@ test('AC-68 日時は YYYY-MM-DD HH:MM、割合は「22.9%」、件数は「2,14
 });
 
 test.describe('別の構成の画面', () => {
-  test('AC-86 タブの名前が「処理」で、実行中の処理の行を開いておくと、画面を操作しなくてもログの行が増える', async ({ browser }) => {
+  test('AC-86 タブの名前が「処理」で、実行中の処理の行を開いておくと、画面を操作しなくてもログの行が増える／AC-55 実行中の進み具合が自動で増える', async ({ browser }) => {
     const s = await new Stack('log-ui', 7, true).start();
     try {
       await s.api.post('/api/documents/ingest');
@@ -1162,6 +1145,11 @@ test.describe('別の構成の画面', () => {
       await expect(row.getByTestId('job-toggle')).toHaveAttribute('aria-expanded', 'true');
       await expect(page.getByTestId('job-log-line').first()).toContainText('受付 POST /api/pipelines/flat_500/evaluations');
       expect((await job(s.api, jobId)).status).not.toBe('完了');
+      // AC-55 画面を操作しなくても、実行中の行の状態と進み具合が変わっていく
+      const progress = new Set<string>();
+      for (let i = 0; i < 300 && progress.size < 3; i++) { progress.add(`${await row.getAttribute('data-status')}:${await row.getByTestId('job-progress').innerText()}`); await sleep(200); }
+      expect(progress.size).toBeGreaterThanOrEqual(3);
+      expect([...progress].some((v) => v.startsWith('実行中'))).toBe(true);
       const count = page.getByTestId('job-log-count');
       const seen = new Set<string>();
       for (let i = 0; i < 600 && seen.size < 3; i++) { seen.add(await count.innerText()); await sleep(200); }
@@ -1312,6 +1300,37 @@ test.describe('別の構成の画面', () => {
       await expect(footer(page)).toHaveAttribute('data-kind', 'err');
       await expect(page.locator('footer')).toHaveCSS('background-color', 'rgb(246, 225, 217)');
       await page.close();
+    } finally {
+      await s.stop();
+    }
+  });
+
+  test('AC-129 組に入る行には［作成］がなく「〈主〉と一緒に作成」が出る／AC-128 押した組の処理が待ちか実行中のあいだは、主の［作成］が押せない', async ({ browser }) => {
+    const s = await new Stack('group-ui', 18, true).start();
+    try {
+      await s.api.post('/api/documents/ingest');
+      await waitIdle(s.api);
+      await s.api.post('/api/collections/md_500/rebuild');
+      await waitIdle(s.api);
+      await s.restartBackend({ FAKE_DELAY_MS: '100' });
+      const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
+      await page.goto('/');
+      await tab(page, 'coll');
+      for (const [c, primary] of [['am_leaf_fts', 'am_leaf'], ['am_nodes', 'am_leaf'], ['mr_parent', 'mr_reps']]) {
+        await expect(page.getByTestId(`coll-with-${c}`)).toHaveText(`${primary} と一緒に作成`);
+        await expect(page.getByTestId(`coll-rebuild-${c}`)).toHaveCount(0);
+      }
+      // FTS5 は主が作成済みなら単独で作れる
+      await expect(page.getByTestId('coll-rebuild-md_500_fts')).toBeVisible();
+      await expect(page.getByTestId('coll-with-md_500_fts')).toHaveCount(0);
+      const btn = page.getByTestId('coll-rebuild-am_leaf');
+      await btn.click();
+      await expect(btn).toBeDisabled();
+      await expect(btn).toHaveAttribute('title', '「am_leaf」の組は、すでに作成・再計算を受け付けています。処理のタブで終わるのを待ってください。');
+      await expect(page.getByTestId('coll-rebuild-mr_reps')).toBeEnabled();
+      await waitIdle(s.api);
+      await expect(btn).toBeEnabled({ timeout: 10_000 });
+      await expect(btn).toHaveText('再計算');
     } finally {
       await s.stop();
     }

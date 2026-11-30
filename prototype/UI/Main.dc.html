@@ -288,7 +288,7 @@ input[type=checkbox],input[type=radio]{accent-color:#2F5B57}
 <td><span class="{{c.readyCls}}">{{c.readyLabel}}</span></td>
 <td class="mono" style="color: #5E554A; white-space: nowrap">{{c.emb}}</td>
 <td class="mono">{{c.at}}</td>
-<td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">データ参照</button></sc-if><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}" title="{{c.rebuildTip}}">{{c.btnLabel}}</button></td>
+<td style="text-align: right; white-space: nowrap"><sc-if value="{{c.canView}}" hint-placeholder-val="{{ true }}"><button class="btn-link" style="margin-right: 8px" onClick="{{c.view}}">データ参照</button></sc-if><sc-if value="{{c.hasBtn}}" hint-placeholder-val="{{ true }}"><button class="btn btn-sm" onClick="{{c.rebuild}}" disabled="{{c.cannot}}" aria-label="{{c.rebuildLabel}}" title="{{c.rebuildTip}}">{{c.btnLabel}}</button></sc-if><sc-if value="{{c.withLabel}}" hint-placeholder-val="{{ false }}"><span style="color: #6F665A; font-size: 13px">{{c.withLabel}}</span></sc-if></td>
 </tr>
 </sc-for>
 </tbody>
@@ -2391,6 +2391,9 @@ class Component extends DCLogic {
         readyCls: made ? 'badge b-ok' : 'badge b-mute', rowCls: made ? '' : 'row-mute',
         emb: rec ? rec + ' · ' + dimsOf(rec) + ' 次元' : '—（ベクトルなし）',
         at: made ? s.collAt[id] : '—', btnLabel: made ? '再計算' : '作成', cannot: !made && !anyImpl && !COLL_DEFS[id] && !/_fts$/.test(id),
+        // 組に入る行は、主と一緒に作るのでボタンを出さない（BR-35。FTS5 は主が作成済みなら単独で作れる）
+        withLabel: id === 'pc_parent' ? 'pc_child と一緒に' + (made ? '再計算' : '作成') : (id === 'md_500_fts' && !self.collMade('md_500')) ? 'md_500 と一緒に作成' : '',
+        hasBtn: !(id === 'pc_parent' || (id === 'md_500_fts' && !self.collMade('md_500'))),
         rebuildLabel: id + ' を' + (made ? '再計算' : '作成'), rebuildTip: made ? '同じモデルで中身を作り直します' : '', rebuild: function () { self.rebuild(id); },
         canView: made, view: function () { self.setState({ tab: 'db', dbStore: '', dbTable: id === 'md_500_fts' ? 'sqlite:md_500_fts' : id === 'pc_parent' ? 'sqlite:nodes' : 'chroma:' + id }); } };
     });
