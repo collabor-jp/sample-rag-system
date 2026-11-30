@@ -49,7 +49,7 @@ export interface JobRecord {
 export type JobLogLevel = 'INFO' | 'WARN' | 'ERROR' | 'STACK';
 export interface JobLogRecord { jobId: number; seq: number; at: string; level: JobLogLevel; text: string }
 export interface EvalRunRecord {
-  runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: LlmModel;
+  runId: number; pipelineId: string; collectionId: string; jobId: number; status: '実行中' | '完了' | '失敗'; corpusDigest: string; llmModel: string;
   /** B-057 より前の実行で、既定の評価セットを取り込めなかったときだけ NULL */
   questionSetId: number | null;
   /** 評価に使ったベクトルのコレクションの埋め込みのモデル（違うものは「・」でつなぐ）。B-063 より前の実行は NULL */
@@ -85,7 +85,8 @@ export interface GraphCommunityRecord { communityId: number; level: number; summ
 // ===== 画面に返す型（名称と計算で求める値を足したもの。〇〇View） =====
 export interface PipelineKey { pipelineId: string; collectionId: string }
 export interface StatusView {
-  llmModel: LlmModel; llmModels: LlmModel[];
+  /** 使っている接続先のモデル（Azure はデプロイ名。B-072） */
+  llmModel: string; llmModels: string[];
   embeddingProvider: EmbeddingProvider; embeddingModel: string; embeddingDimensions: number; llmProvider: LlmProvider;
   runningJob: JobView | null; hasPendingJobs: boolean;
 }
@@ -95,7 +96,7 @@ export interface ConnectionCheckResult {
   messages: { embedding: string | null; llm: string | null }; checkedAt: string;
 }
 export type ConnectionTarget = 'llm' | 'embedding';
-/** 接続先（B-071）。埋め込みは OpenAI か Azure OpenAI、LLM は Anthropic か Azure 上の Claude（Microsoft Foundry） */
+/** 接続先（B-071）。埋め込みは OpenAI か Azure OpenAI、LLM は Anthropic か Azure 上の Claude（どちらの Azure も社内のゲートウェイ〔AOAI〕。B-072） */
 export type EmbeddingProvider = 'openai' | 'azure';
 export type LlmProvider = 'anthropic' | 'foundry';
 export type Provider = EmbeddingProvider | LlmProvider;
@@ -106,10 +107,12 @@ export type EmbeddingModel = 'text-embedding-3-small' | 'text-embedding-3-large'
 /** SC-08 設定（B-053）。API キーは有無だけを返し、値は返さない（BR-16） */
 export interface SettingsView {
   providers: { embedding: EmbeddingProvider; llm: LlmProvider };
+  /** azure・foundry は、どちらも AOAI_API_KEY があるか */
   keys: Record<Provider, boolean>;
-  /** Azure のエンドポイント（秘密ではないので値を返す。未設定は null） */
-  endpoints: { azure: string | null; foundry: string | null };
-  llmModel: LlmModel; llmModels: LlmModel[];
+  /** AOAI の接続情報（.env の AOAI_ENDPOINT・AOAI_API_VERSION。秘密ではないので値を返す。未設定は null。B-072） */
+  azure: { endpoint: string | null; apiVersion: string | null };
+  /** 接続先ごとの LLM のモデルと選べるモデル（foundry は AOAI_DEPLOYMENT と AOAI_DEPLOYMENTS。未設定は null） */
+  llm: { anthropic: { model: string; models: string[] }; foundry: { model: string | null; models: string[] } };
   embeddingModel: string; embeddingModels: { model: EmbeddingModel; dimensions: number }[];
   busy: boolean;
 }
@@ -143,7 +146,7 @@ export interface AskResult extends PipelineKey {
 export interface Delta { text: string; tone: 'good' | 'bad' | 'none' }
 export interface KpiView { label: string; value: string; delta: Delta | null; note: string }
 export interface TypeCompareRow { category: QuestionCategory | '全体（根拠の取得率）'; base: string; current: string; currentHigher: boolean; delta: Delta }
-export interface RunView { runId: number; at: string; llmModel: LlmModel; questionSetLabel: string; corpusLabel: string; isCurrentCorpus: boolean; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
+export interface RunView { runId: number; at: string; llmModel: string; questionSetLabel: string; corpusLabel: string; isCurrentCorpus: boolean; accuracy: number; basicAccuracy: number; recall: number; mrr: number; faithfulness: number }
 export interface QuestionResultView {
   questionId: string; category: QuestionCategory; question: string; correct: boolean; baseCorrect: boolean | null;
   change: '改善' | '悪化' | '変化なし' | '—'; reason: string;
@@ -154,7 +157,7 @@ export interface EvaluationView extends PipelineKey {
 }
 export interface ComparisonRow extends PipelineKey {
   no: string; name: string; accuracy: number; basicAccuracy: number; recall: number; mrr: number;
-  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: LlmModel; embeddingModel: string | null;
+  faithfulness: number; avgLatencySec: number; avgLlmCalls: number; avgTokens: number; llmModel: string; embeddingModel: string | null;
 }
 export interface CompareCell { value: string; best: boolean }
 /** 指標の行を開いたときに出すもの（FR-102）。null は開かない行（応答時間・LLM 呼び出し・トークン数） */
@@ -253,4 +256,4 @@ export interface SetEvaluationTargetView extends PipelineKey {
   lastRunAt: string | null; accuracy: number | null;
 }
 export interface ApiErrorBody { error: string; details?: string[] }
-export interface LlmModelInput { llmModel: LlmModel }
+export interface LlmModelInput { llmModel: string; provider?: LlmProvider }

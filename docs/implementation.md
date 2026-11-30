@@ -15,7 +15,7 @@
 | ベクトルのデータベース | Chroma（`chromadb`。`npm run chroma` で `127.0.0.1:46002` に `data/vectordb/` を置いて動かす） | 企画書 4.7 と画面イメージのストアが Chroma。ベクトル・メタデータでの絞り込み（B-03）・コサイン距離を持つ |
 | 埋め込み | OpenAI の公式 SDK（`openai`） | 画面イメージの埋め込みが OpenAI / text-embedding-3-small。Anthropic には埋め込みの API がない（質疑の記録 Q5）。Azure OpenAI も同じ SDK の `AzureOpenAI` で呼ぶ（api-version は 2024-10-21。デプロイ名＝モデル名。B-071） |
 | LLM | Anthropic の公式 SDK（`@anthropic-ai/sdk`） | 回答・採点・再ランキング・要約・抜き出しに Claude を使う（質疑の記録 Q5・Q6）。モデルは claude-haiku-5-5／claude-sonnet-5-5／claude-opus-5-5 から選ぶ。thinking は adaptive（既定）、`output_config.effort` は採点・判定・再ランキングで `low`、回答で `medium`。Opus 5.5・Sonnet 5.5 では拒否のときの `fallbacks: "default"` を付ける |
-| LLM（Azure） | Anthropic の公式 SDK の Microsoft Foundry 用（`@anthropic-ai/foundry-sdk`） | Azure 上の Claude（Microsoft Foundry）を呼ぶ公式のクライアント。`@anthropic-ai/sdk` を土台に、Foundry のエンドポイントと認証（`api-key`）を組み立てる。サーバー側のフォールバック（`fallbacks`）は Foundry にないので使わない（B-071） |
+| LLM（Azure） | OpenAI の公式 SDK の `AzureOpenAI`（`openai`。埋め込みと同じクライアント） | 社内のゲートウェイ（AOAI）は、Claude も Azure OpenAI の形（`/openai/deployments/〈デプロイ名〉/chat/completions`）で受けるので、`chat.completions.create({ model: デプロイ名, max_tokens, messages })` で呼ぶ。effort（`output_config`）とサーバー側のフォールバックは使わない。`finish_reason` が `content_filter` なら MSG-E41 にする（B-072） |
 | Markdown 変換：Word | `mammoth` ＋ `turndown` | Word の見出しのスタイルと表を HTML にし、Markdown にする（FR-03） |
 | Markdown 変換：Excel・表の読み込み | `exceljs` | シートの名前と表を読める。B-08 の表のテーブルにも使う |
 | Markdown 変換：PowerPoint | `jszip` ＋ `fast-xml-parser` | pptx は XML の ZIP で、スライドと発表者のノートを読める専用のライブラリが少ないため |
@@ -121,7 +121,7 @@ equipment_inventory_rag/
 - `shared/types.ts` は、フロントエンドとバックエンドから相対パス（`../../shared/types`）の `import type` で読む。型だけなので、ビルドの設定は増やさない
 - `shared/ports.ts` は、ポートの決め方（下記「ポート」）を 1 か所に書いたもの。バックエンドの設定・`frontend/vite.config.ts`・`playwright.config.ts`・`e2e/` から読む（`package.json` の `npm run chroma` だけは JSON なので 46002 を直接書く）
 - `backend/tsconfig.json` と `frontend/tsconfig.json` の `include` に `../shared` を加える
-- `.env` のキー：`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`EMBEDDING_PROVIDER`（openai／azure。既定 openai）・`LLM_PROVIDER`（anthropic／foundry。既定 anthropic）・`AZURE_OPENAI_API_KEY`・`AZURE_OPENAI_ENDPOINT`・`ANTHROPIC_FOUNDRY_API_KEY`・`ANTHROPIC_FOUNDRY_BASE_URL`（Azure の 4 つは SC-08 から入れる。B-071）・`EMBEDDING_MODEL`（text-embedding-3-small）・`AI_PROVIDER`（real／fake。既定 real）。値は `.env` だけに書き、`.env.example` にはキーの名前だけを書く。`.env` は `npm run setup`（`backend/src/setup.ts`）で対話的に作る（FR-96）。LLM のモデルは `.env` ではなく画面で選ぶ（FR-95）
+- `.env` のキー：`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`EMBEDDING_PROVIDER`（openai／azure。既定 openai）・`LLM_PROVIDER`（anthropic／foundry。既定 anthropic）・`AOAI_ENDPOINT`・`AOAI_API_KEY`・`AOAI_API_VERSION`（未指定なら 2024-10-21）・`AOAI_DEPLOYMENTS`（LLM のデプロイ。コンマ区切り）・`AOAI_DEPLOYMENT`（使う LLM のデプロイ。SC-08 で選ぶと書き換える）（Azure の 5 つは埋め込みと LLM で共通。`.env` に手で書き、バックエンドを起動し直して読む。BR-34・B-072）・`EMBEDDING_MODEL`（text-embedding-3-small）・`AI_PROVIDER`（real／fake。既定 real）。値は `.env` だけに書き、`.env.example` にはキーの名前だけを書く。`.env` は `npm run setup`（`backend/src/setup.ts`）で対話的に作る（FR-96）。LLM のモデルは画面で選ぶ（Anthropic は設定に、Azure は `.env` の `AOAI_DEPLOYMENT` に書く。FR-95）
 
 ## 5.3. 起動とスクリプト
 

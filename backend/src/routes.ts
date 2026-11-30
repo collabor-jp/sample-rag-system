@@ -14,7 +14,7 @@ routes.get('/settings', (_req, res) => { res.json(S.settingsView()); });
 routes.put('/settings/keys', (req, res) => { res.json(S.saveKeys(body(req))); });
 routes.put('/settings/provider', (req, res) => { res.json(S.setProvider(body(req).target, body(req).provider)); });
 routes.put('/settings/embedding-model', (req, res) => { res.json(S.setEmbeddingModel(body(req).embeddingModel)); });
-routes.put('/settings/llm-model', (req, res) => { res.json(S.setLlmModel(body(req).llmModel)); });
+routes.put('/settings/llm-model', (req, res) => { res.json(S.setLlmModel(body(req).llmModel, body(req).provider)); });
 
 routes.get('/documents', (_req, res) => { res.json(S.documentsView()); });
 routes.post('/documents/ingest', (_req, res) => { res.status(202).json(S.startIngest()); });

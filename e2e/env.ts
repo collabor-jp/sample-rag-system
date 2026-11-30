@@ -20,6 +20,12 @@ export const MAIN = {
   get browse() { return path.join(this.dir, 'browse'); },
 };
 export const FAKE_SECRET = 'sk-ant-test-DO-NOT-LEAK-7d1f';
+/** AOAI（社内のゲートウェイ）の接続情報のテスト用の値（B-072）。テストの中で .env に追記し、s.restartBackend() で読み直す */
+export const AOAI_SECRET = 'aoai-test-DO-NOT-LEAK-3e8b';
+export const AOAI_ENV = [
+  'AOAI_ENDPOINT=https://aoai-gw.example.com', 'AOAI_DEPLOYMENT=claude-opus-5', 'AOAI_DEPLOYMENTS=claude-opus-5, claude-sonnet-5,claude-haiku-4-5',
+  'AOAI_API_VERSION=2024-02-01', `AOAI_API_KEY=${AOAI_SECRET}`,
+].map((l) => `${l}\n`).join('');
 
 /** data/ の文書と評価セットを、一時ディレクトリに写す */
 export function prepareDir(dir: string): void {

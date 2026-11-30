@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import type { AskResult, CollectionListView, ComparisonView, CustomPipelinePreview, EvaluationView, JobLogView, JobView, PipelineDetailView, PipelineRowView, StatusView, StoreContentView } from '../shared/types';
 import { portOf, TEST_SYSTEM } from '../shared/ports';
+import { AOAI_ENV } from './env';
 import { buildAll, documents, job, sleep, Stack, waitIdle } from './helpers';
 
 // 画面のテストは 1 つの一時のデータを、上から順に使う
@@ -972,7 +975,7 @@ test('タブの説明はタブにマウスを載せたときのツールチッ�
     ['jobs', '処理', 'すべてのパイプラインを通して 1 件ずつ順に実行します'],
     ['db', 'データ管理（開発者向け）', '読み取りだけで参照します'],
     ['coll', 'コレクション', '文書を分割・埋め込みして入れておく先'],
-    ['conn', '設定', '埋め込みと LLM のそれぞれで、接続先ごとにキー（Azure はエンドポイントも）を入れ、使う接続先とモデルを選び、接続を確かめます'],
+    ['conn', '設定', '埋め込みと LLM のそれぞれで、接続先ごとにキーを入れ（Azure は .env の AOAI_* を使う）、使う接続先とモデルを選び、接続を確かめます'],
   ];
   for (const [k, name, desc] of tabs) {
     await tab(page, k);
@@ -1177,7 +1180,7 @@ test.describe('別の構成の画面', () => {
     }
   });
 
-  test('AC-122 設定のタブで埋め込み・LLM の接続先をタブで見て、Azure OpenAI を保存して［この接続先を使う］で切り替える／AC-125 未設定の接続先は押せない', async ({ browser }) => {
+  test('AC-122 設定のタブで埋め込み・LLM の接続先をタブで見て、.env の AOAI_* を書いて起動し直すと AOAI に切り替えられる／AC-125 未設定の接続先は押せない／AC-126 AOAI のデプロイを選ぶ', async ({ browser }) => {
     const s = await new Stack('settings-azure-ui', 15, true).start();
     try {
       const page = await browser.newPage({ baseURL: s.webUrl, viewport: { width: 1280, height: 900 } });
@@ -1192,41 +1195,66 @@ test.describe('別の構成の画面', () => {
       await expect(page.getByTestId('settings-active-embedding')).toHaveText('使用中：OpenAI');
       await expect(page.getByTestId('settings-tab-embedding-openai')).toHaveText('OpenAI（使用中）');
       await expect(page.getByTestId('settings-card-openai')).toContainText('この接続先を使っています。');
-      // タブは表示を切り替えるだけ
+      // Azure のタブの名前は、埋め込みも LLM も「AOAI」
+      await expect(page.getByTestId('settings-tab-embedding-azure')).toHaveText('AOAI');
+      await expect(page.getByTestId('settings-tab-llm-foundry')).toHaveText('AOAI');
+      // タブは表示を切り替えるだけ。AOAI のタブは表示だけで、入力欄がない
       await page.getByTestId('settings-tab-embedding-azure').click();
       await expect(page.getByTestId('settings-active-embedding')).toHaveText('使用中：OpenAI');
+      await expect(page.getByTestId('settings-card-azure').locator('input')).toHaveCount(0);
       await expect(page.getByTestId('endpoint-state-azure')).toHaveText('未設定');
+      await expect(page.getByTestId('api-version-azure')).toHaveText('未設定');
       await expect(page.getByTestId('key-state-azure')).toHaveText('未設定');
-      // AC-125 未設定の接続先は押せない
+      await expect(page.getByTestId('azure-info-azure')).toContainText('.env の AOAI_* に書き、バックエンドを起動し直すと反映します。画面からは変えられません。');
+      // AC-125 未設定の接続先は押せない。［この接続先を使う］は［接続を確かめる］より下にある
       await expect(page.getByTestId('use-azure')).toBeDisabled();
-      await expect(page.getByTestId('settings-card-azure')).toContainText('キーとエンドポイントを保存すると使えます。');
+      await expect(page.getByTestId('settings-card-azure')).toContainText('.env に AOAI_ENDPOINT と AOAI_API_KEY を書くと使えます。');
+      const useBox = (await page.getByTestId('use-azure').boundingBox())!;
+      const checkBox = (await page.getByTestId('conn-check-embedding').boundingBox())!;
+      expect(useBox.y).toBeGreaterThan(checkBox.y + checkBox.height);
       await page.getByTestId('settings-tab-llm-foundry').click();
+      await expect(page.getByTestId('settings-card-foundry').locator('input')).toHaveCount(0);
       await expect(page.getByTestId('use-foundry')).toBeDisabled();
-      await expect(page.getByTestId('settings-card-foundry')).toContainText('別のモデルで続けずに失敗します');
-      // Azure 以外のエンドポイントは MSG-E68
-      await page.getByTestId('endpoint-input-azure').fill('https://evil.example.com');
-      await page.getByTestId('endpoint-save-azure').click();
-      await expect(footer(page)).toHaveText('エンドポイントの形が正しくありません（https で、ホストが *.openai.azure.com・*.cognitiveservices.azure.com・*.services.ai.azure.com のもの）。');
-      // キーとエンドポイントを保存すると使える
-      await page.getByTestId('endpoint-input-azure').fill('https://res.openai.azure.com/');
-      await page.getByTestId('endpoint-save-azure').click();
-      await expect(footer(page)).toHaveText('Azure OpenAI の接続情報を保存しました。接続を確かめてください。');
-      await expect(page.getByTestId('endpoint-state-azure')).toHaveText('https://res.openai.azure.com');
-      await expect(page.getByTestId('use-azure')).toBeDisabled();
-      await page.getByTestId('key-input-azure').fill('aoai-ui-SECRET-0123456789');
-      await page.getByTestId('key-save-azure').click();
+      await expect(page.getByTestId('settings-card-foundry')).toContainText('Azure ではサーバー側のフォールバックが使えません。');
+      await expect(page.getByTestId('settings-llm-model')).toBeDisabled();
+
+      // .env に AOAI_* を書いて起動し直すと、値が出て使える
+      fs.appendFileSync(path.join(s.dir, '.env'), AOAI_ENV);
+      await s.restartBackend();
+      await page.reload();
+      await tab(page, 'conn');
+      await page.getByTestId('settings-tab-embedding-azure').click();
+      await expect(page.getByTestId('endpoint-state-azure')).toHaveText('https://aoai-gw.example.com');
+      await expect(page.getByTestId('api-version-azure')).toHaveText('2024-02-01');
       await expect(page.getByTestId('key-state-azure')).toHaveText('設定済み');
-      // 使う前に、Azure OpenAI の接続を確かめられる（ヘッダーは使っている OpenAI の状態のまま）
+      // 使う前に、AOAI の接続を確かめられる（ヘッダーは使っている OpenAI の状態のまま）
       await page.getByTestId('conn-check-embedding').click();
       await expect(page.getByTestId('conn-state-embedding')).toHaveText('OK');
       await expect(page.getByTestId('conn-embedding')).toHaveText('未確認');
       await page.getByTestId('use-azure').click();
-      await expect(footer(page)).toHaveText('埋め込みの接続先を「Azure OpenAI」に切り替えました。接続を確かめてください。');
+      await expect(footer(page)).toHaveText('埋め込みの接続先を「AOAI」に切り替えました。接続を確かめてください。');
       await expect(page.getByTestId('settings-active-embedding')).toHaveText('使用中：Azure OpenAI');
-      await expect(page.getByTestId('settings-tab-embedding-azure')).toHaveText('Azure OpenAI（使用中）');
+      await expect(page.getByTestId('settings-tab-embedding-azure')).toHaveText('AOAI（使用中）');
       await expect(page.getByTestId('header-embedding')).toHaveText('Azure OpenAI / text-embedding-3-small');
       await expect(page.getByTestId('conn-embedding')).toHaveText('OK');
-      await expect(page.locator('body')).not.toContainText('SECRET');
+
+      // AC-126 LLM の AOAI のタブでは、セレクトに AOAI_DEPLOYMENTS のデプロイが並ぶ
+      await page.getByTestId('settings-tab-llm-foundry').click();
+      await expect(page.getByTestId('settings-llm-model').locator('option')).toHaveText(['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5']);
+      await expect(page.getByTestId('settings-llm-model')).toHaveValue('claude-opus-5');
+      await expect(page.getByTestId('settings-frame-llm')).toContainText('AOAI_DEPLOYMENTS のデプロイから選びます。');
+      await page.getByTestId('use-foundry').click();
+      await expect(footer(page)).toHaveText('LLMの接続先を「AOAI」に切り替えました。接続を確かめてください。');
+      await expect(page.getByTestId('settings-tab-llm-foundry')).toHaveText('AOAI（使用中）');
+      await expect(page.getByTestId('header-llm-model')).toHaveText('Azure / claude-opus-5');
+      await page.getByTestId('settings-llm-model').selectOption('claude-sonnet-5');
+      await expect(footer(page)).toHaveText('LLM のモデルを「claude-sonnet-5」に切り替えました。');
+      await expect(page.getByTestId('header-llm-model')).toHaveText('Azure / claude-sonnet-5');
+      expect(fs.readFileSync(path.join(s.dir, '.env'), 'utf8')).toMatch(/^AOAI_DEPLOYMENT=claude-sonnet-5$/m);
+      // Anthropic のタブでは Claude の 3 つが並ぶ
+      await page.getByTestId('settings-tab-llm-anthropic').click();
+      await expect(page.getByTestId('settings-llm-model').locator('option')).toHaveText(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+      await expect(page.locator('body')).not.toContainText('DO-NOT-LEAK');
       await page.close();
     } finally {
       await s.stop();

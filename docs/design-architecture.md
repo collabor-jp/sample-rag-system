@@ -242,9 +242,9 @@ sequenceDiagram
 | 5d | `DELETE /api/sources/:sourceId` | 読み込み元を解除し、その下の文書のチャンクをすべてのコレクションから消す（FR-08） | — | 200 `{ removedDocs: number }` | 403・404・422（MSG-E07） |
 | 6 | `GET /api/pipelines` | 既定のパイプラインの一覧 | — | 200 `PipelineRowView[]` | — |
 | 7 | `GET /api/pipelines/:pipelineId` | 明細（既定のパイプラインと独自のパイプライン） | — | 200 `PipelineDetailView` | 404 |
-| 8a | `GET /api/settings` | 設定のタブ（使っている接続先・接続先ごとのキーの状態とエンドポイント・モデル・選べるモデル・処理中か） | — | 200 `SettingsView` | — |
-| 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5" }` | 200 `StatusView`（`llmModel` を含む） | 400・403 |
-| 8c | `PUT /api/settings/keys` | API キー・エンドポイントを `.env` に書く（FR-97。キーの値は返さない） | `{ "openai"?, "azureOpenai"?, "azureOpenaiEndpoint"?, "anthropic"?, "foundry"?, "foundryEndpoint"? }`（1 つ以上。エンドポイントは BR-34 の形にそろえて書く） | 200 `SettingsView` | 400（MSG-E02・E52・E68）・403（MSG-E51）・422（MSG-E50） |
+| 8a | `GET /api/settings` | 設定のタブ（使っている接続先・接続先ごとのキーの状態・AOAI のエンドポイントと api-version・接続先ごとのモデルと選べるモデル・処理中か） | — | 200 `SettingsView` | — |
+| 8b | `PUT /api/settings/llm-model` | LLM のモデルを切り替える（FR-95） | `{ "llmModel": "claude-sonnet-5-5", "provider"?: "anthropic" }`（provider は `anthropic`／`foundry`。省くと使っている接続先。anthropic は設定に、foundry は `AOAI_DEPLOYMENTS` にあるものを `.env` の `AOAI_DEPLOYMENT` に書く。B-072） | 200 `StatusView`（`llmModel` を含む） | 400（接続先が違う・一覧にないモデル）・403 |
+| 8c | `PUT /api/settings/keys` | API キーを `.env` に書く（FR-97。キーの値は返さない） | `{ "openai"?, "anthropic"? }`（1 つ以上。Azure の項目は 400 と MSG-E02。Azure は `.env` の `AOAI_*` に手で書く。BR-34・B-072） | 200 `SettingsView` | 400（MSG-E02・E52）・403（MSG-E51）・422（MSG-E50） |
 | 8e | `PUT /api/settings/provider` | 使う接続先を切り替えて `.env` の `EMBEDDING_PROVIDER`・`LLM_PROVIDER` に書く（FR-103） | `{ "target": "embedding", "provider": "azure" }`（embedding は `openai`／`azure`、llm は `anthropic`／`foundry`） | 200 `SettingsView` | 400・403・422（MSG-E69。埋め込みは MSG-E50 も） |
 | 8d | `PUT /api/settings/embedding-model` | コレクションを追加するときの既定の埋め込みのモデルを切り替えて `.env` に書く（FR-98。作成済みのコレクションは変えない） | `{ "embeddingModel": "text-embedding-3-large" }` | 200 `SettingsView` | 400・403・422（MSG-E50） |
 | 9 | `POST /api/pipelines/:pipelineId/ask` | 質問して回答と根拠を得る | `AskInput` | 200 `AskResult` | 400（MSG-E01・E03）・404・409・422・500 |

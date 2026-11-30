@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ConnectionTarget, LlmModel, Provider, SettingsView } from '../../../shared/types';
+import type { ConnectionTarget, LlmProvider, Provider, SettingsView } from '../../../shared/types';
 import { PROVIDER_LABEL, PROVIDERS } from '../../../shared/types';
 import { api } from '../api';
 import { connCls, type ConnState } from '../components/Header';
@@ -9,12 +9,12 @@ import { clock } from '../format';
 
 export interface ConnInfo { state: ConnState; message: string; at: string | null }
 
-/** 接続先ごとの表示（B-071）。Azure はエンドポイントも入れる */
-const TAB: Record<Provider, { label: string; env: string; endpointEnv?: string; placeholder?: string; field: string; endpointField?: string }> = {
-  openai: { label: 'OpenAI', env: 'OPENAI_API_KEY', field: 'openai' },
-  azure: { label: 'Azure OpenAI', env: 'AZURE_OPENAI_API_KEY', endpointEnv: 'AZURE_OPENAI_ENDPOINT', placeholder: 'https://〈リソース名〉.openai.azure.com', field: 'azureOpenai', endpointField: 'azureOpenaiEndpoint' },
-  anthropic: { label: 'Anthropic', env: 'ANTHROPIC_API_KEY', field: 'anthropic' },
-  foundry: { label: 'Azure（Microsoft Foundry）', env: 'ANTHROPIC_FOUNDRY_API_KEY', endpointEnv: 'ANTHROPIC_FOUNDRY_BASE_URL', placeholder: 'https://〈リソース名〉.services.ai.azure.com', field: 'foundry', endpointField: 'foundryEndpoint' },
+/** 接続先のタブの名前とキーの名前（B-071）。Azure は .env の AOAI_* を表示するだけ（BR-34・B-072） */
+const TAB: Record<Provider, { label: string; env: string }> = {
+  openai: { label: 'OpenAI', env: 'OPENAI_API_KEY' },
+  azure: { label: 'AOAI', env: 'AOAI_API_KEY' },
+  anthropic: { label: 'Anthropic', env: 'ANTHROPIC_API_KEY' },
+  foundry: { label: 'AOAI', env: 'AOAI_API_KEY' },
 };
 const FRAMES: { target: ConnectionTarget; title: string; use: string }[] = [
   { target: 'embedding', title: '埋め込み', use: '' },
@@ -24,13 +24,12 @@ const FRAMES: { target: ConnectionTarget; title: string; use: string }[] = [
 const KEY_FORM = /^[A-Za-z0-9_-]{10,300}$/;
 const isAzure = (p: Provider) => p === 'azure' || p === 'foundry';
 
-/** SC-08 設定（Main.dc.html の「設定（SC-08）」）。埋め込みと LLM の枠に、接続先のタブ・キー・エンドポイント・接続とモデルをまとめる */
+/** SC-08 設定（Main.dc.html の「設定（SC-08）」）。埋め込みと LLM の枠に、接続先のタブ・キー（AOAI は接続情報の表示）・接続・切り替えとモデルをまとめる */
 export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
   ctx: Ctx; conn: Record<Provider, ConnInfo>; onCheck: (t: ConnectionTarget, p: Provider) => void; onChanged: (p: Provider) => void;
 }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [keyIn, setKeyIn] = useState<Record<Provider, string>>({ openai: '', azure: '', anthropic: '', foundry: '' });
-  const [epIn, setEpIn] = useState<Record<Provider, string>>({ openai: '', azure: '', anthropic: '', foundry: '' });
   // 表示している接続先のタブ。開いたときは使っている接続先
   const [shown, setShown] = useState<Record<ConnectionTarget, Provider> | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,11 +55,11 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
       ctx.ok(`${target === 'llm' ? 'LLM' : '埋め込み'}の接続先を「${TAB[p].label}」に切り替えました。接続を確かめてください。`);
     } catch (e) { ctx.err(e); } finally { setSaving(false); }
   };
-  const setLlm = async (m: LlmModel) => {
+  const setLlm = async (m: string, p: LlmProvider) => {
     try {
-      await api.put('/api/settings/llm-model', { llmModel: m });
+      await api.put('/api/settings/llm-model', { llmModel: m, provider: p });
       await load();
-      if (view) onChanged(view.providers.llm);
+      onChanged(p);
       ctx.refreshStatus();
       ctx.ok(`LLM のモデルを「${m}」に切り替えました。`);
     } catch (e) { ctx.err(e); }
@@ -90,8 +89,10 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
         const p = shown[f.target];
         const t = TAB[p];
         const set = view.keys[p];
-        const ep = isAzure(p) ? view.endpoints[p as 'azure' | 'foundry'] : null;
-        const ready = set && (!isAzure(p) || !!ep);
+        const az = isAzure(p);
+        const ep = az ? view.azure.endpoint : null;
+        const llmView = view.llm[f.target === 'llm' ? (p as LlmProvider) : 'anthropic'];
+        const ready = set && (!az || (!!ep && (p !== 'foundry' || view.llm.foundry.models.length > 0)));
         const v = keyIn[p];
         const badForm = !!v && !KEY_FORM.test(v);
         const info = conn[p];
@@ -109,50 +110,38 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
               items={PROVIDERS[f.target].map((q) => [q, `${TAB[q].label}${q === active ? '（使用中）' : ''}`] as [Provider, string])} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 16px', border: '1px solid #E9E3D9', borderRadius: 10 }} data-testid={`settings-card-${p}`}>
-              {isAzure(p) && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <label className="lbl" htmlFor={`ep-${p}`}>エンドポイント</label><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>{t.endpointEnv}</span>
-                    <span style={{ marginLeft: 'auto' }}><Pill cls={ep ? 'b-mute' : 'b-warn'} mono={!!ep} testId={`endpoint-state-${p}`}>{ep ?? '未設定'}</Pill></span>
+              {az
+                ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid={`azure-info-${p}`}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span className="lbl">エンドポイント</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_ENDPOINT</span>
+                      <span style={{ marginLeft: 'auto' }}><Pill cls={ep ? 'b-mute' : 'b-warn'} mono={!!ep} testId={`endpoint-state-${p}`}>{ep ?? '未設定'}</Pill></span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span className="lbl">api-version</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_API_VERSION</span>
+                      <span style={{ marginLeft: 'auto' }}><Pill cls={view.azure.apiVersion ? 'b-mute' : 'b-warn'} mono={!!view.azure.apiVersion} testId={`api-version-${p}`}>{view.azure.apiVersion ?? '未設定'}</Pill></span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span className="lbl">API キー</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_API_KEY</span>
+                      <span style={{ marginLeft: 'auto' }}><Pill cls={set ? 'b-ok' : 'b-warn'} testId={`key-state-${p}`}>{set ? '設定済み' : '未設定'}</Pill></span>
+                    </div>
+                    <span style={{ fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>社内のゲートウェイに、Azure OpenAI の形で接続します（埋め込みと LLM で共通）。.env の AOAI_* に書き、バックエンドを起動し直すと反映します。画面からは変えられません。</span>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input id={`ep-${p}`} type="text" autoComplete="off" className="field mono" style={{ flex: 1, minWidth: 0 }} placeholder={t.placeholder} value={epIn[p]} disabled={busy}
-                      onChange={(e) => setEpIn((x) => ({ ...x, [p]: e.target.value.trim() }))} data-testid={`endpoint-input-${p}`} />
-                    <button type="button" className="btn" disabled={!epIn[p] || busy || saving} data-testid={`endpoint-save-${p}`}
-                      onClick={() => { void save(p, { [t.endpointField as string]: epIn[p] }, () => setEpIn((x) => ({ ...x, [p]: '' }))); }}>保存する</button>
-                  </div>
-                  <span style={{ fontSize: 12, color: '#5E554A' }}>https で、Azure のホストだけを受け付けます。デプロイ名はモデル名と同じにしてください。</span>
-                </div>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <label className="lbl" htmlFor={`key-${p}`}>API キー</label><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>{t.env}</span>
-                  <span style={{ marginLeft: 'auto' }}><Pill cls={set ? 'b-ok' : 'b-warn'} testId={`key-state-${p}`}>{set ? '設定済み' : '未設定'}</Pill></span>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input id={`key-${p}`} type="password" autoComplete="off" className="field" style={{ flex: 1, minWidth: 0 }}
-                    placeholder={set ? '新しいキーを入れると置き換えます' : 'キーを入れてください'} value={v} disabled={busy}
-                    onChange={(e) => setKeyIn((k) => ({ ...k, [p]: e.target.value.trim() }))} data-testid={`key-input-${p}`} />
-                  <button type="button" className="btn" disabled={!v || badForm || busy || saving} data-testid={`key-save-${p}`}
-                    onClick={() => { void save(p, { [t.field]: v }, () => setKeyIn((k) => ({ ...k, [p]: '' }))); }}>保存する</button>
-                </div>
-                {badForm
-                  ? <span style={{ fontSize: 12, color: '#7E2A12' }}>API キーの形が正しくありません（英数字と「-」「_」だけで、10〜300 字）。</span>
-                  : <span style={{ fontSize: 12, color: '#5E554A' }}>.env に書きます。今の値は画面に出しません。</span>}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                {p === active
-                  ? <><Pill cls="b-ok">使用中</Pill><span style={{ fontSize: 13, color: '#433B32' }}>この接続先を使っています。</span></>
-                  : <>
-                      <button type="button" className="btn" disabled={!ready || locked || saving} onClick={() => { void use(f.target, p); }} data-testid={`use-${p}`}>この接続先を使う</button>
-                      <span style={{ fontSize: 12, color: '#5E554A' }}>{!ready ? (isAzure(p) ? 'キーとエンドポイントを保存すると使えます。' : 'キーを保存すると使えます。') : locked ? '処理が終わると切り替えられます。' : ''}</span>
-                    </>}
-              </div>
-              {p === 'foundry' && (
-                <span style={{ fontSize: 12, lineHeight: 1.6, color: '#7A4E08' }}>Microsoft Foundry ではサーバー側のフォールバックが使えません。Sonnet・Opus が安全の判定で断ったときは、別のモデルで続けずに失敗します。</span>
-              )}
+                : <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <label className="lbl" htmlFor={`key-${p}`}>API キー</label><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>{t.env}</span>
+                      <span style={{ marginLeft: 'auto' }}><Pill cls={set ? 'b-ok' : 'b-warn'} testId={`key-state-${p}`}>{set ? '設定済み' : '未設定'}</Pill></span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input id={`key-${p}`} type="password" autoComplete="off" className="field" style={{ flex: 1, minWidth: 0 }}
+                        placeholder={set ? '新しいキーを入れると置き換えます' : 'キーを入れてください'} value={v} disabled={busy}
+                        onChange={(e) => setKeyIn((k) => ({ ...k, [p]: e.target.value.trim() }))} data-testid={`key-input-${p}`} />
+                      <button type="button" className="btn" disabled={!v || badForm || busy || saving} data-testid={`key-save-${p}`}
+                        onClick={() => { void save(p, { [p]: v }, () => setKeyIn((k) => ({ ...k, [p]: '' }))); }}>保存する</button>
+                    </div>
+                    {badForm
+                      ? <span style={{ fontSize: 12, color: '#7E2A12' }}>API キーの形が正しくありません（英数字と「-」「_」だけで、10〜300 字）。</span>
+                      : <span style={{ fontSize: 12, color: '#5E554A' }}>.env に書きます。今の値は画面に出しません。</span>}
+                  </div>}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid #E9E3D9' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -165,20 +154,36 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
                   <span style={{ fontSize: 13, lineHeight: 1.6, color: info.state === '失敗' ? '#7E2A12' : '#433B32' }} data-testid={`conn-message-${f.target}`}>{info.state === '確認中…' ? '' : info.message}</span>
                 </div>
               </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid #E9E3D9' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  {p === active
+                    ? <><Pill cls="b-ok">使用中</Pill><span style={{ fontSize: 13, color: '#433B32' }}>この接続先を使っています。</span></>
+                    : <>
+                        <button type="button" className="btn" disabled={!ready || locked || saving} onClick={() => { void use(f.target, p); }} data-testid={`use-${p}`}>この接続先を使う</button>
+                        <span style={{ fontSize: 12, color: '#5E554A' }}>{!ready ? (az ? '.env に AOAI_ENDPOINT と AOAI_API_KEY を書くと使えます。' : 'キーを保存すると使えます。') : locked ? '処理が終わると切り替えられます。' : ''}</span>
+                      </>}
+                </div>
+                {p === 'foundry' && (
+                  <span style={{ fontSize: 12, lineHeight: 1.6, color: '#7A4E08' }}>Azure ではサーバー側のフォールバックが使えません。Sonnet・Opus が安全の判定で断ったときは、別のモデルで続けずに失敗します。</span>
+                )}
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <label className="lbl" htmlFor={`model-${f.target}`}>モデル</label>
               {isLlm
-                ? <select id={`model-${f.target}`} className="field" style={{ minHeight: 40 }} value={view.llmModel} onChange={(e) => { void setLlm(e.target.value as LlmModel); }} data-testid="settings-llm-model">
-                    {view.llmModels.map((m) => <option key={m} value={m}>{m}</option>)}
+                ? <select id={`model-${f.target}`} className="field" style={{ minHeight: 40 }} value={llmView.model ?? ''} disabled={!llmView.models.length}
+                    onChange={(e) => { void setLlm(e.target.value, p as LlmProvider); }} data-testid="settings-llm-model">
+                    {llmView.models.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                 : <select id={`model-${f.target}`} className="field" style={{ minHeight: 40 }} value={view.embeddingModel} disabled={locked || saving}
                     onChange={(e) => { if (e.target.value !== view.embeddingModel) void setEmb(e.target.value); }} data-testid="settings-embedding-model">
                     {view.embeddingModels.map((m) => <option key={m.model} value={m.model}>{m.model}（{m.dimensions} 次元）</option>)}
                   </select>}
               <span style={{ fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>
-                {isLlm ? '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。'
+                {isLlm ? (p === 'foundry' ? 'AOAI_DEPLOYMENTS のデプロイから選びます。選ぶと .env の AOAI_DEPLOYMENT に書き、すぐに切り替わります。評価の実行には、そのとき使ったデプロイ名を記録します。'
+                  : '選ぶとすぐに切り替わります。評価の実行には、そのとき使ったモデルを記録します。')
                   : 'コレクションを追加するときの、埋め込みのモデルの既定です。作成済みのコレクションのモデルは変わりません（モデルはコレクションの名前で決まります。接続先を変えても同じモデルとして使えます）。'}</span>
             </div>
           </div>

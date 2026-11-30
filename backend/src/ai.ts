@@ -1,4 +1,3 @@
-import AnthropicFoundry from '@anthropic-ai/foundry-sdk';
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI, { AzureOpenAI } from 'openai';
 import type { ConnectionCheckResult, ConnectionTarget, EmbeddingProvider, LlmModel, LlmProvider, Provider } from '../../shared/types.js';
@@ -9,8 +8,9 @@ import { getSetting } from './db.js';
 import { AiError } from './errors.js';
 import { MSG } from './messages.js';
 
-// 埋め込み（OpenAI か Azure OpenAI）と LLM（Anthropic か Azure 上の Claude〔Microsoft Foundry〕）の呼び出しを 1 か所にまとめる。
-// 接続先は CONFIG.embeddingProvider・llmProvider（FR-103）。Azure のデプロイ名はモデル名と同じとする（B-071）。
+// 埋め込み（OpenAI か Azure OpenAI）と LLM（Anthropic か Azure 上の Claude）の呼び出しを 1 か所にまとめる。
+// 接続先は CONFIG.embeddingProvider・llmProvider（FR-103）。Azure は、埋め込みも LLM も社内のゲートウェイ（AOAI）に
+// Azure OpenAI の形で接続し、接続情報は .env の AOAI_* を共通で使う（BR-34・B-072）。
 // 呼び出し回数とトークン数は Meter に数える。AI_PROVIDER=fake のときは決まった応答を返す（テスト用）。
 
 export const LLM_MODELS: LlmModel[] = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
@@ -26,7 +26,23 @@ export class Meter {
   tokens = 0;
 }
 
-export function getLlmModel(): LlmModel {
+/** LLM のデプロイの一覧（AOAI_DEPLOYMENTS。なければ AOAI_DEPLOYMENT）。コンマ区切りで、前後の空白は除く */
+export function aoaiDeployments(): string[] {
+  return (process.env.AOAI_DEPLOYMENTS || process.env.AOAI_DEPLOYMENT || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+/** AOAI のエンドポイントとキーがどちらもあるか */
+export const aoaiConfigured = (): boolean => !!process.env.AOAI_ENDPOINT && !!process.env.AOAI_API_KEY;
+
+/** 接続先の選べるモデル。Azure はデプロイ名、Anthropic は Claude の 3 つ */
+export const llmModelsOf = (p: LlmProvider): string[] => (p === 'foundry' ? aoaiDeployments() : LLM_MODELS);
+
+/** 接続先の使うモデル。Azure は AOAI_DEPLOYMENT（一覧にないときは一覧の先頭、どちらもないときは空）、Anthropic は設定の llm_model */
+export function getLlmModel(p: LlmProvider = CONFIG.llmProvider): string {
+  if (p === 'foundry') {
+    const list = aoaiDeployments();
+    const v = process.env.AOAI_DEPLOYMENT?.trim();
+    return v && list.includes(v) ? v : list[0] ?? '';
+  }
   const v = getSetting('llm_model') as LlmModel | undefined;
   return v && LLM_MODELS.includes(v) ? v : DEFAULT_LLM_MODEL;
 }
@@ -50,18 +66,21 @@ export function resetFakeCalls(): void {
 }
 
 // ===== 埋め込み =====
-/** Azure OpenAI の api-version（GA。埋め込みに使う） */
-const AZURE_OPENAI_API_VERSION = '2024-10-21';
-let embClients: Partial<Record<EmbeddingProvider, OpenAI>> = {};
-/** 接続先のクライアント。キーやエンドポイントがないと例外を投げる（呼び出しの失敗として MSG-E42 にする） */
-const embClient = (p: EmbeddingProvider): OpenAI => (embClients[p] ??= p === 'azure'
-  ? new AzureOpenAI({ endpoint: process.env.AZURE_OPENAI_ENDPOINT || undefined, apiKey: process.env.AZURE_OPENAI_API_KEY ?? '', apiVersion: AZURE_OPENAI_API_VERSION })
+/** AOAI の api-version の既定（GA） */
+const DEFAULT_AOAI_API_VERSION = '2024-10-21';
+let openaiClients: Partial<Record<EmbeddingProvider, OpenAI>> = {};
+/**
+ * 接続先のクライアント。キーやエンドポイントがないと例外を投げる（呼び出しの失敗として MSG-E41・E42 にする）。
+ * Azure は deployment を指定せず、呼び出しの model（埋め込みはモデル名、LLM はデプロイ名）でデプロイを決める。埋め込みと LLM で同じクライアントを使う
+ */
+const openaiClient = (p: EmbeddingProvider): OpenAI => (openaiClients[p] ??= p === 'azure'
+  ? new AzureOpenAI({ endpoint: process.env.AOAI_ENDPOINT || undefined, apiKey: process.env.AOAI_API_KEY ?? '', apiVersion: process.env.AOAI_API_VERSION || DEFAULT_AOAI_API_VERSION })
   : new OpenAI({ apiKey: process.env.OPENAI_API_KEY ?? '' }));
 
-/** API キー・エンドポイントを SC-08 で変えたとき、次の呼び出しから新しい接続情報で接続し直す */
+/** API キーを SC-08 で変えたとき、次の呼び出しから新しい接続情報で接続し直す */
 export function resetClients(): void {
-  embClients = {};
-  llmClients = {};
+  openaiClients = {};
+  anthropicClient = undefined;
 }
 
 function describeOpenAiError(e: unknown): string {
@@ -98,7 +117,7 @@ export async function embed(texts: string[], model: string, meter?: Meter, provi
       continue;
     }
     try {
-      const res = await embClient(provider).embeddings.create({ model, input: part });
+      const res = await openaiClient(provider).embeddings.create({ model, input: part });
       out.push(...res.data.sort((a, b) => a.index - b.index).map((d) => d.embedding));
       if (meter) meter.tokens += res.usage?.total_tokens ?? 0;
     } catch (e) {
@@ -109,10 +128,8 @@ export async function embed(texts: string[], model: string, meter?: Meter, provi
 }
 
 // ===== LLM =====
-let llmClients: Partial<Record<LlmProvider, Anthropic | AnthropicFoundry>> = {};
-const llmClient = (p: LlmProvider): Anthropic | AnthropicFoundry => (llmClients[p] ??= p === 'foundry'
-  ? new AnthropicFoundry({ baseURL: process.env.ANTHROPIC_FOUNDRY_BASE_URL || undefined, apiKey: process.env.ANTHROPIC_FOUNDRY_API_KEY ?? '' })
-  : new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY ?? '' }));
+let anthropicClient: Anthropic | undefined;
+const anthropic = (): Anthropic => (anthropicClient ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY ?? '' }));
 
 function describeAnthropicError(e: unknown): string {
   if (e instanceof Anthropic.RateLimitError) return 'RateLimitError: 429 Too Many Requests';
@@ -151,16 +168,16 @@ export async function complete(o: CompleteOptions): Promise<string> {
     if (o.meter) o.meter.tokens += Math.ceil((o.system.length + o.user.length + text.length) / 2);
     return text;
   }
-  const model = getLlmModel();
+  const provider = o.provider ?? CONFIG.llmProvider;
+  const model = getLlmModel(provider);
   const maxTokens = o.maxTokens ?? (o.task === 'answer' ? 16000 : 4096);
+  if (provider === 'foundry') return completeAzure(o, model, maxTokens);
   try {
     let content: { type: string; text?: string }[];
     let stopReason: string | null;
     let tokens = 0;
-    const provider = o.provider ?? CONFIG.llmProvider;
-    // Haiku と、Microsoft Foundry（サーバー側のフォールバックがない）は、フォールバックなしで呼ぶ（B-071）
-    if (model === 'claude-haiku-5-5' || provider === 'foundry') {
-      const res = await llmClient(provider).messages.create({
+    if (model === 'claude-haiku-5-5') {
+      const res = await anthropic().messages.create({
         model, max_tokens: maxTokens, system: o.system, output_config: { effort: EFFORT[o.task] },
         messages: [{ role: 'user', content: o.user }],
       });
@@ -168,7 +185,7 @@ export async function complete(o: CompleteOptions): Promise<string> {
       tokens = res.usage.input_tokens + res.usage.output_tokens;
     } else {
       // Opus 5.5・Sonnet 5.5 は、安全の判定で断られたときに別のモデルで続ける（server-side fallback）
-      const res = await llmClient(provider).beta.messages.create({
+      const res = await anthropic().beta.messages.create({
         model, max_tokens: maxTokens, system: o.system, output_config: { effort: EFFORT[o.task] },
         betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
         messages: [{ role: 'user', content: o.user }],
@@ -182,6 +199,24 @@ export async function complete(o: CompleteOptions): Promise<string> {
   } catch (e) {
     if (e instanceof AiError) throw e;
     throw new AiError('llm', MSG.E41(describeAnthropicError(e)), e);
+  }
+}
+
+/** Azure（AOAI）の Claude を Azure OpenAI の形（chat.completions）で呼ぶ。effort とサーバー側のフォールバックは付けない（B-072） */
+async function completeAzure(o: CompleteOptions, deployment: string, maxTokens: number): Promise<string> {
+  if (!deployment) throw new AiError('llm', MSG.E41('AOAI_DEPLOYMENTS が未設定です'));
+  try {
+    const res = await openaiClient('azure').chat.completions.create({
+      model: deployment, max_tokens: maxTokens,
+      messages: [{ role: 'system', content: o.system }, { role: 'user', content: o.user }],
+    });
+    if (o.meter) o.meter.tokens += res.usage?.total_tokens ?? 0;
+    const choice = res.choices[0];
+    if (choice?.finish_reason === 'content_filter') throw new AiError('llm', MSG.E41('RefusalError: content_filter'));
+    return (choice?.message.content ?? '').trim();
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    throw new AiError('llm', MSG.E41(describeOpenAiError(e)), e);
   }
 }
 
@@ -214,7 +249,7 @@ export async function checkConnection(target?: ConnectionTarget, provider?: Prov
       const p = (provider as LlmProvider | undefined) ?? CONFIG.llmProvider;
       await complete({ task: 'ping', system: '「OK」とだけ答えてください。', user: '接続の確認', maxTokens: 16, provider: p });
       result.llm = 'OK';
-      result.messages.llm = `${PROVIDER_LABEL[p]} の ${getLlmModel()} から応答が返りました。`;
+      result.messages.llm = `${PROVIDER_LABEL[p]} の ${getLlmModel(p)} から応答が返りました。`;
     } catch (e) {
       result.llm = '失敗';
       result.messages.llm = (e as Error).message;

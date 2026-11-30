@@ -210,7 +210,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 | コレクション | `collectionId` | 文字列 | 任意 | 外部キー → collections。router（B-12）は自分のコレクションを持たないので NULL（型では空の文字列） | pc_child |
 | 処理 | `jobId` | 整数 | 必須 | 外部キー → jobs。一意 | 26 |
 | 状態 | `status` | 文字列 | 必須 | 実行中／完了／失敗 | 完了 |
-| LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（FR-95） | claude-haiku-5-5 |
+| LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（Azure はデプロイ名。FR-95・B-072） | claude-haiku-5-5 |
 | 埋め込みのモデル | `embeddingModel` | 文字列 | 任意 | 評価に使ったベクトルのコレクションの埋め込みのモデル。違うモデルが混ざれば「・」でつなぐ。B-063 より前の実行は NULL（起動のときに列を足すだけで、埋めない） | text-embedding-3-large |
 | 文書の組の指紋 | `corpusDigest` | 文字列 | 必須 | 登録した文書の ID とハッシュを並べた SHA-256。文書を入れ替えた前後の実行を見分け、比べるのは同じ指紋の実行どうし（BR-32） | 9c1e… |
 | 評価セット | `questionSetId` | 整数 | 任意 | 外部キー → question_sets。B-057 より前の実行は、初めて起動したときに取り込んだ corpus_golden_set 版 1 に結び付ける（FR-37）。取り込めなかったときだけ NULL | 1 |
@@ -685,7 +685,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 
 ### 接続の設定（.env）
 
-- `.env`（環境変数 `ENV_PATH`）は、`npm run setup` と SC-08（`PUT /api/settings/keys`・`provider`・`embedding-model`）から書く。`キー=値` の 1 行ずつで、変えるキー（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`AZURE_OPENAI_API_KEY`・`AZURE_OPENAI_ENDPOINT`・`ANTHROPIC_FOUNDRY_API_KEY`・`ANTHROPIC_FOUNDRY_BASE_URL`・`EMBEDDING_PROVIDER`・`LLM_PROVIDER`・`EMBEDDING_MODEL`）の行だけを置き換え、ほかの行はそのまま残す。ファイルの権限は 600。キーの値は英数字と「-」「_」だけを受け付ける（改行や `=` で別の行を書き込ませないため。BR-16）
+- `.env`（環境変数 `ENV_PATH`）は、`npm run setup` と SC-08（`PUT /api/settings/keys`・`provider`・`embedding-model`・`llm-model`）から書く。`キー=値` の 1 行ずつで、変えるキー（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`AOAI_DEPLOYMENT`〔`PUT /api/settings/llm-model` の foundry〕・`EMBEDDING_PROVIDER`・`LLM_PROVIDER`・`EMBEDDING_MODEL`）の行だけを置き換え、ほかの行はそのまま残す。ファイルの権限は 600。キーの値は英数字と「-」「_」だけを受け付ける（改行や `=` で別の行を書き込ませないため。BR-16）
 
 ### 書き出し・控え・引き継ぎ
 

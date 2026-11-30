@@ -3,12 +3,12 @@ import path from 'node:path';
 import type {
   AskInput, ChoiceOption, CustomPipelineInput, CustomPipelinePreview, CustomPipelineSettings, AskResult, ChunkCountView, CollectionInput, CollectionListView, CollectionPreview, CollectionRecord,
   CollectionView, CompareDetail, ComparisonView, CompareTableRow, ConnectionCheckResult, ConnectionTarget, Delta, DocumentListView, DocumentSourceView, DocumentView, EvalResultRecord,
-  EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, LlmModel, NeededCollectionView, NodeKind,
+  EvalRunRecord, EvaluationsAccepted, EvaluationView, JobAccepted, JobKind, JobLogView, JobRecord, JobView, KpiView, NeededCollectionView, NodeKind,
   PipelineDetailView, PipelineKey, PipelineRowView, QuestionCategory, QuestionRecord, QuestionResultView, Readiness, SetEvaluationTargetView, SettingsView, StatusView, StoreContentView,
   SourceKind, SourceRecord, StoreItemView, StoreTreeView, FsListView, TypeCompareRow, EmbeddingProvider, LlmProvider, Provider,
 } from '../../shared/types.js';
 import { PROVIDER_LABEL, PROVIDERS } from '../../shared/types.js';
-import { checkConnection, getLlmModel, LLM_MODELS, resetClients } from './ai.js';
+import { aoaiConfigured, aoaiDeployments, checkConnection, getLlmModel, llmModelsOf, resetClients } from './ai.js';
 import { CONFIG, dimsOf, EMBEDDING_MODELS, ENV_PATH, modelOfCollection } from './config.js';
 import { updateEnvFile } from './envFile.js';
 import { today } from './dates.js';
@@ -66,15 +66,20 @@ const toJobView = (j: JobRecord): JobView => ({ ...j, progressPct: Math.round((j
 export function statusView(): StatusView {
   const running = D.jobsWithStatus('実行中')[0];
   return {
-    llmModel: getLlmModel(), llmModels: LLM_MODELS,
+    llmModel: getLlmModel(), llmModels: llmModelsOf(CONFIG.llmProvider),
     embeddingProvider: CONFIG.embeddingProvider, embeddingModel: CONFIG.embeddingModel, embeddingDimensions: dimsOf(CONFIG.embeddingModel), llmProvider: CONFIG.llmProvider,
     runningJob: running ? toJobView(running) : null, hasPendingJobs: hasActiveJobs(),
   };
 }
 
-export function setLlmModel(model: unknown): StatusView {
-  if (typeof model !== 'string' || !LLM_MODELS.includes(model as LlmModel)) throw badRequest(MSG.E02, ['llmModel は claude-haiku-5-5・claude-sonnet-5-5・claude-opus-5-5 のどれか']);
-  D.setSetting('llm_model', model);
+/** LLM のモデルを切り替える（FR-95）。provider を省くと使っている接続先。Azure は AOAI_DEPLOYMENTS から選び、.env の AOAI_DEPLOYMENT に書く（B-072） */
+export function setLlmModel(model: unknown, provider?: unknown): StatusView {
+  const p = (provider ?? CONFIG.llmProvider) as LlmProvider;
+  if (p !== 'anthropic' && p !== 'foundry') throw badRequest(MSG.E02, ['provider は anthropic・foundry のどれか']);
+  const models = llmModelsOf(p);
+  if (typeof model !== 'string' || !models.includes(model)) throw badRequest(MSG.E02, [`llmModel は ${models.join('・') || '（選べるモデルがありません）'} のどれか`]);
+  if (p === 'foundry') updateEnvFile({ AOAI_DEPLOYMENT: model });
+  else D.setSetting('llm_model', model);
   return statusView();
 }
 
@@ -91,9 +96,12 @@ export function connectionCheck(target: unknown, provider: unknown): Promise<Con
 export function settingsView(): SettingsView {
   return {
     providers: { embedding: CONFIG.embeddingProvider, llm: CONFIG.llmProvider },
-    keys: Object.fromEntries(Object.entries(KEY_ENV).map(([k, env]) => [k, !!process.env[env]])) as Record<Provider, boolean>,
-    endpoints: { azure: process.env[ENDPOINT_ENV.azure] || null, foundry: process.env[ENDPOINT_ENV.foundry] || null },
-    llmModel: getLlmModel(), llmModels: LLM_MODELS,
+    keys: { openai: !!process.env.OPENAI_API_KEY, azure: !!process.env.AOAI_API_KEY, anthropic: !!process.env.ANTHROPIC_API_KEY, foundry: !!process.env.AOAI_API_KEY },
+    azure: { endpoint: process.env.AOAI_ENDPOINT || null, apiVersion: process.env.AOAI_API_VERSION || null },
+    llm: {
+      anthropic: { model: getLlmModel('anthropic'), models: llmModelsOf('anthropic') },
+      foundry: { model: getLlmModel('foundry') || null, models: llmModelsOf('foundry') },
+    },
     embeddingModel: CONFIG.embeddingModel, embeddingModels: EMBEDDING_MODELS.map((m) => ({ ...m })),
     busy: hasActiveJobs(),
   };
@@ -101,49 +109,28 @@ export function settingsView(): SettingsView {
 
 // 改行や「=」で .env に別の行を書き込ませないため、英数字と「-」「_」だけを受け付ける
 const KEY_FORM = /^[A-Za-z0-9_-]{10,300}$/;
-const KEY_ENV: Record<Provider, string> = { openai: 'OPENAI_API_KEY', azure: 'AZURE_OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', foundry: 'ANTHROPIC_FOUNDRY_API_KEY' };
-const ENDPOINT_ENV = { azure: 'AZURE_OPENAI_ENDPOINT', foundry: 'ANTHROPIC_FOUNDRY_BASE_URL' } as const;
-/** 受け付けるエンドポイントのホスト（BR-34）。API キーを任意の宛先に送らせないため、Azure のホストだけにする */
-const AZURE_HOST = /^[a-z0-9-]+\.(openai\.azure\.com|cognitiveservices\.azure\.com|services\.ai\.azure\.com)$/;
-const BODY_FIELDS: Record<string, { env: string; endpoint?: 'azure' | 'foundry' }> = {
-  openai: { env: KEY_ENV.openai }, azureOpenai: { env: KEY_ENV.azure }, anthropic: { env: KEY_ENV.anthropic }, foundry: { env: KEY_ENV.foundry },
-  azureOpenaiEndpoint: { env: ENDPOINT_ENV.azure, endpoint: 'azure' }, foundryEndpoint: { env: ENDPOINT_ENV.foundry, endpoint: 'foundry' },
-};
+/** 画面と API から書けるキー（FR-97）。Azure の接続情報は .env の AOAI_* に手で書き、ここでは受け付けない（BR-34・B-072） */
+const KEY_ENV: Record<'openai' | 'anthropic', string> = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY' };
 
-/** エンドポイントを https://〈ホスト〉（Foundry は SDK の base URL の形の https://〈ホスト〉/anthropic）にそろえる。形が違えば null */
-export function normalizeEndpoint(v: unknown, kind: 'azure' | 'foundry'): string | null {
-  if (typeof v !== 'string' || v.length > 300) return null;
-  let u: URL;
-  try { u = new URL(v.trim()); } catch { return null; }
-  if (u.protocol !== 'https:' || u.port || u.username || u.password || !AZURE_HOST.test(u.hostname)) return null;
-  return `https://${u.hostname}${kind === 'foundry' ? '/anthropic' : ''}`;
-}
-
-/** API キー・エンドポイントを .env に書く（FR-97）。キーの値は返さない。処理の実行中・待ちは断る（BR-28） */
+/** API キーを .env に書く（FR-97）。キーの値は返さない。処理の実行中・待ちは断る（BR-28） */
 export function saveKeys(body: Record<string, unknown>): SettingsView {
   const patch: Record<string, string> = {};
-  for (const k of Object.keys(body)) if (!(k in BODY_FIELDS)) throw badRequest(MSG.E02, [`${k} は受け付けません（${Object.keys(BODY_FIELDS).join('・')}）`]);
-  for (const [k, f] of Object.entries(BODY_FIELDS)) {
+  for (const k of Object.keys(body)) if (!(k in KEY_ENV)) throw badRequest(MSG.E02, [`${k} は受け付けません（openai・anthropic。Azure は .env の AOAI_* に書く）`]);
+  for (const [k, env] of Object.entries(KEY_ENV)) {
     const v = body[k];
     if (v === undefined) continue;
-    if (f.endpoint) {
-      const ep = normalizeEndpoint(v, f.endpoint);
-      if (!ep) throw badRequest(MSG.E68);
-      patch[f.env] = ep;
-    } else {
-      if (typeof v !== 'string' || !KEY_FORM.test(v)) throw badRequest(MSG.E52);
-      patch[f.env] = v;
-    }
+    if (typeof v !== 'string' || !KEY_FORM.test(v)) throw badRequest(MSG.E52);
+    patch[env] = v;
   }
-  if (!Object.keys(patch).length) throw badRequest(MSG.E02, ['キーかエンドポイントを 1 つ以上']);
+  if (!Object.keys(patch).length) throw badRequest(MSG.E02, ['キーを 1 つ以上']);
   if (hasActiveJobs()) throw ruleViolation(MSG.E50);
   updateEnvFile(patch);
   resetClients();
   return settingsView();
 }
 
-/** その接続先のキー（Azure はキーとエンドポイント）があるか */
-const isReady = (p: Provider) => !!process.env[KEY_ENV[p]] && (p === 'openai' || p === 'anthropic' || !!process.env[ENDPOINT_ENV[p]]);
+/** その接続先を使えるか。Azure は AOAI のエンドポイントとキー（LLM はさらにデプロイが 1 つ以上）、ほかはキーがあるか */
+const isReady = (p: Provider) => (p === 'azure' ? aoaiConfigured() : p === 'foundry' ? aoaiConfigured() && aoaiDeployments().length > 0 : !!process.env[KEY_ENV[p]]);
 
 /** 使う接続先を切り替えて .env に書く（FR-103）。埋め込みは処理の実行中・待ちは断る（BR-28）。LLM はモデルと同じく処理中でも切り替えられる */
 export function setProvider(target: unknown, provider: unknown): SettingsView {

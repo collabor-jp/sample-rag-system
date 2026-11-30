@@ -7,7 +7,7 @@
 - バックエンド（46001）と Chroma（46002）は `127.0.0.1` でだけ待ち受け、他の PC から接続させない（AC-65）
 - 開発時は Vite の proxy で `/api` を転送し、CORS の設定はしない
 - 書き込みの API（POST・PUT・DELETE）は、`Origin` ヘッダーがあって `http://localhost:〈ポート〉`・`http://127.0.0.1:〈ポート〉` ではないものを 403（MSG-E51）で断る。画面から API キーを書けるようにしたので（B-053）、担当の Chrome で開いた別のサイトが、裏で `127.0.0.1:46001` に書き込みを送るのを防ぐため（AC-90）。`Origin` のない呼び出し（テスト・curl）は、同じ PC の中からなので受け付ける
-- 外への接続は、埋め込み（OpenAI か Azure OpenAI）と LLM（Anthropic か Azure 上の Claude〔Microsoft Foundry〕）の API への HTTPS だけにする。Azure のエンドポイントは、Azure のホスト（`*.openai.azure.com`・`*.cognitiveservices.azure.com`・`*.services.ai.azure.com`）だけを受け付ける（BR-34。画面からキーと宛先を入れられるので、キーを任意の宛先に送らせないため）。文書の内容と質問を外部の AI に送るので、送る経路は会社の決まりに従う（今回の文書は架空。素案メモ 8.）
+- 外への接続は、埋め込み（OpenAI か Azure OpenAI）と LLM（Anthropic か Azure 上の Claude〔社内のゲートウェイ（AOAI）〕）の API への HTTPS だけにする。Azure の接続情報（エンドポイント・キー）は `.env` の `AOAI_*` に利用者が手で書き、画面と API からは入れない（BR-34。画面や API からキーを任意の宛先に送らせないため。社内のゲートウェイのホストは Azure のホストではないので、ホストでは絞らない）。文書の内容と質問を外部の AI に送るので、送る経路は会社の決まりに従う（今回の文書は架空。素案メモ 8.）
 - 接続情報（`OPENAI_API_KEY` など）は `.env` に置き、`.gitignore` に入れる。コード・ドキュメント・`.env.example` に値を書かない
 - API キーは `npm run setup`（ターミナル）か SC-08（画面のパスワードの欄）で入れる。画面から送ったキーは `.env` に書くだけで、読み出す API は置かない（画面には「設定済み／未設定」だけを出す）。キーの形（英数字と「-」「_」、10〜300 字）を確かめてから書く
 
