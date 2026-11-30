@@ -8,7 +8,7 @@ import type {
   PipelineDetailView, PipelineRowView, SettingsView, StatusView, StoreContentView, StoreTreeView,
 } from '../shared/types';
 import { APP_SYSTEM, portOf, TEST_SYSTEM } from '../shared/ports';
-import { FAKE_SECRET, MAIN, ROOT } from './env';
+import { FAKE_SECRET, MAIN, ROOT, SQLITE } from './env';
 import { buildAll, chunkCount, documents, hashDir, job, sleep, Stack, waitIdle } from './helpers';
 
 // 1 つの一時のデータを、上から順に使う（処理は 1 件ずつのため並べて動かさない）
@@ -114,7 +114,7 @@ test('AC-40 md_500 のチャンクの先頭に [文書の題名 > 見出しの�
   const nodes = (await (await api.get(`/api/stores/SQLite3/nodes`)).json()) as StoreContentView;
   expect(nodes.columns).toContain('text');
   const db = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
     const rows = d.prepare("select n.text, d.doc_type, d.title from nodes n join documents d on d.doc_id = n.doc_id where n.collection_id = 'md_500'").all();
     const bad = rows.filter(r => !r.text.startsWith('[' + r.title + (r.doc_type === 'txt' ? ']' : '')));
@@ -177,7 +177,7 @@ test('AC-45 auto_merging は、半分以上ヒットした節の葉を節（章�
   // 根拠に節以上（見出しのパスを持つ親）が含まれ、元の葉 20 件より少なくなっている
   expect(a.sources.length).toBeLessThan(20);
   const full = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
     console.log(JSON.stringify(d.prepare("select kind, count(*) c from nodes where collection_id in ('am_leaf','am_nodes') group by kind").all()));
   `], { encoding: 'utf8' });
@@ -190,7 +190,7 @@ test('AC-45 auto_merging は、半分以上ヒットした節の葉を節（章�
 
 test('AC-46 mr_reps に要約と想定質問（表のある親には表の解説）が入り、根拠は原文の親が出る', async () => {
   const q = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
     console.log(JSON.stringify(d.prepare("select rep_kind k, count(*) c from nodes where collection_id = 'mr_reps' group by rep_kind").all()));
   `], { encoding: 'utf8' });
@@ -218,7 +218,7 @@ test('AC-47 表のテーブルの行数が Excel と一致し、表の質問は 
 
 test('AC-48 raptor_nodes に葉と要約の階層が入り、根拠に階層が出る', async () => {
   const q = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
     console.log(JSON.stringify(d.prepare("select max(level) m, sum(kind = 'summary') s, sum(kind = 'leaf') l from nodes where collection_id = 'raptor_nodes'").get()));
   `], { encoding: 'utf8' });
@@ -235,7 +235,7 @@ test('AC-48 raptor_nodes に葉と要約の階層が入り、根拠に階層が�
 // B-032：B-07 以降に引き継いだハイブリッド検索
 const sqlJson = (sql: string) => {
   const r = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
     console.log(JSON.stringify(d.prepare(${JSON.stringify(sql)}).all()));
   `], { encoding: 'utf8' });
@@ -384,7 +384,7 @@ test('AC-12 corpus_golden_set.csv を読むのは questionSets.ts だけで、�
     for (const f of fs.readdirSync(dir)) {
       const p = path.join(dir, f);
       if (fs.statSync(p).isDirectory()) walk(p);
-      else if (/\.ts$/.test(f)) files.push({ rel: path.relative(path.join(ROOT, 'backend/src'), p), text: fs.readFileSync(p, 'utf8') });
+      else if (/\.ts$/.test(f)) files.push({ rel: path.relative(path.join(ROOT, 'backend/src'), p).split(path.sep).join('/'), text: fs.readFileSync(p, 'utf8') });
     }
   };
   walk(path.join(ROOT, 'backend/src'));
@@ -422,7 +422,7 @@ test('AC-23 未登録・利用中（要再登録）の文書だけが作成済�
   const beforeT = await chunkCount(api, 'md_500', target);
   const beforeO = await chunkCount(api, 'md_500', other);
   const otherIds = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
     console.log(JSON.stringify(d.prepare("select node_id from nodes where doc_id = ? order by node_id").all('corpus/${other}').map(r => r.node_id).filter(id => !/^(raptor_nodes|graph_)/.test(id))));
   `], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
@@ -439,7 +439,7 @@ test('AC-23 未登録・利用中（要再登録）の文書だけが作成済�
   expect(await chunkCount(api, 'md_500', target)).toBe(beforeT);
   expect(await chunkCount(api, 'md_500', other)).toBe(beforeO);
   const otherIdsAfter = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)}, { readonly: true });
     console.log(JSON.stringify(d.prepare("select node_id from nodes where doc_id = ? order by node_id").all('corpus/${other}').map(r => r.node_id).filter(id => !/^(raptor_nodes|graph_)/.test(id))));
   `], { encoding: 'utf8' }).stdout.trim().split('\n').pop();
@@ -567,7 +567,7 @@ test('AC-17 評価の実行中に質問すると回答が返り、文書の削�
 test('AC-63 チャンク約 2,000 件・評価の実行 50 回のデータで、一覧の表示と処理の受付がそれぞれ 1 秒以内', async () => {
   // 評価の実行を 50 回分に増やす（大量のデータはテストの中で作る。docs/implementation.md 5.5）
   const add = spawnSync(process.execPath, ['-e', `
-    const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+    const D = require(${JSON.stringify(SQLITE)});
     const d = new D(${JSON.stringify(MAIN.db)});
     const n = d.prepare('select count(*) c from eval_runs').get().c;
     const src = d.prepare("select * from eval_runs where status = '完了' order by run_id desc limit 1").get();
@@ -879,14 +879,14 @@ test.describe('別の構成で起動するもの', () => {
     const envPath = path.join(dir, '.env');
     const keyA = 'sk-ant-setup-SECRET-1111';
     const keyO = 'sk-openai-setup-SECRET-2222';
-    const r = spawnSync('npm', ['run', '--silent', 'setup'], { cwd: ROOT, input: `${keyA}\n${keyO}\n`, encoding: 'utf8', env: { ...process.env, ENV_PATH: envPath, SETUP_SKIP_CHECK: '1' } });
+    const r = spawnSync('npm', ['run', '--silent', 'setup'], { shell: process.platform === 'win32', cwd: ROOT, input: `${keyA}\n${keyO}\n`, encoding: 'utf8', env: { ...process.env, ENV_PATH: envPath, SETUP_SKIP_CHECK: '1' } });
     expect(r.status, r.stderr).toBe(0);
     const env = fs.readFileSync(envPath, 'utf8');
     expect(env).toMatch(new RegExp(`^ANTHROPIC_API_KEY=${keyA}$`, 'm'));
     expect(env).toMatch(new RegExp(`^OPENAI_API_KEY=${keyO}$`, 'm'));
     expect(r.stdout + r.stderr).not.toContain('SECRET');
     // 2 回目に Enter だけを渡すと、前の値をそのまま使う
-    const r2 = spawnSync('npm', ['run', '--silent', 'setup'], { cwd: ROOT, input: '\n\n', encoding: 'utf8', env: { ...process.env, ENV_PATH: envPath, SETUP_SKIP_CHECK: '1' } });
+    const r2 = spawnSync('npm', ['run', '--silent', 'setup'], { shell: process.platform === 'win32', cwd: ROOT, input: '\n\n', encoding: 'utf8', env: { ...process.env, ENV_PATH: envPath, SETUP_SKIP_CHECK: '1' } });
     expect(r2.status).toBe(0);
     expect(fs.readFileSync(envPath, 'utf8')).toContain(`ANTHROPIC_API_KEY=${keyA}`);
     expect(r2.stdout + r2.stderr).not.toContain('SECRET');

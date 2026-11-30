@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // テストの一時ディレクトリ。data/ の文書と評価セットの複製を置き、data/ 本体は使わない
-export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** テストの中で DB を直接読むときの better-sqlite3（`node -e` のスクリプトに JSON.stringify で埋める。Windows のパスの \ をそのまま埋めない） */
+export const SQLITE = path.join(ROOT, 'backend', 'node_modules', 'better-sqlite3');
 export const TMP = path.join(os.tmpdir(), 'eir-e2e');
 export const MAIN = {
   dir: path.join(TMP, 'main'),
@@ -40,7 +43,7 @@ function prepareBrowse(b: string): void {
   fs.mkdirSync(path.join(b, 'other', '01_規程'), { recursive: true });
   fs.writeFileSync(path.join(b, 'other', '01_規程', '別の場所の規程.txt'), '同じ名前の別のフォルダー。\n');
   fs.mkdirSync(path.join(b, 'empty'), { recursive: true });
-  fs.symlinkSync(os.tmpdir(), path.join(b, 'link'));
+  fs.symlinkSync(os.tmpdir(), path.join(b, 'link'), 'junction'); // Windows は junction なら管理者の権限が要らない（Mac・Linux では種類を無視する）
 }
 
 export function backendEnv(dir: string, port: number, chromaPort: number, extra: Record<string, string> = {}): Record<string, string> {

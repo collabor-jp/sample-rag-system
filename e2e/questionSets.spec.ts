@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 import type {
   ComparisonView, ContextView, EvaluationView, FsListView, JobLogView, JobView, QuestionSetDetailView, QuestionSetListView,
 } from '../shared/types';
-import { ROOT } from './env';
+import { SQLITE } from './env';
 import { hashDir, job, Stack, waitIdle } from './helpers';
 
 // 評価セット（B-057）。別の組のデータ（Stack）で確かめ、ほかのテストの評価の記録を変えない
@@ -217,7 +217,7 @@ test.describe('評価セット', () => {
       // 評価セットの表を消し、評価の実行の評価セットを空にして、B-057 より前の形に近づける
       const db = path.join(s.dir, 'rag.db');
       const out = spawnSync(process.execPath, ['-e', `
-        const D = require('${ROOT}/backend/node_modules/better-sqlite3');
+        const D = require(${JSON.stringify(SQLITE)});
         const d = new D(${JSON.stringify(db)});
         d.pragma('foreign_keys = OFF');
         d.exec('UPDATE eval_runs SET question_set_id = NULL; DROP TABLE questions; DROP TABLE question_sets;');

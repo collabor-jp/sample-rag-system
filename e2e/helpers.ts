@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, spawn, type SpawnOptions, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,6 +56,16 @@ export function hashDir(dir: string): Record<string, string> {
   return out;
 }
 
+const WIN = process.platform === 'win32';
+/** node でパッケージの入口を直接動かす（Windows で node_modules/.bin/ の .cmd を避ける）。group のときは子孫ごと止められるよう、Mac・Linux ではプロセスグループを分ける */
+const spawnNode = (args: string[], opts: SpawnOptions & { group?: boolean }) => spawn(process.execPath, args, { ...opts, detached: !WIN && !!opts.group, windowsHide: true });
+
+/** 子のプロセスを止める。group のときは子孫ごと（プロセスグループで）止める。Windows はプロセスグループがないので、いつも taskkill /T /F で子孫ごと止める */
+function killProc(p: ChildProcess, sig: NodeJS.Signals, group: boolean): void {
+  if (WIN) { spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); return; }
+  if (group) process.kill(-(p.pid as number), sig); else p.kill(sig);
+}
+
 async function waitUrl(url: string, ms = 60_000): Promise<void> {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -92,11 +102,11 @@ export class Stack {
     for (const port of [this.port, this.chromaPort, ...(this.vitePort ? [this.vitePort] : [])]) {
       if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)) throw new Error(`ポート ${port} が使われています（前のテストの残りかもしれません）`);
     }
-    this.procs.chroma = spawn(process.execPath, [`${ROOT}/chroma.mjs`, 'run', '--host', '127.0.0.1', '--port', String(this.chromaPort), '--path', path.join(this.dir, 'vectordb')], { stdio: 'ignore', detached: true });
+    this.procs.chroma = spawnNode([path.join(ROOT, 'chroma.mjs'), 'run', '--host', '127.0.0.1', '--port', String(this.chromaPort), '--path', path.join(this.dir, 'vectordb')], { stdio: 'ignore', group: true });
     await waitUrl(`http://127.0.0.1:${this.chromaPort}/api/v2/heartbeat`);
     await this.startBackend(extra);
     if (this.vitePort) {
-      this.procs.vite = spawn(`${ROOT}/frontend/node_modules/.bin/vite`, [], { cwd: `${ROOT}/frontend`, env: { ...process.env, VITE_PORT: String(this.vitePort), API_TARGET: this.url }, stdio: 'ignore', detached: true });
+      this.procs.vite = spawnNode([path.join(ROOT, 'frontend', 'node_modules', 'vite', 'bin', 'vite.js')], { cwd: path.join(ROOT, 'frontend'), env: { ...process.env, VITE_PORT: String(this.vitePort), API_TARGET: this.url }, stdio: 'ignore', group: true });
       await waitUrl(this.webUrl);
     }
     this.api = await request.newContext({ baseURL: this.url });
@@ -105,7 +115,7 @@ export class Stack {
 
   async startBackend(extra: Record<string, string> = {}): Promise<void> {
     const env = { ...process.env, ...backendEnv(this.dir, this.port, this.chromaPort, extra) };
-    const p = spawn(`${ROOT}/backend/node_modules/.bin/tsx`, [`${ROOT}/backend/src/index.ts`], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawnNode([path.join(ROOT, 'backend', 'node_modules', 'tsx', 'dist', 'cli.mjs'), path.join(ROOT, 'backend', 'src', 'index.ts')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     p.stdout?.on('data', (d) => { this.log += String(d); });
     p.stderr?.on('data', (d) => { this.log += String(d); });
     this.procs.backend = p;
@@ -115,7 +125,7 @@ export class Stack {
   async stopBackend(): Promise<void> {
     const p = this.procs.backend;
     if (!p || p.exitCode !== null) return;
-    await new Promise<void>((r) => { p.once('exit', () => r()); p.kill('SIGTERM'); });
+    await new Promise<void>((r) => { p.once('exit', () => r()); killProc(p, 'SIGTERM', false); });
   }
 
   /** バックエンドだけを、別の環境変数で起動し直す（DB と Chroma はそのまま） */
@@ -127,14 +137,13 @@ export class Stack {
   async stop(): Promise<void> {
     await this.api?.dispose();
     await this.stopBackend();
-    // Chroma と Vite は、子のプロセスごと（プロセスグループで）止める。止まらなければ SIGKILL
+    // Chroma と Vite は、子のプロセスごと止める（killProc）。止まらなければ SIGKILL
     for (const p of [this.procs.vite, this.procs.chroma]) {
       if (!p || p.exitCode !== null || !p.pid) continue;
-      const pid = p.pid;
       await new Promise<void>((r) => {
-        const t = setTimeout(() => { try { process.kill(-pid, 'SIGKILL'); } catch { /* 止まっている */ } r(); }, 4000);
+        const t = setTimeout(() => { try { killProc(p, 'SIGKILL', true); } catch { /* 止まっている */ } r(); }, 4000);
         p.once('exit', () => { clearTimeout(t); r(); });
-        try { process.kill(-pid, 'SIGTERM'); } catch { r(); }
+        try { killProc(p, 'SIGTERM', true); } catch { r(); }
       });
     }
   }

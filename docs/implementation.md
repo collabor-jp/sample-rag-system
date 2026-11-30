@@ -126,7 +126,7 @@ equipment_inventory_rag/
 
 | 場所 | スクリプト | 中身 |
 |---|---|---|
-| プロジェクト直下 | `npm run setup` | `tsx backend/src/setup.ts`。API キーを対話で尋ねて `.env` に書き、接続を確かめる（FR-96）。画面からは SC-08 で入れられる（FR-97） |
+| プロジェクト直下 | `npm run setup` | `node backend/node_modules/tsx/dist/cli.mjs backend/src/setup.ts`（`node_modules/.bin/tsx` と書くと、Windows の cmd.exe が `/` を区切りと読めず止まるため）。API キーを対話で尋ねて `.env` に書き、接続を確かめる（FR-96）。画面からは SC-08 で入れられる（FR-97） |
 | プロジェクト直下 | `npm run chroma` | `node chroma.mjs run --host 127.0.0.1 --port 46002 --path data/vectordb`。`chroma.mjs` は、Windows の x64 では部品 `chromadb-js-bindings-win32-x64-msvc` を直接呼び、それ以外は chromadb の `chroma` コマンド（`node_modules/chromadb/dist/cli.mjs`）に任せる。chromadb 3.5.0 の `chroma` コマンドは、x64 の部品が入っていても Windows では ARM64 しか通さず「Only ARM64 is supported」で止まるため（3.4.3・3.3.3 も同じで、版を変えても直らない） |
 | backend/ | `npm run dev` | `tsx watch src/index.ts`（`http://127.0.0.1:46001`）。環境変数 `PORT`（既定 46001）・`DB_PATH`（既定 `../data/rag.db`）・`CHROMA_URL`（既定 `http://127.0.0.1:46002`）・`CORPUS_DIR`（既定 `../data/corpus`）・`EVAL_PATH`（既定 `../data/eval/corpus_golden_set.csv`）・`CONVERTED_DIR`（既定 `../data/converted`）・`BROWSE_ROOT`（既定はホームフォルダー。読み込み元にできる範囲）・`AI_PROVIDER` |
 | backend/ | `npm run build` | `tsc` |
@@ -174,6 +174,7 @@ equipment_inventory_rag/
 - テストは一時のデータベース（`DB_PATH`）と一時の Chroma で行い、テストの初めに `data/corpus/` と `data/eval/corpus_golden_set.csv` の複製を入れる。読み込み元の追加を確かめるテスト（B-056）は、一時のディレクトリに `data/business/` の一部を写して使い、フォルダーをたどれる範囲（`BROWSE_ROOT`）をその一時のディレクトリにする。`data/rag.db`・`data/vectordb/` とサンプルを変えない
 - テストは仮の AI（`AI_PROVIDER=fake`）で行い、外部の AI を呼ばない。実際の LLM の答えの中身で決まる受け入れ条件だけを `e2e/llm.spec.ts` に置き、`LLM_E2E=1` と `.env` の接続情報があるときだけ実行する（費用がかかるため、ふだんの `npx playwright test` では飛ばす）
 - 形式の誤った入力データ・書き換えた文書・大量のデータ（チャンク約 2,000 件・評価の実行 50 回）は、テストの中でサンプルから作る（`e2e/helpers.ts`）
+- テストは Mac と Windows（x64）のどちらでも動かす（B-070）。そのために、パスは `fileURLToPath`・`path.join` で作り、`node -e` のスクリプトに埋めるパスは `JSON.stringify` で埋める。子のプロセスは `node_modules/.bin/` を使わず `node` でパッケージの入口（`tsx/dist/cli.mjs`・`vite/bin/vite.js`・`chroma.mjs`）を直接動かし、止めるときは Mac・Linux はプロセスグループ、Windows は `taskkill /T /F` で子孫ごと止める（`e2e/helpers.ts`）。`playwright.config.ts` のコマンドは sh と cmd.exe のどちらでも通るよう、環境変数を `env` で渡し、パスを二重引用符で囲む。読み込み元の外へのリンクは junction で作る（Windows で管理者の権限が要らない）
 
 | テストのファイル | 確かめる受け入れ条件 |
 |---|---|
