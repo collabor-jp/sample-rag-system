@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "chroma": "chroma run --host 127.0.0.1 --port 46002 --path data/vectordb",
+    "chroma": "node chroma.mjs run --host 127.0.0.1 --port 46002 --path data/vectordb",
     "test": "playwright test",
     "setup": "backend/node_modules/.bin/tsx backend/src/setup.ts"
   },

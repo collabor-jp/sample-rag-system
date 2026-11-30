@@ -215,9 +215,11 @@ equipment_inventory_rag/
 
 ## 環境準備
 
-- 依存関係のインストール：プロジェクト直下・backend/・frontend/ でそれぞれ `npm install`
+- 依存関係のインストール：プロジェクト直下と frontend/ で `npm install`、backend/ で `npm install --ignore-scripts`
 - 社内ネットワークでは npm のプロキシ設定が必要（設定済みの前提。値をファイルに書かない）
-- `better-sqlite3` はネイティブモジュールで、インストールのときにビルド済みのファイルを取得する。取得に失敗したら、エラーの全文を報告する
+- backend/ で `--ignore-scripts` を付ける理由：`better-sqlite3` は全 OS 向けのビルド済みファイル（`prebuilds/`）を同梱していてビルドは要らないが、npm は `binding.gyp` があるだけで `node-gyp rebuild` を走らせ、C++ のビルド環境がない PC（Windows で Visual Studio がないなど）で失敗する。インストールで `backend/package-lock.json` に `"hasInstallScript": true` が足されたら、余計な差分なので元に戻す
+- Chroma は `chroma.mjs` で起動する。chromadb 3.5.0 の `chroma` コマンドが Windows の x64 で止まるため（docs/implementation.md「起動とスクリプト」）
+- `curl` でローカル（127.0.0.1）に繋ぐときは `--noproxy ''` を付ける（社内プロキシを通すと、プロキシのエラー画面に認証情報が出るため）
 - 接続情報：プロジェクト直下で `npm run setup` を実行し、Anthropic と OpenAI の API キーを対話で入れる（`.env` ができる。会話の中で頼まれたら、利用者に `! npm run setup` と入力してもらう。キーを会話に貼ってもらわない・表示しない）
 
 ## 起動と停止

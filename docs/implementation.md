@@ -12,7 +12,7 @@
 | 開発時の実行 | `tsx`（`tsx watch`） | TypeScript をビルドせずに実行し、保存のたびに再起動できる |
 | データベース | SQLite3（`better-sqlite3`） | データベースのサーバーが要らず、データは 1 つのファイルに入る。API が同期で、トランザクションを短く書ける。FTS5（trigram）が使える（B-04） |
 | テスト | Playwright（`@playwright/test`） | API のテストと画面のテストを 1 つの仕組みで書ける |
-| ベクトルのデータベース | Chroma（`chromadb`。`npx chroma run` で `127.0.0.1:46002` に `data/vectordb/` を置いて動かす） | 企画書 4.7 と画面イメージのストアが Chroma。ベクトル・メタデータでの絞り込み（B-03）・コサイン距離を持つ |
+| ベクトルのデータベース | Chroma（`chromadb`。`npm run chroma` で `127.0.0.1:46002` に `data/vectordb/` を置いて動かす） | 企画書 4.7 と画面イメージのストアが Chroma。ベクトル・メタデータでの絞り込み（B-03）・コサイン距離を持つ |
 | 埋め込み | OpenAI の公式 SDK（`openai`） | 画面イメージの埋め込みが OpenAI / text-embedding-3-small。Anthropic には埋め込みの API がない（質疑の記録 Q5） |
 | LLM | Anthropic の公式 SDK（`@anthropic-ai/sdk`） | 回答・採点・再ランキング・要約・抜き出しに Claude を使う（質疑の記録 Q5・Q6）。モデルは claude-haiku-5-5／claude-sonnet-5-5／claude-opus-5-5 から選ぶ。thinking は adaptive（既定）、`output_config.effort` は採点・判定・再ランキングで `low`、回答で `medium`。Opus 5.5・Sonnet 5.5 では拒否のときの `fallbacks: "default"` を付ける |
 | Markdown 変換：Word | `mammoth` ＋ `turndown` | Word の見出しのスタイルと表を HTML にし、Markdown にする（FR-03） |
@@ -109,6 +109,7 @@ equipment_inventory_rag/
 ├── shared/
 │   └── types.ts                   # 画面と API の共通の型
 ├── package.json                   # Playwright・chromadb（chroma run）と、まとめて動かすスクリプト
+├── chroma.mjs                     # Chroma の起動の入口（`npm run chroma`・テストから呼ぶ。下記「起動とスクリプト」）
 ├── playwright.config.ts
 ├── .env.example                   # キーの名前だけ（値は書かない）
 ├── .gitignore                     # node_modules/ dist/ .env data/rag.db data/vectordb/ data/converted/ data/backup/ test-results/ playwright-report/ .canvas-tmp/
@@ -126,7 +127,7 @@ equipment_inventory_rag/
 | 場所 | スクリプト | 中身 |
 |---|---|---|
 | プロジェクト直下 | `npm run setup` | `tsx backend/src/setup.ts`。API キーを対話で尋ねて `.env` に書き、接続を確かめる（FR-96）。画面からは SC-08 で入れられる（FR-97） |
-| プロジェクト直下 | `npm run chroma` | `chroma run --host 127.0.0.1 --port 46002 --path data/vectordb` |
+| プロジェクト直下 | `npm run chroma` | `node chroma.mjs run --host 127.0.0.1 --port 46002 --path data/vectordb`。`chroma.mjs` は、Windows の x64 では部品 `chromadb-js-bindings-win32-x64-msvc` を直接呼び、それ以外は chromadb の `chroma` コマンド（`node_modules/chromadb/dist/cli.mjs`）に任せる。chromadb 3.5.0 の `chroma` コマンドは、x64 の部品が入っていても Windows では ARM64 しか通さず「Only ARM64 is supported」で止まるため（3.4.3・3.3.3 も同じで、版を変えても直らない） |
 | backend/ | `npm run dev` | `tsx watch src/index.ts`（`http://127.0.0.1:46001`）。環境変数 `PORT`（既定 46001）・`DB_PATH`（既定 `../data/rag.db`）・`CHROMA_URL`（既定 `http://127.0.0.1:46002`）・`CORPUS_DIR`（既定 `../data/corpus`）・`EVAL_PATH`（既定 `../data/eval/corpus_golden_set.csv`）・`CONVERTED_DIR`（既定 `../data/converted`）・`BROWSE_ROOT`（既定はホームフォルダー。読み込み元にできる範囲）・`AI_PROVIDER` |
 | backend/ | `npm run build` | `tsc` |
 | frontend/ | `npm run dev` | `vite`（`http://localhost:46000`、`strictPort: true`） |

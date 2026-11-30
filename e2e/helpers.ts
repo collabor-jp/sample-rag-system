@@ -92,7 +92,7 @@ export class Stack {
     for (const port of [this.port, this.chromaPort, ...(this.vitePort ? [this.vitePort] : [])]) {
       if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)) throw new Error(`ポート ${port} が使われています（前のテストの残りかもしれません）`);
     }
-    this.procs.chroma = spawn(`${ROOT}/node_modules/.bin/chroma`, ['run', '--host', '127.0.0.1', '--port', String(this.chromaPort), '--path', path.join(this.dir, 'vectordb')], { stdio: 'ignore', detached: true });
+    this.procs.chroma = spawn(process.execPath, [`${ROOT}/chroma.mjs`, 'run', '--host', '127.0.0.1', '--port', String(this.chromaPort), '--path', path.join(this.dir, 'vectordb')], { stdio: 'ignore', detached: true });
     await waitUrl(`http://127.0.0.1:${this.chromaPort}/api/v2/heartbeat`);
     await this.startBackend(extra);
     if (this.vitePort) {

@@ -23,7 +23,7 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${P.web}`, browserName: 'chromium', viewport: { width: 1280, height: 900 } },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: [
-    { command: `${ROOT}/node_modules/.bin/chroma run --host 127.0.0.1 --port ${P.chroma} --path '${MAIN.vdb}'`, url: `http://127.0.0.1:${P.chroma}/api/v2/heartbeat`, reuseExistingServer: false, timeout: 60_000 },
+    { command: `node '${ROOT}/chroma.mjs' run --host 127.0.0.1 --port ${P.chroma} --path '${MAIN.vdb}'`, url: `http://127.0.0.1:${P.chroma}/api/v2/heartbeat`, reuseExistingServer: false, timeout: 60_000 },
     { command: `sh -c "env ${envStr} ${ROOT}/backend/node_modules/.bin/tsx ${ROOT}/backend/src/index.ts > '${MAIN.log}' 2>&1"`, url: `http://127.0.0.1:${P.backend}/api/status`, reuseExistingServer: false, timeout: 60_000 },
     { command: `env VITE_PORT=${P.web} API_TARGET=http://127.0.0.1:${P.backend} npm run dev`, cwd: `${ROOT}/frontend`, url: `http://localhost:${P.web}`, reuseExistingServer: false, timeout: 60_000 },
   ],

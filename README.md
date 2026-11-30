@@ -14,7 +14,7 @@
 
 ```bash
 npm install
-cd backend && npm install && cd ..
+cd backend && npm install --ignore-scripts && cd ..   # better-sqlite3 は全 OS 向けのビルド済みファイルを同梱している。スクリプトを止めないと、npm が要らないビルドを走らせ、Visual Studio・Xcode のない PC で失敗する
 cd frontend && npm install && cd ..
 npm run setup      # API キーを 2 つ尋ねます（入力は画面に出ません）。.env を作り、接続を確かめます
 ```
