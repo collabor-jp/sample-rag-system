@@ -44,5 +44,5 @@ export const MSG = {
   E65: '質問を作る文書は 1〜10 本、問題数は合計 1〜48 問にしてください。',
   E66: '質問を作る文書がありません。データのタブで、業務データの読み込み元を［登録］してください。',
   E67: '質問の作成で、質問を 1 つも作れませんでした。',
-  E69: (provider: string) => `「${provider}」は、API キー（Azure は .env の AOAI_ENDPOINT・AOAI_API_KEY）を設定してから使ってください。`,
+  E69: (provider: string) => `「${provider}」は、API キー（Azure はさらに .env の AOAI_ENDPOINT）を設定してから使ってください。`,
 } as const;

@@ -50,7 +50,7 @@ async function up(seed) {
   fs.mkdirSync(SHOTS, { recursive: true });
   fs.cpSync(path.join(ROOT, 'data', 'corpus'), path.join(DIR, 'corpus'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'data', 'eval', 'corpus_golden_set.csv'), path.join(DIR, 'eval', 'corpus_golden_set.csv'));
-  fs.writeFileSync(path.join(DIR, '.env'), 'ANTHROPIC_API_KEY=sk-ant-run-fake-0000\nOPENAI_API_KEY=sk-openai-run-fake-0000\nEMBEDDING_PROVIDER=openai\nEMBEDDING_MODEL=text-embedding-3-small\n');
+  fs.writeFileSync(path.join(DIR, '.env'), 'ANTHROPIC_API_KEY=sk-ant-run-fake-0000\nOPENAI_API_KEY=sk-openai-run-fake-0000\nEMBEDDING_PROVIDER=openai\nLLM_PROVIDER=anthropic\nEMBEDDING_MODEL=text-embedding-3-small\n');
   const env = {
     ...process.env, AI_PROVIDER: 'fake', PORT: String(P.backend), CHROMA_URL: `http://127.0.0.1:${P.chroma}`,
     DB_PATH: path.join(DIR, 'rag.db'), CONVERTED_DIR: path.join(DIR, 'converted'), CORPUS_DIR: path.join(DIR, 'corpus'),

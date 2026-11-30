@@ -33,9 +33,9 @@ export const CONFIG = {
   convertedDir: resolvePath(process.env.CONVERTED_DIR, 'data/converted'),
   chromaUrl: process.env.CHROMA_URL ?? `http://127.0.0.1:${portOf(APP_SYSTEM, 'chroma')}`,
   aiProvider: (process.env.AI_PROVIDER === 'fake' ? 'fake' : 'real') as 'fake' | 'real',
-  // 使う接続先（FR-103・B-071）。SC-08 で切り替えると、ここと .env を書き換える
-  embeddingProvider: (process.env.EMBEDDING_PROVIDER === 'azure' ? 'azure' : 'openai') as EmbeddingProvider,
-  llmProvider: (process.env.LLM_PROVIDER === 'foundry' ? 'foundry' : 'anthropic') as LlmProvider,
+  // 使う接続先（FR-103・B-071）。指定がなければ AOAI（B-072）。SC-08 で切り替えると、ここと .env を書き換える
+  embeddingProvider: (process.env.EMBEDDING_PROVIDER === 'openai' ? 'openai' : 'azure') as EmbeddingProvider,
+  llmProvider: (process.env.LLM_PROVIDER === 'anthropic' ? 'anthropic' : 'foundry') as LlmProvider,
   embeddingModel: process.env.EMBEDDING_MODEL ?? 'text-embedding-3-small',
   port: Number(process.env.PORT ?? portOf(APP_SYSTEM, 'backend')),
 };

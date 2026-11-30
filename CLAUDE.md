@@ -33,7 +33,7 @@
 - フロントエンド：React + TypeScript（Vite）、Tailwind CSS v4（`@tailwindcss/vite`）。他の UI ライブラリは使わない
 - バックエンド：Node.js + TypeScript（Express）、REST API（`/api/...`）、開発時の実行は `tsx watch`
 - ベクトルのデータベース：Chroma（`chromadb`。`127.0.0.1:46002`、データは `data/vectordb/`）
-- 埋め込み：OpenAI（`openai`。text-embedding-3-small。Azure OpenAI も同じ SDK）。LLM：Anthropic の Claude（`@anthropic-ai/sdk`。Haiku 5.5・Sonnet 5.5・Opus 5.5 を画面で切り替える。Azure 上の Claude は `openai` の `AzureOpenAI` で社内のゲートウェイ〔AOAI〕に接続し、接続情報は `.env` の `AOAI_*` に手で書く）。接続先は設定のタブで切り替える（B-071・B-072）。テストは仮の AI（`AI_PROVIDER=fake`）
+- 埋め込み：OpenAI（`openai`。text-embedding-3-small。Azure OpenAI も同じ SDK）。LLM：Anthropic の Claude（`@anthropic-ai/sdk`。Haiku 5.5・Sonnet 5.5・Opus 5.5 を画面で切り替える。Azure 上の Claude は `openai` の `AzureOpenAI` で社内のゲートウェイ〔AOAI〕に接続し、接続先は `.env` の `AOAI_*` に手で書く。API キーは設定のタブからも入れられる）。接続先は設定のタブで切り替える（B-071・B-072）。テストは仮の AI（`AI_PROVIDER=fake`）
 - Markdown 変換：`mammoth`＋`turndown`（Word）・`exceljs`（Excel）・`jszip`＋`fast-xml-parser`（PowerPoint）・`unpdf`（PDF）。評価セットは `csv-parse`、GraphRAG は `graphology`＋`graphology-communities-louvain`
 - データベース：SQLite3（`better-sqlite3`）。データは `data/rag.db` の 1 ファイル（画面イメージのデータ管理の表示に合わせた名前）
 - テスト：Playwright（`@playwright/test`）

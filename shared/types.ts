@@ -100,9 +100,10 @@ export type ConnectionTarget = 'llm' | 'embedding';
 export type EmbeddingProvider = 'openai' | 'azure';
 export type LlmProvider = 'anthropic' | 'foundry';
 export type Provider = EmbeddingProvider | LlmProvider;
-export const PROVIDERS: Record<ConnectionTarget, Provider[]> = { embedding: ['openai', 'azure'], llm: ['anthropic', 'foundry'] };
-/** ヘッダー・メッセージに出す接続先の名前 */
-export const PROVIDER_LABEL: Record<Provider, string> = { openai: 'OpenAI', azure: 'Azure OpenAI', anthropic: 'Anthropic', foundry: 'Azure' };
+/** 接続先の並び。AOAI（azure・foundry）を先に置き、既定にする（B-072） */
+export const PROVIDERS: Record<ConnectionTarget, Provider[]> = { embedding: ['azure', 'openai'], llm: ['foundry', 'anthropic'] };
+/** ヘッダー・メッセージ・タブに出す接続先の名前。Azure は埋め込みも LLM も社内のゲートウェイなので「AOAI」 */
+export const PROVIDER_LABEL: Record<Provider, string> = { openai: 'OpenAI', azure: 'AOAI', anthropic: 'Anthropic', foundry: 'AOAI' };
 export type EmbeddingModel = 'text-embedding-3-small' | 'text-embedding-3-large';
 /** SC-08 設定（B-053）。API キーは有無だけを返し、値は返さない（BR-16） */
 export interface SettingsView {

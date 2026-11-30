@@ -109,13 +109,13 @@ export function settingsView(): SettingsView {
 
 // 改行や「=」で .env に別の行を書き込ませないため、英数字と「-」「_」だけを受け付ける
 const KEY_FORM = /^[A-Za-z0-9_-]{10,300}$/;
-/** 画面と API から書けるキー（FR-97）。Azure の接続情報は .env の AOAI_* に手で書き、ここでは受け付けない（BR-34・B-072） */
-const KEY_ENV: Record<'openai' | 'anthropic', string> = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY' };
+/** 画面と API から書けるキー（FR-97）。aoai は埋め込みと LLM で共通の AOAI_API_KEY。Azure の宛先などは .env の AOAI_* に手で書き、ここでは受け付けない（BR-34・B-072） */
+const KEY_ENV = { openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', aoai: 'AOAI_API_KEY' } as const;
 
 /** API キーを .env に書く（FR-97）。キーの値は返さない。処理の実行中・待ちは断る（BR-28） */
 export function saveKeys(body: Record<string, unknown>): SettingsView {
   const patch: Record<string, string> = {};
-  for (const k of Object.keys(body)) if (!(k in KEY_ENV)) throw badRequest(MSG.E02, [`${k} は受け付けません（openai・anthropic。Azure は .env の AOAI_* に書く）`]);
+  for (const k of Object.keys(body)) if (!(k in KEY_ENV)) throw badRequest(MSG.E02, [`${k} は受け付けません（openai・anthropic・aoai。Azure のエンドポイントなどは .env の AOAI_* に書く）`]);
   for (const [k, env] of Object.entries(KEY_ENV)) {
     const v = body[k];
     if (v === undefined) continue;

@@ -8,7 +8,7 @@ import type {
   PipelineDetailView, PipelineRowView, SettingsView, StatusView, StoreContentView, StoreTreeView,
 } from '../shared/types';
 import { APP_SYSTEM, portOf, TEST_SYSTEM } from '../shared/ports';
-import { AOAI_ENV, AOAI_SECRET, FAKE_SECRET, MAIN, ROOT, SQLITE } from './env';
+import { AOAI_ENV, AOAI_ENV_NO_KEY, AOAI_SECRET, FAKE_SECRET, MAIN, ROOT, SQLITE } from './env';
 import { buildAll, chunkCount, documents, hashDir, job, sleep, Stack, waitIdle } from './helpers';
 
 // 1 つの一時のデータを、上から順に使う（処理は 1 件ずつのため並べて動かさない）
@@ -880,19 +880,26 @@ test.describe('別の構成で起動するもの', () => {
     }
   });
 
-  test('AC-122 AOAI の Azure OpenAI に切り替えても作成済みのコレクションはそのまま使える／AC-123 Azure の接続情報は API から書けない／AC-125 未設定の接続先には切り替えられない／AC-126 LLM の AOAI はデプロイ名で選ぶ', async () => {
+  test('AC-122 AOAI の Azure OpenAI に切り替えても作成済みのコレクションはそのまま使える／AC-123 Azure の宛先は API から書けず、キーだけは書ける／AC-125 未設定の接続先には切り替えられない／AC-126 LLM の AOAI はデプロイ名で選ぶ', async () => {
     const s = await new Stack('settings-azure-api', 14).start();
     const envPath = path.join(s.dir, '.env');
     try {
+      // .env に EMBEDDING_PROVIDER・LLM_PROVIDER がなければ、既定は AOAI（azure・foundry）
+      const orig = fs.readFileSync(envPath, 'utf8');
+      fs.writeFileSync(envPath, orig.replace(/^(EMBEDDING|LLM)_PROVIDER=.*\n/gm, ''));
+      await s.restartBackend();
+      expect(((await (await s.api.get('/api/settings')).json()) as SettingsView).providers).toEqual({ embedding: 'azure', llm: 'foundry' });
+      fs.writeFileSync(envPath, orig);
+      await s.restartBackend();
       expect((await s.api.post('/api/documents/ingest')).status()).toBe(202);
       await waitIdle(s.api);
       expect((await s.api.post('/api/collections/flat_500/rebuild')).status()).toBe(202);
       await waitIdle(s.api);
       // AC-125 AOAI_* がない接続先には切り替えられない（422）
-      for (const [target, provider, label] of [['embedding', 'azure', 'Azure OpenAI'], ['llm', 'foundry', 'Azure']]) {
+      for (const [target, provider, label] of [['embedding', 'azure', 'AOAI'], ['llm', 'foundry', 'AOAI']]) {
         const r = await s.api.put('/api/settings/provider', { data: { target, provider } });
         expect(r.status()).toBe(422);
-        expect(await errorOf(r)).toBe(`「${label}」は、API キー（Azure は .env の AOAI_ENDPOINT・AOAI_API_KEY）を設定してから使ってください。`);
+        expect(await errorOf(r)).toBe(`「${label}」は、API キー（Azure はさらに .env の AOAI_ENDPOINT）を設定してから使ってください。`);
       }
       expect((await s.api.put('/api/settings/provider', { data: { target: 'embedding', provider: 'foundry' } })).status()).toBe(400);
       // AC-123 Azure の項目は 400 と MSG-E02。.env は変わらない
@@ -903,9 +910,18 @@ test.describe('別の構成で起動するもの', () => {
         expect(await errorOf(r)).toBe('入力の形が正しくありません。');
       }
       expect(fs.readFileSync(envPath, 'utf8')).toBe(before);
-      // .env に AOAI_* を書いて起動し直すと、エンドポイント・api-version・キーの有無・デプロイが出る。キーの値は出ない
-      fs.appendFileSync(envPath, AOAI_ENV);
+      // .env に AOAI_* （キーを除く）を書いて起動し直すと、エンドポイント・api-version・デプロイが出る。キーがないので、まだ切り替えられない
+      fs.appendFileSync(envPath, AOAI_ENV_NO_KEY);
       await s.restartBackend();
+      const v0 = (await (await s.api.get('/api/settings')).json()) as SettingsView;
+      expect(v0.keys).toEqual({ openai: true, azure: false, anthropic: true, foundry: false });
+      expect((await s.api.put('/api/settings/provider', { data: { target: 'embedding', provider: 'azure' } })).status()).toBe(422);
+      // AC-123 AOAI のキーは aoai で保存でき、.env の AOAI_API_KEY に書かれる。応答にキーの値は出ず、起動し直さずに使える
+      const saved = await s.api.put('/api/settings/keys', { data: { aoai: AOAI_SECRET } });
+      expect(saved.status()).toBe(200);
+      expect(await saved.text()).not.toContain(AOAI_SECRET);
+      expect(fs.readFileSync(envPath, 'utf8')).toMatch(new RegExp(`^AOAI_API_KEY=${AOAI_SECRET}$`, 'm'));
+      expect((await s.api.put('/api/settings/keys', { data: { aoai: 'bad key!' } })).status()).toBe(400);
       const v = (await (await s.api.get('/api/settings')).json()) as SettingsView;
       expect(v.azure).toEqual({ endpoint: 'https://aoai-gw.example.com', apiVersion: '2024-02-01' });
       expect(v.keys).toEqual({ openai: true, azure: true, anthropic: true, foundry: true });
@@ -925,7 +941,7 @@ test.describe('別の構成で起動するもの', () => {
       expect((await s.api.post('/api/connection-check', { data: { target: 'llm', provider: 'azure' } })).status()).toBe(400);
       // LLM の AOAI の接続の確認は、使っていなくてもデプロイ名で答える
       const cf = (await (await s.api.post('/api/connection-check', { data: { target: 'llm', provider: 'foundry' } })).json()) as ConnectionCheckResult;
-      expect([cf.llm, cf.messages.llm]).toEqual(['OK', 'Azure の claude-opus-5 から応答が返りました。']);
+      expect([cf.llm, cf.messages.llm]).toEqual(['OK', 'AOAI の claude-opus-5 から応答が返りました。']);
       // AC-126 LLM を foundry にすると、ステータスの LLM のモデルがデプロイ名になる
       expect((await s.api.put('/api/settings/provider', { data: { target: 'llm', provider: 'foundry' } })).status()).toBe(200);
       const st = (await (await s.api.get('/api/status')).json()) as StatusView;

@@ -685,7 +685,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 
 ### 接続の設定（.env）
 
-- `.env`（環境変数 `ENV_PATH`）は、`npm run setup` と SC-08（`PUT /api/settings/keys`・`provider`・`embedding-model`・`llm-model`）から書く。`キー=値` の 1 行ずつで、変えるキー（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`AOAI_DEPLOYMENT`〔`PUT /api/settings/llm-model` の foundry〕・`EMBEDDING_PROVIDER`・`LLM_PROVIDER`・`EMBEDDING_MODEL`）の行だけを置き換え、ほかの行はそのまま残す。ファイルの権限は 600。キーの値は英数字と「-」「_」だけを受け付ける（改行や `=` で別の行を書き込ませないため。BR-16）
+- `.env`（環境変数 `ENV_PATH`）は、`npm run setup` と SC-08（`PUT /api/settings/keys`・`provider`・`embedding-model`・`llm-model`）から書く。`キー=値` の 1 行ずつで、変えるキー（`ANTHROPIC_API_KEY`・`OPENAI_API_KEY`・`AOAI_API_KEY`・`AOAI_DEPLOYMENT`〔`PUT /api/settings/llm-model` の foundry〕・`EMBEDDING_PROVIDER`・`LLM_PROVIDER`・`EMBEDDING_MODEL`）の行だけを置き換え、ほかの行はそのまま残す。ファイルの権限は 600。キーの値は英数字と「-」「_」だけを受け付ける（改行や `=` で別の行を書き込ませないため。BR-16）
 
 ### 書き出し・控え・引き継ぎ
 

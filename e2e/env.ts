@@ -26,6 +26,8 @@ export const AOAI_ENV = [
   'AOAI_ENDPOINT=https://aoai-gw.example.com', 'AOAI_DEPLOYMENT=claude-opus-5', 'AOAI_DEPLOYMENTS=claude-opus-5, claude-sonnet-5,claude-haiku-4-5',
   'AOAI_API_VERSION=2024-02-01', `AOAI_API_KEY=${AOAI_SECRET}`,
 ].map((l) => `${l}\n`).join('');
+/** AOAI_ENV から AOAI_API_KEY の行を除いたもの（キーを画面・API から保存するテストで使う） */
+export const AOAI_ENV_NO_KEY = AOAI_ENV.replace(/^AOAI_API_KEY=.*\n/m, '');
 
 /** data/ の文書と評価セットを、一時ディレクトリに写す */
 export function prepareDir(dir: string): void {
@@ -34,7 +36,7 @@ export function prepareDir(dir: string): void {
   fs.cpSync(path.join(ROOT, 'data', 'corpus'), path.join(dir, 'corpus'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'data', 'eval', 'corpus_golden_set.csv'), path.join(dir, 'eval', 'corpus_golden_set.csv'));
   prepareBrowse(path.join(dir, 'browse'));
-  fs.writeFileSync(path.join(dir, '.env'), `ANTHROPIC_API_KEY=${FAKE_SECRET}\nOPENAI_API_KEY=sk-openai-test-DO-NOT-LEAK-9a2c\nEMBEDDING_PROVIDER=openai\nEMBEDDING_MODEL=text-embedding-3-small\n`);
+  fs.writeFileSync(path.join(dir, '.env'), `ANTHROPIC_API_KEY=${FAKE_SECRET}\nOPENAI_API_KEY=sk-openai-test-DO-NOT-LEAK-9a2c\nEMBEDDING_PROVIDER=openai\nLLM_PROVIDER=anthropic\nEMBEDDING_MODEL=text-embedding-3-small\n`);
 }
 
 /**

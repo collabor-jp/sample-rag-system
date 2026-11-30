@@ -9,13 +9,8 @@ import { clock } from '../format';
 
 export interface ConnInfo { state: ConnState; message: string; at: string | null }
 
-/** 接続先のタブの名前とキーの名前（B-071）。Azure は .env の AOAI_* を表示するだけ（BR-34・B-072） */
-const TAB: Record<Provider, { label: string; env: string }> = {
-  openai: { label: 'OpenAI', env: 'OPENAI_API_KEY' },
-  azure: { label: 'AOAI', env: 'AOAI_API_KEY' },
-  anthropic: { label: 'Anthropic', env: 'ANTHROPIC_API_KEY' },
-  foundry: { label: 'AOAI', env: 'AOAI_API_KEY' },
-};
+/** 接続先のキーの名前（B-071）。AOAI のキーは埋め込みと LLM で共通（BR-34・B-072） */
+const KEY_ENV: Record<Provider, string> = { openai: 'OPENAI_API_KEY', azure: 'AOAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY', foundry: 'AOAI_API_KEY' };
 const FRAMES: { target: ConnectionTarget; title: string; use: string }[] = [
   { target: 'embedding', title: '埋め込み', use: '' },
   { target: 'llm', title: 'LLM', use: '回答・採点・再ランキング・要約・抜き出し' },
@@ -23,6 +18,9 @@ const FRAMES: { target: ConnectionTarget; title: string; use: string }[] = [
 // 画面での形の確かめ。バックエンドでも同じ形を確かめる（FR-97）
 const KEY_FORM = /^[A-Za-z0-9_-]{10,300}$/;
 const isAzure = (p: Provider) => p === 'azure' || p === 'foundry';
+/** ［この接続先を使う］を押せない理由（AOAI はキーのほかに .env のエンドポイント・デプロイが要る） */
+const useNote = (az: boolean, key: boolean, ep: boolean) => (!key ? (az && !ep ? '.env に AOAI_ENDPOINT を書き、キーを保存すると使えます。' : 'キーを保存すると使えます。')
+  : az && !ep ? '.env に AOAI_ENDPOINT を書くと使えます。' : '.env に AOAI_DEPLOYMENTS を書くと使えます。');
 
 /** SC-08 設定（Main.dc.html の「設定（SC-08）」）。埋め込みと LLM の枠に、接続先のタブ・キー（AOAI は接続情報の表示）・接続・切り替えとモデルをまとめる */
 export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
@@ -42,9 +40,10 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
     try {
       setView(await api.put<SettingsView>('/api/settings/keys', body));
       clear();
-      onChanged(p);
+      // AOAI のキーは埋め込みと LLM で共通なので、両方の接続を「未確認」に戻す
+      for (const q of isAzure(p) ? (['azure', 'foundry'] as Provider[]) : [p]) onChanged(q);
       ctx.refreshStatus();
-      ctx.ok(`${TAB[p].label} の接続情報を保存しました。接続を確かめてください。`);
+      ctx.ok(`${PROVIDER_LABEL[p]} の接続情報を保存しました。接続を確かめてください。`);
     } catch (e) { ctx.err(e); } finally { setSaving(false); }
   };
   const use = async (target: ConnectionTarget, p: Provider) => {
@@ -52,7 +51,7 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
     try {
       setView(await api.put<SettingsView>('/api/settings/provider', { target, provider: p }));
       ctx.refreshStatus();
-      ctx.ok(`${target === 'llm' ? 'LLM' : '埋め込み'}の接続先を「${TAB[p].label}」に切り替えました。接続を確かめてください。`);
+      ctx.ok(`${target === 'llm' ? 'LLM' : '埋め込み'}の接続先を「${PROVIDER_LABEL[p]}」に切り替えました。接続を確かめてください。`);
     } catch (e) { ctx.err(e); } finally { setSaving(false); }
   };
   const setLlm = async (m: string, p: LlmProvider) => {
@@ -87,7 +86,6 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
       {FRAMES.map((f) => {
         const active = view.providers[f.target];
         const p = shown[f.target];
-        const t = TAB[p];
         const set = view.keys[p];
         const az = isAzure(p);
         const ep = az ? view.azure.endpoint : null;
@@ -107,45 +105,43 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
             </div>
 
             <Segment label={`${f.title}の接続先`} value={p} onChange={(to) => setShown({ ...shown, [f.target]: to })} testId={`settings-tab-${f.target}`}
-              items={PROVIDERS[f.target].map((q) => [q, `${TAB[q].label}${q === active ? '（使用中）' : ''}`] as [Provider, string])} />
+              items={PROVIDERS[f.target].map((q) => [q, `${PROVIDER_LABEL[q]}${q === active ? '（使用中）' : ''}`] as [Provider, string])} />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 16px', border: '1px solid #E9E3D9', borderRadius: 10 }} data-testid={`settings-card-${p}`}>
-              {az
-                ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid={`azure-info-${p}`}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="lbl">エンドポイント</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_ENDPOINT</span>
-                      <span style={{ marginLeft: 'auto' }}><Pill cls={ep ? 'b-mute' : 'b-warn'} mono={!!ep} testId={`endpoint-state-${p}`}>{ep ?? '未設定'}</Pill></span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="lbl">api-version</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_API_VERSION</span>
-                      <span style={{ marginLeft: 'auto' }}><Pill cls={view.azure.apiVersion ? 'b-mute' : 'b-warn'} mono={!!view.azure.apiVersion} testId={`api-version-${p}`}>{view.azure.apiVersion ?? '未設定'}</Pill></span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="lbl">API キー</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_API_KEY</span>
-                      <span style={{ marginLeft: 'auto' }}><Pill cls={set ? 'b-ok' : 'b-warn'} testId={`key-state-${p}`}>{set ? '設定済み' : '未設定'}</Pill></span>
-                    </div>
-                    <span style={{ fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>社内のゲートウェイに、Azure OpenAI の形で接続します（埋め込みと LLM で共通）。.env の AOAI_* に書き、バックエンドを起動し直すと反映します。画面からは変えられません。</span>
+              {az && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid={`azure-info-${p}`}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span className="lbl">エンドポイント</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_ENDPOINT</span>
+                    <span style={{ marginLeft: 'auto' }}><Pill cls={ep ? 'b-mute' : 'b-warn'} mono={!!ep} testId={`endpoint-state-${p}`}>{ep ?? '未設定'}</Pill></span>
                   </div>
-                : <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <label className="lbl" htmlFor={`key-${p}`}>API キー</label><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>{t.env}</span>
-                      <span style={{ marginLeft: 'auto' }}><Pill cls={set ? 'b-ok' : 'b-warn'} testId={`key-state-${p}`}>{set ? '設定済み' : '未設定'}</Pill></span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input id={`key-${p}`} type="password" autoComplete="off" className="field" style={{ flex: 1, minWidth: 0 }}
-                        placeholder={set ? '新しいキーを入れると置き換えます' : 'キーを入れてください'} value={v} disabled={busy}
-                        onChange={(e) => setKeyIn((k) => ({ ...k, [p]: e.target.value.trim() }))} data-testid={`key-input-${p}`} />
-                      <button type="button" className="btn" disabled={!v || badForm || busy || saving} data-testid={`key-save-${p}`}
-                        onClick={() => { void save(p, { [p]: v }, () => setKeyIn((k) => ({ ...k, [p]: '' }))); }}>保存する</button>
-                    </div>
-                    {badForm
-                      ? <span style={{ fontSize: 12, color: '#7E2A12' }}>API キーの形が正しくありません（英数字と「-」「_」だけで、10〜300 字）。</span>
-                      : <span style={{ fontSize: 12, color: '#5E554A' }}>.env に書きます。今の値は画面に出しません。</span>}
-                  </div>}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span className="lbl">api-version</span><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>AOAI_API_VERSION</span>
+                    <span style={{ marginLeft: 'auto' }}><Pill cls={view.azure.apiVersion ? 'b-mute' : 'b-warn'} mono={!!view.azure.apiVersion} testId={`api-version-${p}`}>{view.azure.apiVersion ?? '未設定'}</Pill></span>
+                  </div>
+                  <span style={{ fontSize: 12, lineHeight: 1.6, color: '#5E554A' }}>社内のゲートウェイに、Azure OpenAI の形で接続します（埋め込みと LLM で共通）。エンドポイント・api-version・デプロイは .env の AOAI_* に書き、バックエンドを起動し直すと反映します。画面からは変えられません。</span>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <label className="lbl" htmlFor={`key-${p}`}>API キー</label><span className="mono" style={{ fontSize: 11, color: '#5E554A' }}>{KEY_ENV[p]}</span>
+                  <span style={{ marginLeft: 'auto' }}><Pill cls={set ? 'b-ok' : 'b-warn'} testId={`key-state-${p}`}>{set ? '設定済み' : '未設定'}</Pill></span>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input id={`key-${p}`} type="password" autoComplete="off" className="field" style={{ flex: 1, minWidth: 0 }}
+                    placeholder={set ? '新しいキーを入れると置き換えます' : 'キーを入れてください'} value={v} disabled={busy}
+                    onChange={(e) => setKeyIn((k) => ({ ...k, [p]: e.target.value.trim() }))} data-testid={`key-input-${p}`} />
+                  <button type="button" className="btn" disabled={!v || badForm || busy || saving} data-testid={`key-save-${p}`}
+                    onClick={() => { void save(p, { [az ? 'aoai' : p]: v }, () => setKeyIn((k) => ({ ...k, [p]: '' }))); }}>保存する</button>
+                </div>
+                {badForm
+                  ? <span style={{ fontSize: 12, color: '#7E2A12' }}>API キーの形が正しくありません（英数字と「-」「_」だけで、10〜300 字）。</span>
+                  : <span style={{ fontSize: 12, color: '#5E554A' }}>{az ? '.env に書きます（埋め込みと LLM で共通）。今の値は画面に出しません。' : '.env に書きます。今の値は画面に出しません。'}</span>}
+              </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid #E9E3D9' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span className="lbl" style={{ marginRight: 'auto' }}>接続（{t.label}）</span>
+                  <span className="lbl" style={{ marginRight: 'auto' }}>接続（{PROVIDER_LABEL[p]}）</span>
                   <span style={{ fontSize: 12, color: '#5E554A' }}>最後に確かめた日時 <span className="mono">{info.at ? `${info.at.slice(0, 10)} ${clock(info.at)}` : '—'}</span></span>
                   <button type="button" className="btn" disabled={info.state === '確認中…'} onClick={() => onCheck(f.target, p)} data-testid={`conn-check-${f.target}`}>接続を確かめる</button>
                 </div>
@@ -161,7 +157,7 @@ export function SettingsScreen({ ctx, conn, onCheck, onChanged }: {
                     ? <><Pill cls="b-ok">使用中</Pill><span style={{ fontSize: 13, color: '#433B32' }}>この接続先を使っています。</span></>
                     : <>
                         <button type="button" className="btn" disabled={!ready || locked || saving} onClick={() => { void use(f.target, p); }} data-testid={`use-${p}`}>この接続先を使う</button>
-                        <span style={{ fontSize: 12, color: '#5E554A' }}>{!ready ? (az ? '.env に AOAI_ENDPOINT と AOAI_API_KEY を書くと使えます。' : 'キーを保存すると使えます。') : locked ? '処理が終わると切り替えられます。' : ''}</span>
+                        <span style={{ fontSize: 12, color: '#5E554A' }}>{!ready ? useNote(az, set, !!ep) : locked ? '処理が終わると切り替えられます。' : ''}</span>
                       </>}
                 </div>
                 {p === 'foundry' && (

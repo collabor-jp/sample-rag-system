@@ -12,7 +12,8 @@ const KEYS: { key: string; label: string }[] = [
   { key: 'ANTHROPIC_API_KEY', label: 'Anthropic の API キー（LLM：Claude）' },
   { key: 'OPENAI_API_KEY', label: 'OpenAI の API キー（埋め込み）' },
 ];
-const DEFAULTS: Record<string, string> = { EMBEDDING_PROVIDER: 'openai', EMBEDDING_MODEL: 'text-embedding-3-small' };
+// 使う接続先の既定は AOAI（B-072。AOAI の接続先は .env の AOAI_* に手で書く）
+const DEFAULTS: Record<string, string> = { EMBEDDING_PROVIDER: 'azure', LLM_PROVIDER: 'foundry', EMBEDDING_MODEL: 'text-embedding-3-small' };
 
 const tty = !!process.stdin.isTTY;
 let muted = false;
