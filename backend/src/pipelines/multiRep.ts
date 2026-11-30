@@ -3,7 +3,7 @@ import * as D from '../db.js';
 import { type AskCtx, type AskOut, dateWhere, finish, keywordSearch, rerank, rrf, toSource, validAt, vectorSearch } from './common.js';
 import { questionDate } from './mdFilter.js';
 
-/** B-07 multi_rep：質問の時点で有効な版（B-033）の、要約・想定質問・表の解説の 20 件を親に引き当て、原文の親のキーワード 20 件と親の単位で RRF で統合し（B-032）、LLM で採点し直して（B-035）親を最大 4 件渡す */
+/** 改善 7 multi_rep：質問の時点で有効な版（B-033）の、要約・想定質問・表の解説の 20 件を親に引き当て、原文の親のキーワード 20 件と親の単位で RRF で統合し（B-032）、LLM で採点し直して（B-035）親を最大 4 件渡す */
 export async function askMultiRep(ctx: AskCtx, repsCollection = 'mr_reps'): Promise<AskOut> {
   const at = questionDate(ctx.question, ctx.date);
   const hits = await vectorSearch(repsCollection, ctx.question, ctx.meter, 20, dateWhere(at));

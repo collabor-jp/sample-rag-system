@@ -4,7 +4,7 @@ import { type AskCtx, type AskOut, dateWhere, docName, finish, type Source, vali
 import { questionDate } from './mdFilter.js';
 import { ROUTE_GRAPH_SYSTEM } from './prompts.js';
 
-/** B-11 graphrag：局所はエンティティから 2 段の関係を、全体はコミュニティの要約を根拠にする。局所は質問の時点で有効なエンティティと、もとの節が有効な関係だけを使う（B-033） */
+/** 改善 10 graphrag：局所はエンティティから 2 段の関係を、全体はコミュニティの要約を根拠にする。局所は質問の時点で有効なエンティティと、もとの節が有効な関係だけを使う（B-033） */
 export async function askGraphRag(ctx: AskCtx): Promise<AskOut> {
   const route = (await complete({ task: 'route_graph', system: ROUTE_GRAPH_SYSTEM, user: `# 質問\n${ctx.question}`, meter: ctx.meter, maxTokens: 64 })).trim();
   if (route.startsWith('全体')) {

@@ -16,7 +16,7 @@ export const docName = (docId: string | null) => (docId ? docId.slice(docId.inde
 const titleOf = (docId: string | null) => docName(docId).replace(/\.[^.]+$/, '');
 export const stripPrefix = (t: string) => t.replace(/^\[[^\]]*\]\s*/, '');
 
-export const NOTE_NO_HEADING = 'このパイプラインのチャンクには見出しを付けないため、見出しのパスは空です（B-02 で付きます）。';
+export const NOTE_NO_HEADING = 'このパイプラインのチャンクには見出しを付けないため、見出しのパスは空です（改善 2 で付きます）。';
 export const NOTE_HEADING = '見出しのパスは、チャンクと根拠の先頭に付けた [文書の題名 > 見出しのパス] です（txt は見出しがないため題名だけ）。';
 
 export function toSource(n: NodeRecord, score: number, withHeading: boolean): Source {
@@ -45,7 +45,7 @@ export async function vectorSearch(collectionId: string, question: string, meter
   return hits.filter((h) => nodes.has(h.id)).slice(0, n).map((h) => ({ node: nodes.get(h.id) as NodeRecord, score: h.score }));
 }
 
-/** 質問の時点で有効な版だけに絞る条件（B-03） */
+/** 質問の時点で有効な版だけに絞る条件（改善 3） */
 export function dateWhere(date: string): Record<string, unknown> {
   const t = dateInt(date, 0);
   return { $and: [{ eff_from: { $lte: t } }, { eff_to: { $gte: t } }] };
@@ -75,7 +75,7 @@ export function rrf(lists: NodeRecord[][], k = 60): { node: NodeRecord; score: n
   return [...score.values()].sort((a, b) => b.score - a.score).map((x) => ({ node: x.node, score: Math.round(x.score * 1000) / 1000 }));
 }
 
-/** 再ランキング（B-05）：候補を 1 回の LLM の呼び出しで採点し直す */
+/** 再ランキング（改善 5）：候補を 1 回の LLM の呼び出しで採点し直す */
 export async function rerank(question: string, cands: { node: NodeRecord; score: number }[], meter: Meter): Promise<{ node: NodeRecord; score: number }[]> {
   if (!cands.length) return [];
   const user = `# 質問\n${question}\n\n# 候補\n${cands.map((c, i) => `[${i + 1}] ${c.node.text.slice(0, 500)}`).join('\n\n')}`;

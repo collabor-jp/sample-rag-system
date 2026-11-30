@@ -347,7 +347,7 @@ const RETRIEVE_LABEL: Record<string, string> = { vec: 'ベクトル', hybrid: '�
 const RERANK_LABEL: Record<string, string> = { no: 'なし', yes: 'LLM で採点し直し（20 件→5 件）' };
 const CONTEXT_LABEL: Record<string, string> = { chunk: 'チャンク 5 件', parent: '親の節を最大 4 件' };
 
-/** 複製元にできるパイプライン（初版〜B-06 と独自のパイプライン） */
+/** 複製元にできるパイプライン（基準〜改善 6 と独自のパイプライン） */
 function copyableBases(): PipelineDef[] {
   return [...Object.keys(SAMPLE_SETTINGS).map((id) => pipelineOf(id) as PipelineDef), ...D.listCustomPipelines().map(customDef)];
 }
@@ -356,7 +356,7 @@ function baseOrThrow(baseId: unknown): { base: PipelineDef; bs: CustomPipelineSe
   const base = pipelineOf(baseId);
   if (!base) throw notFound();
   const bs = settingsOf(base);
-  if (!bs) throw badRequest(MSG.E02, ['複製元は、既定のパイプラインの初版〜B-06 か独自のパイプライン']);
+  if (!bs) throw badRequest(MSG.E02, ['複製元は、既定のパイプラインの基準〜改善 6 か独自のパイプライン']);
   return { base, bs };
 }
 /** 送られた段階の設定を確かめる（形の誤りは 400） */
@@ -811,10 +811,10 @@ const SQLITE_DESC: Record<string, [string, string]> = {
   question_sets: ['評価', '評価セット。名前と版の組で 1 件。作り方（csv／llm）・状態（下書き／確定）・使った文書を持つ。確定したものは変えない（BR-31）。'],
   questions: ['評価', '評価セットの質問。質問の種類・質問・回答の要点・正解の根拠・基礎の問・K 未記載の確認。検索と回答の処理からは読まない（BR-12）。'],
   settings: ['設定', '使用中のパイプラインと LLM のモデル。'],
-  xl_tables: ['検索用', 'Excel の表を読み込んだテーブルの台帳（B-08）。'],
-  graph_entities: ['検索用', 'エンティティ（B-11）。'],
-  graph_relations: ['検索用', 'エンティティの間の関係と、抜き出したもとの節（B-11）。'],
-  graph_communities: ['検索用', 'コミュニティとその要約（B-11）。'],
+  xl_tables: ['検索用', 'Excel の表を読み込んだテーブルの台帳（改善 11）。'],
+  graph_entities: ['検索用', 'エンティティ（改善 10）。'],
+  graph_relations: ['検索用', 'エンティティの間の関係と、抜き出したもとの節（改善 10）。'],
+  graph_communities: ['検索用', 'コミュニティとその要約（改善 10）。'],
 };
 const SQLITE_GROUPS = ['文書', '文書ストア', 'コレクションの記録', '処理', '評価', '設定', '検索用'];
 const FILE_ITEMS = () => [
@@ -881,7 +881,7 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
     }
     if (name === 'converted/') {
       const files = convertedFiles();
-      return { ...base, kind: 'Markdown 変換した文書', rows: files.length, description: 'txt 以外の文書を Markdown 変換したもの（B-01）。アプリが作る。',
+      return { ...base, kind: 'Markdown 変換した文書', rows: files.length, description: 'txt 以外の文書を Markdown 変換したもの（改善 1）。アプリが作る。',
         columns: ['ファイル', '元の文書', '作成日時'],
         data: files.slice(0, 100).map((f) => { const st = fs.statSync(path.join(CONFIG.convertedDir, f)); return [`converted/${f}`, f.includes('/') ? f.replace(/\.md$/, '') : `corpus/${f.replace(/\.md$/, '')}`, today(st.mtime)]; }) };
     }
@@ -891,7 +891,7 @@ export async function storeContent(store: string, name: string): Promise<StoreCo
     const item = sqliteItems().find((i) => i.name === name && !i.disabled);
     if (!item || !D.tableExists(name)) throw notFound();
     const head = D.tableHead(name, 100);
-    const desc = SQLITE_DESC[name]?.[1] ?? (name.startsWith('xl_') ? `Excel の表（${D.listXlTables().find((t) => t.tableName === name)?.sheetName ?? ''}）。列 c1… の見出しは xl_tables にある。` : 'キーワード検索用の表（FTS5・trigram、B-04）。');
+    const desc = SQLITE_DESC[name]?.[1] ?? (name.startsWith('xl_') ? `Excel の表（${D.listXlTables().find((t) => t.tableName === name)?.sheetName ?? ''}）。列 c1… の見出しは xl_tables にある。` : 'キーワード検索用の表（FTS5・trigram、改善 4）。');
     // nodes の行を開いたときに、本文（text）を切らずに出す（FR-82）
     const textCol = name === 'nodes' ? head.columns.indexOf('text') : -1;
     return { ...base, kind: item.kind, rows: D.tableCount(name), description: desc, columns: head.columns, data: head.rows.map((r) => r.map(cut)),

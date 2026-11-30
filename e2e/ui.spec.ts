@@ -221,7 +221,7 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、ステー�
   const rows = page.locator('[data-testid^="pipeline-row-"]');
   await expect(rows).toHaveCount(15);
   const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')?.replace('pipeline-row-', '')));
-  expect(ids).toEqual(['flat_500', 'flat_200', 'flat_1500', 'flat_files', 'flat_md', 'md_filter', 'hybrid', 'hybrid_rerank', 'parent_child', 'multi_rep', 'routed_sql', 'auto_merging', 'raptor', 'graphrag', 'router']);
+  expect(ids).toEqual(['flat_500', 'flat_200', 'flat_1500', 'flat_files', 'flat_md', 'md_filter', 'hybrid', 'hybrid_rerank', 'parent_child', 'multi_rep', 'auto_merging', 'raptor', 'graphrag', 'routed_sql', 'router']);
   await expect(page.locator('thead')).toContainText('蓄積フェーズ');
   await expect(page.locator('thead')).toContainText('推論フェーズ');
   for (const h of ['番号', 'パイプライン名', 'コレクション', '読み込み', '分割', '索引', '振り分け', '絞り込み', '候補の取得', '採点し直し', '渡す文脈', 'ステータス', '正答率']) await expect(page.locator('thead')).toContainText(h);
@@ -231,12 +231,13 @@ test('AC-28 15 行が出て、前提と違うセルに色が付き、ステー�
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveCount(1);
   await expect(page.getByTestId('pipeline-row-flat_200').locator('.comp-chg')).toHaveText(/^段落優先・200 字/);
   await expect(page.getByTestId('pipeline-row-flat_500').locator('.comp-chg')).toHaveCount(0);
-  // auto_merging の前提は parent_child（Notion の記事の改善 9。改善 6 の別の改善）
-  // 番号は Notion の記事の改善の順（B-07 multi_rep・B-08 routed_sql・B-09 auto_merging）
-  for (const [id, no] of [['multi_rep', 'B-07'], ['routed_sql', 'B-08'], ['auto_merging', 'B-09']]) await expect(page.getByTestId(`pipeline-row-${id}`).locator('td').first()).toHaveText(no);
-  await page.getByTestId('pipeline-toggle-auto_merging').click();
-  await expect(page.getByTestId('pipeline-detail').getByTestId('base-pill')).toHaveText('前提 parent_child');
-  await page.getByTestId('pipeline-toggle-auto_merging').click();
+  // 番号と前提は教材の「改善 1〜12」の順（auto_merging は改善 6 の別の改善、graphrag は改善 5 と比べる）
+  for (const [id, no] of [['flat_500', '基準'], ['multi_rep', '改善 7'], ['auto_merging', '改善 8'], ['graphrag', '改善 10'], ['routed_sql', '改善 11'], ['router', '改善 12']]) await expect(page.getByTestId(`pipeline-row-${id}`).locator('td').first()).toHaveText(no);
+  for (const [id, base] of [['auto_merging', 'parent_child'], ['graphrag', 'hybrid_rerank']]) {
+    await page.getByTestId(`pipeline-toggle-${id}`).click();
+    await expect(page.getByTestId('pipeline-detail').getByTestId('base-pill')).toHaveText(`前提 ${base}`);
+    await page.getByTestId(`pipeline-toggle-${id}`).click();
+  }
   for (const id of ids) {
     await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-ready')).toHaveText(/^(利用可|コレクション未作成)$/);
     await expect(page.getByTestId(`pipeline-row-${id}`).getByTestId('pipeline-accuracy')).toHaveText(/^(\d+\.\d%|未評価)$/);
@@ -256,7 +257,7 @@ test('AC-76 推論フェーズが 5 列になり、auto_merging・multi_rep・ra
     expect(steps[2], id).toContain('キーワード（FTS5）');
     expect(steps[5], id).toContain('キーワード 20 を RRF で統合');
   }
-  // parent_child は B-03〜B-06 の手法をすべて持つ
+  // parent_child は改善 3〜6 の手法をすべて持つ
   const pcCells = await page.getByTestId('pipeline-row-parent_child').locator('td').allInnerTexts();
   const pc = [...pcCells.slice(2, 5), ...pcCells.slice(6, 11)];
   expect(pc.slice(4)).toEqual(['今の版に絞る', '子：ベクトル 20＋キーワード 20 を RRF で統合', 'LLM で採点し直し', '親の節を最大 4 件']);
@@ -382,7 +383,7 @@ test('AC-13 独自のパイプラインで「ベクトル＋キーワード」�
   let r = await api.post('/api/custom-pipelines', { data: { name: 'FTS なし', baseId: 'hybrid', collectionId: 'files_500', filter: 'none', retrieve: 'hybrid', rerank: false, context: 'chunk' } });
   expect(r.status()).toBe(422);
   expect(await errorOf(r)).toBe('コレクション「files_500」は、このパイプラインでは使えません（キーワード検索用（FTS5）がない）。');
-  // 複製元にできるのは初版〜B-06 と独自のパイプラインだけ
+  // 複製元にできるのは基準〜改善 6 と独自のパイプラインだけ
   r = await api.post('/api/custom-pipelines', { data: { name: 'RAPTOR から', baseId: 'raptor', ...SETTINGS.md_filter } });
   expect(r.status()).toBe(400);
   // AC-30：既定のパイプラインのコレクションは決まっている

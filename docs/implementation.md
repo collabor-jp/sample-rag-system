@@ -10,22 +10,22 @@
 | スタイル | Tailwind CSS v4（`@tailwindcss/vite`） | クラス名だけで見た目を整えられる。他の UI ライブラリは使わない。画面イメージの `<style>` の色・余白は `@theme` の変数に写す |
 | バックエンド | Express（TypeScript） | 最小の構成で REST API を作れる |
 | 開発時の実行 | `tsx`（`tsx watch`） | TypeScript をビルドせずに実行し、保存のたびに再起動できる |
-| データベース | SQLite3（`better-sqlite3`） | データベースのサーバーが要らず、データは 1 つのファイルに入る。API が同期で、トランザクションを短く書ける。FTS5（trigram）が使える（B-04） |
+| データベース | SQLite3（`better-sqlite3`） | データベースのサーバーが要らず、データは 1 つのファイルに入る。API が同期で、トランザクションを短く書ける。FTS5（trigram）が使える（改善 4） |
 | テスト | Playwright（`@playwright/test`） | API のテストと画面のテストを 1 つの仕組みで書ける |
-| ベクトルのデータベース | Chroma（`chromadb`。`npm run chroma` で `127.0.0.1:46002` に `data/vectordb/` を置いて動かす） | 企画書 4.7 と画面イメージのストアが Chroma。ベクトル・メタデータでの絞り込み（B-03）・コサイン距離を持つ |
+| ベクトルのデータベース | Chroma（`chromadb`。`npm run chroma` で `127.0.0.1:46002` に `data/vectordb/` を置いて動かす） | 企画書 4.7 と画面イメージのストアが Chroma。ベクトル・メタデータでの絞り込み（改善 3）・コサイン距離を持つ |
 | 埋め込み | OpenAI の公式 SDK（`openai`） | 画面イメージの埋め込みが OpenAI / text-embedding-3-small。Anthropic には埋め込みの API がない（質疑の記録 Q5）。Azure OpenAI も同じ SDK の `AzureOpenAI` で呼ぶ（api-version は 2024-10-21。デプロイ名＝モデル名。B-071） |
 | LLM | Anthropic の公式 SDK（`@anthropic-ai/sdk`） | 回答・採点・再ランキング・要約・抜き出しに Claude を使う（質疑の記録 Q5・Q6）。モデルは claude-haiku-5-5／claude-sonnet-5-5／claude-opus-5-5 から選ぶ。thinking は adaptive（既定）、`output_config.effort` は採点・判定・再ランキングで `low`、回答で `medium`。Opus 5.5・Sonnet 5.5 では拒否のときの `fallbacks: "default"` を付ける |
 | LLM（Azure） | OpenAI の公式 SDK の `AzureOpenAI`（`openai`。埋め込みと同じクライアント） | 社内のゲートウェイ（AOAI）は、Claude も Azure OpenAI の形（`/openai/deployments/〈デプロイ名〉/chat/completions`）で受けるので、`chat.completions.create({ model: デプロイ名, max_tokens, messages })` で呼ぶ。effort（`output_config`）とサーバー側のフォールバックは使わない。`finish_reason` が `content_filter` なら MSG-E41 にする（B-072） |
 | Markdown 変換：Word | `mammoth` ＋ `turndown` | Word の見出しのスタイルと表を HTML にし、Markdown にする（FR-03） |
-| Markdown 変換：Excel・表の読み込み | `exceljs` | シートの名前と表を読める。B-08 の表のテーブルにも使う |
+| Markdown 変換：Excel・表の読み込み | `exceljs` | シートの名前と表を読める。改善 11 の表のテーブルにも使う |
 | Markdown 変換：PowerPoint | `jszip` ＋ `fast-xml-parser` | pptx は XML の ZIP で、スライドと発表者のノートを読める専用のライブラリが少ないため |
 | Markdown 変換：PDF | `unpdf` | 依存が少なく、ページごとの文字と位置を取れる（ページの上の表題・番号を除く） |
 | CSV | `csv-parse` | 評価セットの引用符・改行を含む列を正しく読む |
-| グラフ（B-11） | `graphology` ＋ `graphology-communities-louvain` | エンティティと関係のグラフと、Louvain 法でのコミュニティ分け |
+| グラフ（改善 10） | `graphology` ＋ `graphology-communities-louvain` | エンティティと関係のグラフと、Louvain 法でのコミュニティ分け |
 
 - ライブラリのバージョンは、作成時点の最新の安定版を `package.json` と `package-lock.json` に固定する。独自の判断で上げない
 - 上の表にないライブラリ（UI 部品・状態管理・ルーター・日付・バリデーション・ORM・グラフの描画・RAG のフレームワークのライブラリなど）は追加しない。追加が必要なら、理由を説明して確認を得る
-- 比較のグラフ（SC-03）は、画面イメージのとおり `div` の棒で描く（グラフのライブラリを使わない）。B-10 の k-means も自分で書く（数十行で足りる）
+- 比較のグラフ（SC-03）は、画面イメージのとおり `div` の棒で描く（グラフのライブラリを使わない）。改善 9 の k-means も自分で書く（数十行で足りる）
 
 **採らなかった技術**
 
@@ -73,7 +73,7 @@ equipment_inventory_rag/
 │       ├── convert/
 │       │   ├── index.ts           # 形式ごとの振り分けと data/converted/ への書き込み・読み込み元のフォルダーの一覧とパスの検査
 │       │   ├── docx.ts
-│       │   ├── xlsx.ts            # Markdown 変換と、B-08 の表の取り出し
+│       │   ├── xlsx.ts            # Markdown 変換と、改善 11 の表の取り出し
 │       │   ├── pptx.ts
 │       │   └── pdf.ts
 │       ├── dates.ts               # 今日・日時の文字列（toISOString を使わない）
@@ -158,12 +158,12 @@ equipment_inventory_rag/
 
 ## 5.4. 最初の 1 回り（1→10）と、その後の進め方（10→100）
 
-- 1→10 … 最初の依頼で、PRD の機能要件をすべて備えた初版を作り、動かす。15 のパイプライン（初版の Flat RAG 3 つと B-01〜B-12）も初版で作る（`docs/質疑の記録.md` Q1・Q4）。作る順は次の区切りとし、区切りごとに動かして確かめてからコミットする
+- 1→10 … 最初の依頼で、PRD の機能要件をすべて備えた初版を作り、動かす。15 のパイプライン（基準の Flat RAG 3 つと改善 1〜12）も初版で作る（`docs/質疑の記録.md` Q1・Q4）。作る順は次の区切りとし、区切りごとに動かして確かめてからコミットする
   1. 型とデータベース（テーブルの作成と読み書き）、Chroma の接続、仮の AI
-  2. 文書の読み込み・Markdown 変換・投入・削除と、初版の Flat RAG 3 つ、処理の実行、SC-00・SC-04・SC-06 と共通のレイアウト
+  2. 文書の読み込み・Markdown 変換・投入・削除と、基準の Flat RAG 3 つ、処理の実行、SC-00・SC-04・SC-06 と共通のレイアウト
   3. 質問・評価・比較と SC-01〜SC-03、SC-05
-  4. B-01〜B-06 を 1 つずつ（パイプラインの定義・蓄積・検索・テスト）
-  5. B-07〜B-12 を 1 つずつ
+  4. 改善 1〜6 を 1 つずつ（パイプラインの定義・蓄積・検索・テスト）
+  5. 改善 7〜12 を 1 つずつ
   6. 受け入れ条件のテストをすべて通す
 - 区切り 4・5 では、Notion の記事の BML ループにならい、パイプラインを 1 つ足すたびに、`.env` の接続情報があれば実際の LLM でそのパイプラインを評価し、前提のパイプラインとの正答率・根拠の取得率・応答時間・LLM の呼び出し回数の差を報告する（使うかどうかは利用者が決める。BR-20）。評価には費用がかかるので、実行の前に利用者に確かめる（BR-26）
 - 10→100 … `docs/backlog.md` の「機能の拡張」の項目を 1 つずつ進める。1 つの項目で、要件（PRD に FR・BR・AC を書き足す案を示して利用者の確認を得る）→ 設計（該当するドキュメントを先に直す）→ 実装とテスト → 利用者の受け入れ → バックログから削除してコミット、を 1 周する。次の項目は新しい会話で始める

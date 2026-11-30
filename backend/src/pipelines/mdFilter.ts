@@ -12,7 +12,7 @@ export function questionDate(question: string, today: string): string {
   return today;
 }
 
-/** B-03 md_filter：質問の時点で有効な版だけに絞って上位 5 件 */
+/** 改善 3 md_filter：質問の時点で有効な版だけに絞って上位 5 件 */
 export async function askMdFilter(ctx: AskCtx): Promise<AskOut> {
   const at = questionDate(ctx.question, ctx.date);
   const hits = await vectorSearch(ctx.coll.collectionId, ctx.question, ctx.meter, 5, dateWhere(at));

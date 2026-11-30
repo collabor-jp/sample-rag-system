@@ -248,7 +248,7 @@ db.exec(SCHEMA);
 if (!(db.prepare('PRAGMA table_info(jobs)').all() as { name: string }[]).some((c) => c.name === 'source_id')) db.exec('ALTER TABLE jobs ADD COLUMN source_id INTEGER');
 // B-057 より前の jobs は、種類に「質問の作成」がなく、評価セットの列もない
 if (!(db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'jobs'").get() as { sql: string }).sql.includes('質問の作成')) rebuildTable('jobs');
-// router（B-12）は自分のコレクションを持たないので、eval_runs.collection_id を NULL にできる形に移す（記録は残す）
+// router（改善 12）は自分のコレクションを持たないので、eval_runs.collection_id を NULL にできる形に移す（記録は残す）
 if ((db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string; notnull: number }[]).find((c) => c.name === 'collection_id')?.notnull === 1) rebuildTable('eval_runs');
 // B-057 より前の eval_runs に、評価セットの列を足す
 if (!(db.prepare('PRAGMA table_info(eval_runs)').all() as { name: string }[]).some((c) => c.name === 'question_set_id')) {
@@ -688,7 +688,7 @@ export function failRunsOfJob(jobId: number): void {
   db.prepare("UPDATE eval_runs SET status = '失敗', finished_at = ? WHERE job_id = ? AND status = '実行中'").run(now(), jobId);
 }
 
-// ===== Excel の表（B-08） =====
+// ===== Excel の表（改善 11） =====
 export function listXlTables(): XlTableRecord[] {
   return all<XlTableRecord>(db.prepare('SELECT * FROM xl_tables ORDER BY table_name').all());
 }
@@ -718,7 +718,7 @@ export function replaceXlCatalog(docId: string | null, rows: XlTableRecord[]): v
 export function xlRowTotal(): number {
   return (db.prepare('SELECT COALESCE(SUM(row_count), 0) AS n FROM xl_tables').get() as { n: number }).n;
 }
-/** B-08 の SELECT 文を読み取り専用の接続で実行する（docs/security.md「受け付ける入力」） */
+/** 改善 11 の SELECT 文を読み取り専用の接続で実行する（docs/security.md「受け付ける入力」） */
 export function runReadonlySelect(sql: string): { columns: string[]; rows: unknown[][] } {
   const ro = new Database(CONFIG.dbPath, { readonly: true, fileMustExist: true });
   try {
@@ -732,7 +732,7 @@ export function runReadonlySelect(sql: string): { columns: string[]; rows: unkno
   }
 }
 
-// ===== グラフ（B-11） =====
+// ===== グラフ（改善 10） =====
 export interface GraphData {
   communities: { communityId: number; level: number; summary: string }[];
   entities: { entityId: number; name: string; type: string; description: string; communityId: number | null }[];

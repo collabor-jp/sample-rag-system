@@ -232,7 +232,7 @@ test('AC-48 raptor_nodes に葉と要約の階層が入り、根拠に階層が�
   expect(a.sources.every((s) => s.headingPath.length > 0)).toBe(true);
 });
 
-// B-032：B-07 以降に引き継いだハイブリッド検索
+// B-032：改善 7 以降に引き継いだハイブリッド検索
 const sqlJson = (sql: string) => {
   const r = spawnSync(process.execPath, ['-e', `
     const D = require(${JSON.stringify(SQLITE)});
@@ -279,7 +279,7 @@ test('AC-77 auto_merging・multi_rep・raptor は LLM の呼び出しが 2 回�
   }
 });
 
-// B-033：B-07 以降も、質問の時点で有効な版に絞る
+// B-033：改善 7 以降も、質問の時点で有効な版に絞る
 const V2 = '備品貸出規程（第2版）.pdf';
 const kiteiOf = (a: AskResult) => a.sources.filter((s) => s.docName.startsWith('備品貸出規程'));
 

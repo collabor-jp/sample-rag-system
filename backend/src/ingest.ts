@@ -394,7 +394,7 @@ async function buildDoc(ctx: JobCtx, primary: CollectionRecord, members: Collect
       return { nodes };
     }
     case 'none': {
-      // B-07：親ごとに要約・想定質問・表の解説を LLM で作る
+      // 改善 7：親ごとに要約・想定質問・表の解説を LLM で作る
       const parentColl = companion((c) => c.kind === 'docstore');
       const nodes: NewNode[] = [];
       for (const { path, piece } of parentsOf(p)) {
@@ -434,7 +434,7 @@ async function buildDoc(ctx: JobCtx, primary: CollectionRecord, members: Collect
   }
 }
 
-// ===== 文書をまたぐもの（B-10 RAPTOR・B-11 GraphRAG） =====
+// ===== 文書をまたぐもの（改善 9 RAPTOR・改善 10 GraphRAG） =====
 function kmeans(vectors: number[][], k: number): number[] {
   const n = vectors.length;
   if (k >= n) return vectors.map((_, i) => i);

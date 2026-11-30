@@ -1283,44 +1283,44 @@ var STEP_NAMES = ['読み込み', '分割', '索引', '振り分け', '絞り込
 function st(acc, rec, base, mrr, faith, lat, calls, tok) { return { acc: acc, rec: rec, base: base, mrr: mrr, faith: faith, lat: lat, calls: calls, tok: tok }; }
 var TXT = 'txt のみ', PARSED = 'txt＋パース（docx・xlsx・pptx・pdf）';
 var METHODS = [
-  { id: 'flat_500', no: '初版', name: 'Flat RAG（500 字）', base: null, colls: ['flat_500'], parsed: false, md: false,
+  { id: 'flat_500', no: '基準', name: 'Flat RAG（500 字）', base: null, colls: ['flat_500'], parsed: false, md: false,
     comp: [TXT, '段落優先・500 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '500 字・重なり 50 字で分割し、質問を埋め込んで上位 5 件のチャンクを根拠に答える。初期のパイプライン。',
     st: st([2,1,0,1,1,0,1,0,0,0,4,1], [50,25,0,25,50,0,25,0,25,0,null,50], 75.0, 0.21, 0.94, 3.4, 1, 3280) },
-  { id: 'flat_200', no: '初版', name: 'Flat RAG（200 字）', base: 'flat_500', colls: ['flat_200'], parsed: false, md: false,
+  { id: 'flat_200', no: '基準', name: 'Flat RAG（200 字）', base: 'flat_500', colls: ['flat_200'], parsed: false, md: false,
     comp: [TXT, '段落優先・200 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '200 字・重なり 20 字で分割。一点の事実に強く、文脈を失いやすい。',
     st: st([2,1,0,1,0,0,1,0,0,0,4,0], [50,25,0,25,25,0,25,0,25,0,null,25], 58.3, 0.15, 0.91, 3.1, 1, 2140) },
-  { id: 'flat_1500', no: '初版', name: 'Flat RAG（1,500 字）', base: 'flat_500', colls: ['flat_1500'], parsed: false, md: false,
+  { id: 'flat_1500', no: '基準', name: 'Flat RAG（1,500 字）', base: 'flat_500', colls: ['flat_1500'], parsed: false, md: false,
     comp: [TXT, '段落優先・1,500 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '1,500 字・重なり 150 字で分割。文脈を保ちやすいが、根拠が長くトークンが増える。',
     st: st([2,1,0,1,1,0,0,0,0,0,4,1], [50,25,0,25,50,0,0,0,50,0,null,50], 66.7, 0.20, 0.88, 4.6, 1, 6950) },
-  { id: 'flat_files', no: 'B-01', name: 'パース', base: 'flat_500', colls: ['files_500'], parsed: true, md: false,
+  { id: 'flat_files', no: '改善 1', name: 'パース', base: 'flat_500', colls: ['files_500'], parsed: true, md: false,
     comp: [PARSED, '段落優先・500 字', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: 'txt 以外の文書を Markdown にパースして検索の対象に加える。分割は flat_500 と同じ。',
     st: st([4,2,1,2,2,2,2,0,1,1,4,1], [100,50,50,50,50,50,50,25,50,25,null,50], 83.3, 0.38, 0.92, 3.6, 1, 3420) },
-  { id: 'flat_md', no: 'B-02', name: '見出しで分割', base: 'flat_files', colls: ['md_500'], parsed: true, md: true,
+  { id: 'flat_md', no: '改善 2', name: '見出しで分割', base: 'flat_files', colls: ['md_500'], parsed: true, md: true,
     comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル', '—', '—', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '見出しごとに節を分けてから 500 字で分割し、チャンクと根拠の先頭に [文書の題名 > 見出しのパス] を付ける。',
     st: st([4,3,1,3,2,2,2,0,1,1,4,2], [100,75,50,75,50,50,50,25,50,25,null,50], 83.3, 0.44, 0.93, 3.7, 1, 3610) },
-  { id: 'md_filter', no: 'B-03', name: '版で絞り込み', base: 'flat_md', colls: ['md_500'], parsed: true, md: true,
+  { id: 'md_filter', no: '改善 3', name: '版で絞り込み', base: 'flat_md', colls: ['md_500'], parsed: true, md: true,
     comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋施行日・廃止日', '—', '今の版に絞る', 'ベクトル 上位 5 件', '—', 'チャンク 5 件'], desc: '文書の施行日・廃止日をメタデータに持たせ、質問の時点（なければ今日）で有効な版だけに絞ってから検索する。',
     st: st([4,3,3,2,2,2,2,0,1,1,4,3], [100,75,75,75,50,50,50,25,50,25,null,75], 91.7, 0.47, 0.94, 3.7, 1, 3590) },
-  { id: 'hybrid', no: 'B-04', name: 'ハイブリッド検索', base: 'md_filter', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
-    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', '—', '今の版に絞る', 'ベクトル 20＋キーワード 20 を RRF で統合', '—', '上位 5 件'], desc: 'ベクトル検索とキーワード検索（SQLite3 の FTS5）の上位 20 件ずつを RRF で 1 つの順位にする。B-03 の絞り込みも使う。',
+  { id: 'hybrid', no: '改善 4', name: 'ハイブリッド検索', base: 'md_filter', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
+    comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', '—', '今の版に絞る', 'ベクトル 20＋キーワード 20 を RRF で統合', '—', '上位 5 件'], desc: 'ベクトル検索とキーワード検索（SQLite3 の FTS5）の上位 20 件ずつを RRF で 1 つの順位にする。改善 3 の絞り込みも使う。',
     st: st([4,3,3,2,2,2,4,0,1,1,4,3], [100,75,75,75,50,50,100,25,50,25,null,75], 91.7, 0.53, 0.94, 4.0, 1, 3650) },
-  { id: 'hybrid_rerank', no: 'B-05', name: '再ランキング', base: 'hybrid', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
+  { id: 'hybrid_rerank', no: '改善 5', name: '再ランキング', base: 'hybrid', colls: ['md_500', 'md_500_fts'], parsed: true, md: true,
     comp: [PARSED, '見出しで節→500 字＋見出しのパス', 'ベクトル＋キーワード（FTS5）', '—', '今の版に絞る', 'ベクトル 20＋キーワード 20 を RRF で統合', 'LLM で採点し直し', '上位 5 件'], desc: 'hybrid の上位 20 件を、1 回の LLM の呼び出しで質問との関連の強さを採点し直して 5 件に絞る。',
     st: st([4,3,3,3,3,2,4,0,1,1,4,3], [100,75,75,75,75,50,100,25,50,25,null,75], 91.7, 0.61, 0.95, 6.8, 2, 7820) },
-  { id: 'parent_child', no: 'B-06', name: 'Parent–Child 検索', base: 'hybrid_rerank', colls: ['pc_child', 'pc_parent'], parsed: true, md: true,
+  { id: 'parent_child', no: '改善 6', name: 'Parent–Child 検索', base: 'hybrid_rerank', colls: ['pc_child', 'pc_parent'], parsed: true, md: true,
     comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '子のベクトル＋FTS5／親は文書ストア', '—', '今の版に絞る', '子：ベクトル 20＋キーワード 20 を RRF で統合', 'LLM で採点し直し', '親の節を最大 4 件'], desc: '小さな子のチャンクで検索して再ランキングし、その親の節をまとめて回答に渡す。',
     st: st([4,4,3,3,3,2,4,0,1,2,4,3], [100,100,75,75,75,50,100,25,50,50,null,75], 100.0, 0.64, 0.95, 7.9, 2, 11240) },
-  { id: 'multi_rep', no: 'B-07', name: '多重表現検索', base: 'parent_child', colls: ['mr_reps'], parsed: true, md: true,
+  { id: 'multi_rep', no: '改善 7', name: '多重表現検索', base: 'parent_child', colls: ['mr_reps'], parsed: true, md: true,
     comp: [PARSED, '親＝節（〜1,500 字）・子＝200 字', '要約・想定質問・表の解説のベクトル＋原文の親のキーワード（FTS5）', '—', '—', '表現 20＋原文の親のキーワード 20 を RRF で統合', '—', '親を最大 4 件'], desc: '親ごとに要約・想定質問・表の解説を LLM で作って検索に使い、回答には原文を渡す。E 言い換え・F 表の読み取りを改善する。' },
-  { id: 'routed_sql', no: 'B-08', name: '表の質問を SQL へ', base: 'multi_rep', colls: ['xl_tables'], parsed: true, md: true,
-    comp: [PARSED + '＋Excel の表を SQLite3 に', '親＝節（〜1,500 字）・子＝200 字', '表のテーブル（SQLite3）＋mr_reps（ハイブリッド）', 'LLM で 表／文書 を判定', '—', '表：SELECT 文／文書：multi_rep と同じ', '—', '表：結果の行／文書：親を最大 4 件'], desc: '表を条件で引く質問を、Excel の表を読み込んだ SQLite3 への SQL に振り分ける。H 表の条件検索を改善する。' },
-  { id: 'auto_merging', no: 'B-09', name: 'Auto-Merging 検索', base: 'parent_child', colls: ['am_leaf'], parsed: true, md: true,
+  { id: 'auto_merging', no: '改善 8', name: 'Auto-Merging 検索', base: 'parent_child', colls: ['am_leaf'], parsed: true, md: true,
     comp: [PARSED, '葉 200 字→節→章の 3 階層', '葉のベクトル＋キーワード（FTS5）／節・章は文書ストア', '—', '—', '葉：ベクトル 20＋キーワード 20 を RRF で統合', '—', 'ヒットの多い親に統合（6,000 字まで）'], desc: 'ヒットした子の割合が 0.5 以上の親に置き換えながら、章までまとめ上げる。D 広さの違いを改善する。' },
-  { id: 'raptor', no: 'B-10', name: 'RAPTOR', base: 'auto_merging', colls: ['raptor_nodes'], parsed: true, md: true,
+  { id: 'raptor', no: '改善 9', name: 'RAPTOR', base: 'auto_merging', colls: ['raptor_nodes'], parsed: true, md: true,
     comp: [PARSED, '葉 200 字→クラスタの要約の木', '全階層のベクトル＋キーワード（FTS5）', '—', '—', '全階層：ベクトル 20＋キーワード 20 を RRF で統合', '—', '上位 8 件'], desc: '文書をまたいで要約の木を積み上げ、全階層を一度に検索する。I 横断のまとめを改善する。' },
-  { id: 'graphrag', no: 'B-11', name: 'GraphRAG', base: 'flat_md', colls: ['graph_entities', 'graph_communities'], parsed: true, md: true,
+  { id: 'graphrag', no: '改善 10', name: 'GraphRAG', base: 'hybrid_rerank', colls: ['graph_entities', 'graph_communities'], parsed: true, md: true,
     comp: [PARSED, '見出しで節', 'エンティティと関係のグラフ＋コミュニティの要約', 'LLM で 局所／全体 を判定', '—', '局所：エンティティから 2 段の関係／全体：コミュニティの要約', '—', 'エンティティと関係／要約'], desc: 'エンティティと関係のグラフと、コミュニティの要約で答える。J 関係を改善する。' },
-  { id: 'router', no: 'B-12', name: '質問の種類で振り分け', base: 'parent_child', colls: [], parsed: true, md: true,
+  { id: 'routed_sql', no: '改善 11', name: '表の質問を SQL へ', base: 'multi_rep', colls: ['xl_tables'], parsed: true, md: true,
+    comp: [PARSED + '＋Excel の表を SQLite3 に', '親＝節（〜1,500 字）・子＝200 字', '表のテーブル（SQLite3）＋mr_reps（ハイブリッド）', 'LLM で 表／文書 を判定', '—', '表：SELECT 文／文書：multi_rep と同じ', '—', '表：結果の行／文書：親を最大 4 件'], desc: '表を条件で引く質問を、Excel の表を読み込んだ SQLite3 への SQL に振り分ける。H 表の条件検索を改善する。' },
+  { id: 'router', no: '改善 12', name: '質問の種類で振り分け', base: 'parent_child', colls: [], parsed: true, md: true,
     comp: [PARSED, '振り分け先による', '振り分け先による', 'LLM で種類を判定→routed_sql／raptor／graphrag／parent_child', '振り分け先による', '振り分け先による', '振り分け先による', '振り分け先による'], desc: '質問の種類を判定し、表の条件検索・横断のまとめ・関係・それ以外を 4 つのパイプラインに振り分ける。' }
 ];
 var COLLS = [
@@ -1354,7 +1354,7 @@ function compat(mid, cid) {
   if (n.fts && !d.fts) return 'キーワード検索用（FTS5）がない';
   return '';
 }
-// B-041 独自のパイプライン：既定のパイプライン（初版〜B-06）の手法を設定で表し、複製して選び直す
+// B-041 独自のパイプライン：既定のパイプライン（基準〜改善 6）の手法を設定で表し、複製して選び直す
 var SAMPLE_SET = {
   flat_500: { coll: 'flat_500', filter: 'none', retrieve: 'vec', rerank: 'no', context: 'chunk' },
   flat_200: { coll: 'flat_200', filter: 'none', retrieve: 'vec', rerank: 'no', context: 'chunk' },
@@ -1639,7 +1639,7 @@ function sampleLog(j) {
   return a;
 }
 var ADOPT0 = [
-  { at: '2026-10-29', m: 'flat_500', reason: '初版の 3 パイプラインで正答率（22.9%）と根拠の取得率が最も高い。応答時間 3.4 秒。' },
+  { at: '2026-10-29', m: 'flat_500', reason: '基準の 3 パイプラインで正答率（22.9%）と根拠の取得率が最も高い。応答時間 3.4 秒。' },
   { at: '2026-10-30', m: 'flat_files', reason: 'txt 以外の根拠を取れるようになり、正答率 22.9%→45.8%。応答時間はほぼ同じ。' },
   { at: '2026-11-05', m: 'hybrid_rerank', reason: 'G 番号・名前が 50%→100%、MRR 0.61。LLM の呼び出しは 2 回に増えるが、応答時間 6.8 秒で 10 秒以内に収まる。' }
 ];
@@ -1756,7 +1756,7 @@ class Component extends DCLogic {
       key: m.key, no: m.no, name: m.name, coll: m.coll || '—',
       answer: m.parsed && p.answerP ? p.answerP : p.answer, isNone: !!p.none,
       lat: Math.max(1.5, m.st.lat + p.lat).toFixed(1), calls: m.st.calls,
-      note: m.md ? '見出しのパスは、チャンクと根拠の先頭に付けた [文書の題名 > 見出しのパス] です（txt は見出しがないため題名だけ）。' : 'このパイプラインのチャンクには見出しを付けないため、見出しのパスは空です（B-02 で付きます）。',
+      note: m.md ? '見出しのパスは、チャンクと根拠の先頭に付けた [文書の題名 > 見出しのパス] です（txt は見出しがないため題名だけ）。' : 'このパイプラインのチャンクには見出しを付けないため、見出しのパスは空です（改善 2 で付きます）。',
       sources: srcs.map(function (o, i) { return { rank: i + 1, doc: o.x.doc, heading: m.md ? o.x.h : '—', excerpt: o.x.ex, score: o.s.toFixed(2) }; })
     };
   }
@@ -2189,10 +2189,10 @@ class Component extends DCLogic {
           var reason;
           if (a) reason = '回答の要点をすべて満たす。';
           else if (!m.parsed && BASIC.indexOf(id) < 0) reason = '正解の根拠が txt 以外の文書にあり、このパイプラインでは検索の対象外。';
-          else if (t === 7) reason = '表から条件に合う行を集める質問。B-08（routed_sql）で対応する。';
-          else if (t === 8) reason = '複数の文書をまたぐまとめ。B-10（raptor）で対応する。';
-          else if (t === 9) reason = '関係をたどる質問。B-11（graphrag）で対応する。';
-          else if (t === 5) reason = '表の行を比べる・計算する質問。B-07・B-08 で対応する。';
+          else if (t === 7) reason = '表から条件に合う行を集める質問。改善 11（routed_sql）で対応する。';
+          else if (t === 8) reason = '複数の文書をまたぐまとめ。改善 9（raptor）で対応する。';
+          else if (t === 9) reason = '関係をたどる質問。改善 10（graphrag）で対応する。';
+          else if (t === 5) reason = '表の行を比べる・計算する質問。改善 7・11 で対応する。';
           else reason = '回答の要点の一部を満たさない。';
           qRows.push({ id: id, type: TYPE_NAMES[t], q: QTEXT[id], okLabel: a ? '正答' : '誤答', okCls: a ? 'badge b-ok' : 'badge b-err',
             bLabel: okB ? (bv ? '正答' : '誤答') : '—', bCls: okB ? (bv ? 'badge b-ok' : 'badge b-err') : 'badge b-mute',
@@ -2464,7 +2464,7 @@ class Component extends DCLogic {
       { store: 'ファイル', path: 'data/', groups: [
         { label: '読み込み元の文書', items: [IT('file:corpus', 'ファイル', '読み込み元の文書', '読み込み元', String(shownDocs.length), 'データのタブで追加したフォルダー・ファイルの下の文書（B-056）。アプリからは書き換えない（BR-06）。', fileCorpus)] },
         { label: '評価セット', items: [IT('file:eval', 'ファイル', '評価セット', 'eval/corpus_golden_set.csv', '48', '評価に使う 48 問。正解の根拠と回答の要点の列は、ここでは省略。アプリからは書き換えない（BR-06）。', fileEval)] },
-        { label: 'パースした文書', items: [IT('file:converted', 'ファイル', 'パースした文書', 'converted/', '22', 'txt 以外の文書をパースした Markdown（B-01）。アプリが作る。', fileConv)] }
+        { label: 'パースした文書', items: [IT('file:converted', 'ファイル', 'パースした文書', 'converted/', '22', 'txt 以外の文書をパースした Markdown（改善 1）。アプリが作る。', fileConv)] }
       ] },
       { store: 'SQLite3', path: 'data/rag.db', groups: [
         { label: '文書', items: [IT('sqlite:sources', 'SQLite3', '読み込み元', 'sources', String(s.sources.length), 'データのタブで追加したフォルダー・ファイルの場所（B-056）。', tables.sources), IT('sqlite:documents', 'SQLite3', '文書', 'documents', String(shownDocs.length), '文書の台帳。形式・ハッシュ・状態・投入日時。', tables.documents)] },
@@ -2473,8 +2473,8 @@ class Component extends DCLogic {
         { label: '処理', items: [IT('sqlite:jobs', 'SQLite3', '処理', 'jobs', String(rowsOf.jobs), '投入・作成・再計算・評価の状態と進み具合（BR-04）。', tables.jobs), IT('sqlite:job_logs', 'SQLite3', '処理のログ', 'job_logs', String(rowsOf.job_logs), '処理ごとのログ（受付・段階・結果・エラーとスタックトレース）。質問・回答・チャンクの本文と API キーは入れない（BR-16）。', tables.job_logs)] },
         { label: '評価', items: [IT('sqlite:question_sets', 'SQLite3', '評価', 'question_sets', String(s.qsets.length), '評価セット。名前と版の組で 1 件。作り方（CSV／LLM）・状態（下書き／確定）・作成日時を持つ。確定したものは変えない（BR-31）。', tables.question_sets), IT('sqlite:questions', 'SQLite3', '評価', 'questions', String(s.qsets.reduce(function (a, x) { return a + x.qs.length; }, 0)), '評価セットの質問。質問の種類・質問・回答の要点・正解の根拠・基礎の問。検索と回答の処理からは読まない（BR-12）。', tables.questions), IT('sqlite:eval_runs', 'SQLite3', '評価', 'eval_runs', String(rowsOf.eval_runs), '評価の実行と、その集計（BR-05）。評価セット（question_set_id）と文書の組の指紋（corpus_digest）を持つ。', tables.eval_runs), IT('sqlite:eval_results', 'SQLite3', '評価', 'eval_results', rowsOf.eval_results.toLocaleString(), '質問ごとの結果。ここでは最新の実行の一部の列だけを表示。', tables.eval_results)] },
         { label: '設定', items: [IT('sqlite:settings', 'SQLite3', '設定', 'settings', '1', 'LLM のモデル。', tables.settings)] },
-        { label: '検索用', items: [IT('sqlite:md_500_fts', 'SQLite3', '検索用', 'md_500_fts', rowsOf.md_500_fts.toLocaleString(), 'md_500 と同じチャンクのキーワード検索用の表（FTS5・trigram、B-04）。', tables.md_500_fts),
-          NA('sqlite:xl', 'SQLite3', '検索用', 'xl_* / xl_tables', 'B-08'), NA('sqlite:graph', 'SQLite3', '検索用', 'graph_entities / graph_relations', 'B-11')] }
+        { label: '検索用', items: [IT('sqlite:md_500_fts', 'SQLite3', '検索用', 'md_500_fts', rowsOf.md_500_fts.toLocaleString(), 'md_500 と同じチャンクのキーワード検索用の表（FTS5・trigram、改善 4）。', tables.md_500_fts),
+          NA('sqlite:xl', 'SQLite3', '検索用', 'xl_* / xl_tables', '改善 11'), NA('sqlite:graph', 'SQLite3', '検索用', 'graph_entities / graph_relations', '改善 10')] }
       ] },
       { store: 'Chroma', path: 'data/vectordb/', groups: [
         { label: '保存先（コレクション）', items: VEC_COLLS.map(function (cid) {
@@ -2482,7 +2482,7 @@ class Component extends DCLogic {
           return IT('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, collCount[cid].toLocaleString(), '', function () { return chromaRows(cid); },
             [{ k: 'embedding_provider', v: 'openai' }, { k: 'embedding_model', v: embOf(cid) }, { k: 'dimensions', v: String(dimsOf(embOf(cid))) }, { k: 'hnsw:space', v: 'cosine' }]);
         }).concat(['am_leaf', 'mr_reps', 'raptor_nodes', 'graph_entities', 'graph_communities'].map(function (cid) {
-          var who = { am_leaf: 'B-09', mr_reps: 'B-07', raptor_nodes: 'B-10', graph_entities: 'B-11', graph_communities: 'B-11' }[cid];
+          var who = { am_leaf: '改善 8', mr_reps: '改善 7', raptor_nodes: '改善 9', graph_entities: '改善 10', graph_communities: '改善 10' }[cid];
           return NA('chroma:' + cid, 'Chroma', '保存先（コレクション）', cid, who);
         })) }
       ] },

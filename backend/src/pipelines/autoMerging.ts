@@ -26,7 +26,7 @@ function mergeUp(hits: Map<string, { node: NodeRecord; score: number }>): Map<st
   return out;
 }
 
-/** B-09 auto_merging：質問の時点で有効な版の葉（B-033）のベクトル 20 件とキーワード 20 件を RRF で統合し（B-032）、LLM で採点し直して上位 10 件にしてから（B-035）、ヒットの多い親（節・章）に統合する（6,000 字まで） */
+/** 改善 8 auto_merging：質問の時点で有効な版の葉（B-033）のベクトル 20 件とキーワード 20 件を RRF で統合し（B-032）、LLM で採点し直して上位 10 件にしてから（B-035）、ヒットの多い親（節・章）に統合する（6,000 字まで） */
 export async function askAutoMerging(ctx: AskCtx): Promise<AskOut> {
   const cands = await hybridCandidates(ctx, ctx.coll.collectionId, ctx.coll.ftsCollectionId as string);
   // B-035：葉を採点し直してから統合する。採点の低い葉まで統合に回すと 6,000 字の枠を雑音が占めるので、上位 10 件に絞る

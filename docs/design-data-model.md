@@ -37,8 +37,8 @@ erDiagram
 | eval_runs | `EvalRunRecord` | トランザクション | 追加・更新（集計を書き込む）。削除しない | 0 から |
 | eval_results | `EvalResultRecord` | トランザクション | 追加だけ。削除しない | 実行 × 評価セットの問題数 |
 | `<コレクション>_fts`（例：md_500_fts） | — | 検索用（FTS5 の仮想テーブル） | 追加・削除 | md_500 と同じ件数 |
-| xl_tables と xl_*（表ごと） | `XlTableRecord` | 検索用 | 作り直し（B-08 の作成・再計算・Excel の投入） | 5 本の Excel のシートごと |
-| graph_entities・graph_relations・graph_communities | `GraphEntityRecord` ほか | 検索用 | 作り直し（B-11 の作成・再計算・投入） | — |
+| xl_tables と xl_*（表ごと） | `XlTableRecord` | 検索用 | 作り直し（改善 11 の作成・再計算・Excel の投入） | 5 本の Excel のシートごと |
+| graph_entities・graph_relations・graph_communities | `GraphEntityRecord` ほか | 検索用 | 作り直し（改善 10 の作成・再計算・投入） | — |
 
 ## 4.2. データの項目の定義
 
@@ -134,7 +134,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 |---|---|---|---|---|---|
 | パイプラインの ID | `pipelineId` | 文字列 | 必須 | 主キー。`custom_` ＋ 2 桁以上の連番（既存の最大値 + 1。BR-21） | custom_01 |
 | 名前 | `name` | 文字列 | 必須 | 1〜60 字。既定のパイプラインと独自のパイプラインの名前と重ならない | 絞り込み＋再ランキング |
-| 複製元 | `baseId` | 文字列 | 必須 | 初版〜B-06 か `custom_pipelines` の ID（前提のパイプラインになる） | md_filter |
+| 複製元 | `baseId` | 文字列 | 必須 | 基準〜改善 6 か `custom_pipelines` の ID（前提のパイプラインになる） | md_filter |
 | コレクション | `collectionId` | 文字列 | 必須 | `collections` にある、段落優先・見出しで節・親子のベクトルのコレクション（BR-13） | md_500 |
 | 絞り込み | `filter` | 文字列 | 必須 | `none`／`date`（今の版に絞る） | date |
 | 候補の取得 | `retrieve` | 文字列 | 必須 | `vec`／`hybrid`（ベクトル＋キーワードを RRF で統合） | vec |
@@ -207,7 +207,7 @@ B-032 で、キーワード検索用（FTS5）を 3 行足した：`am_leaf_fts`
 |---|---|---|---|---|---|
 | 実行の番号 | `runId` | 整数 | 必須 | 主キー。最大値 + 1（BR-21） | 10 |
 | パイプライン | `pipelineId` | 文字列 | 必須 | パイプラインの定数にある ID | parent_child |
-| コレクション | `collectionId` | 文字列 | 任意 | 外部キー → collections。router（B-12）は自分のコレクションを持たないので NULL（型では空の文字列） | pc_child |
+| コレクション | `collectionId` | 文字列 | 任意 | 外部キー → collections。router（改善 12）は自分のコレクションを持たないので NULL（型では空の文字列） | pc_child |
 | 処理 | `jobId` | 整数 | 必須 | 外部キー → jobs。一意 | 26 |
 | 状態 | `status` | 文字列 | 必須 | 実行中／完了／失敗 | 完了 |
 | LLM のモデル | `llmModel` | 文字列 | 必須 | 評価に使った Claude のモデル（Azure はデプロイ名。FR-95・B-072） | claude-haiku-5-5 |
@@ -698,7 +698,7 @@ export interface LlmModelInput { llmModel: LlmModel }
 
 - アプリの中とデータベースでは、日付を `YYYY-MM-DD`、日時を `YYYY-MM-DD HH:MM:SS` の文字列で扱う
 - `Date` の `toISOString()` で日付の文字列を作らない。日本時間の日付が UTC に直されて 1 日前になる。年・月・日（`getFullYear()` / `getMonth()` / `getDate()`）から作る
-- 「今日」は、バックエンドの PC の日付（日本時間）から同じ方法で求める。施行日・廃止日での絞り込み（B-03）もバックエンドで行う
+- 「今日」は、バックエンドの PC の日付（日本時間）から同じ方法で求める。施行日・廃止日での絞り込み（改善 3）もバックエンドで行う
 
 ### 計算で求める値（データには持たない）
 
